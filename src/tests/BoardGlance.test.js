@@ -6,6 +6,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import BoardGlance from '../components/Home/BoardGlance';
+import { fileGuestScore } from '../helpers/guestCache';
 import rootReducer from '../store/rootReducer';
 
 jest.mock('react-hot-toast', () => ({
@@ -227,7 +228,7 @@ describe('BoardGlance', () => {
     renderGlance();
     const table = await screen.findByTestId('board-glance-table');
     expect(within(table).getByRole('columnheader', { name: 'Top' })).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/profile/ace');
+    expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/post/10');
     expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
       'href',
       '/board?game=wordle&period=today'
@@ -237,7 +238,7 @@ describe('BoardGlance', () => {
     expect(within(table).queryByRole('columnheader', { name: 'Players' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Week' }));
-    expect(within(table).getByRole('link', { name: 'Ada' })).toHaveAttribute('href', '/profile/ada');
+    expect(within(table).getByRole('link', { name: 'Ada' })).toHaveAttribute('href', '/post/10');
     expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
       'href',
       '/board?game=wordle&period=week'
@@ -253,7 +254,10 @@ describe('BoardGlance', () => {
     const scope = screen.getByRole('navigation', { name: 'Board scope' });
     expect(period.parentElement).toBe(scope.parentElement);
     expect(period.nextElementSibling).toHaveTextContent('|');
-    expect(within(cards).getByRole('link', { name: 'Ace' })).toBeInTheDocument();
+    expect(within(cards).getByRole('link', { name: /Ace/ })).toHaveAttribute('href', '/post/10');
+    expect(within(cards).getByText('2/6')).toBeInTheDocument();
+    expect(within(cards).getByText('400')).toBeInTheDocument();
+    expect(within(cards).queryByText('🦐')).not.toBeInTheDocument();
     expect(within(cards).getByText('2.')).toBeInTheDocument();
     expect(within(cards).queryByText('1.')).not.toBeInTheDocument();
     expect(within(cards).getByText(/7\.\s*You/)).toBeInTheDocument();
@@ -272,5 +276,27 @@ describe('BoardGlance', () => {
     await screen.findByTestId('board-glance-cards');
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+  });
+
+  test('shows a guest You row on this device without a public post link', async () => {
+    setDesktop(true);
+    fileGuestScore('Wordle 1,926 3/6', {
+      game: {
+        slug: 'wordle',
+        name: 'Wordle',
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+        guess_cap: 6,
+      },
+      puzzle_number: 1926,
+      score: null,
+      guesses: 1,
+      solved: true,
+      played_on: new Intl.DateTimeFormat('en-CA').format(new Date()),
+      snippet: '',
+    });
+    renderGlance(null);
+    const cards = await screen.findByTestId('board-glance-cards');
+    expect(within(cards).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/profile');
   });
 });

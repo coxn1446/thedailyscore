@@ -11,7 +11,7 @@
 // Hivemind #1 is 27 October 2026, so #24 is 19 November 2026.
 // Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026.
 // MedRare #1 is 28 October 2026, so #28 is 24 November 2026.
-// World Warp has no shared puzzle number and files on the upload day.
+// World Warp and Blird have no shared puzzle number and file on the upload day.
 
 const addDays = (iso, days) => {
   const [year, month, day] = iso.split('-').map(Number);

@@ -17,6 +17,7 @@ describe('gameCatalog', () => {
       ['noillirk', '🎈', 'https://noillirkgame.com/'],
       ['world-warp', '🗺️', 'https://geographido.com/world-warp'],
       ['medrare', '🩹', 'https://medrare.io/'],
+      ['blird', '🐦', 'https://app.academy.allaboutbirds.org/blird'],
     ]);
     expect(gameMark('krillion')).toBe('🦐');
     expect(gameMark('missing')).toBe('');

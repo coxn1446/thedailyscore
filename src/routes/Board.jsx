@@ -6,6 +6,7 @@ import GameLogo from '../components/Brand/GameLogo';
 import BoardRegister from '../components/Board/BoardRegister';
 import Loading from '../components/Loading/Loading';
 import { fetchBoard } from '../helpers/boardHelpers';
+import { mergeGuestIntoBoard } from '../helpers/guestBoard';
 import { guestEnabledSlugs, guestGameOrder } from '../helpers/guestCache';
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import { SCORE_POSTED } from '../helpers/scoreHelpers';
@@ -104,20 +105,19 @@ const Board = () => {
           const byOrder = (list) => [...list].sort(
             (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
           );
-          if (!enabled) {
-            setPayload({
+          const filtered = !enabled
+            ? {
               ...data,
               games: byOrder(data.games || []),
               standings: byOrder(data.standings || []),
-            });
-            return;
-          }
-          setPayload({
-            ...data,
-            games: byOrder((data.games || []).filter((game) => enabled.has(game.slug))),
-            standings: byOrder((data.standings || []).filter((row) => enabled.has(row.slug))),
-            board: data.board && enabled.has(data.board.slug) ? data.board : null,
-          });
+            }
+            : {
+              ...data,
+              games: byOrder((data.games || []).filter((game) => enabled.has(game.slug))),
+              standings: byOrder((data.standings || []).filter((row) => enabled.has(row.slug))),
+              board: data.board && enabled.has(data.board.slug) ? data.board : null,
+            };
+          setPayload(mergeGuestIntoBoard(filtered));
         })
         .catch((err) => {
           if (!cancelled) setLoadError(err.message || 'Could not load the board.');

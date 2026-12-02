@@ -111,7 +111,8 @@ VALUES
   ('hivemind', 'Hivemind', 'higher', 'score', 'daily', NULL, NULL, '00:00', 11),
   ('noillirk', 'Noillirk', 'higher', 'score', 'daily', NULL, NULL, '00:00', 12),
   ('world-warp', 'World Warp', 'higher', 'score', 'daily', NULL, NULL, '00:00', 13),
-  ('medrare', 'MedRare', 'higher', 'score', 'daily', NULL, NULL, '00:00', 14)
+  ('medrare', 'MedRare', 'higher', 'score', 'daily', NULL, NULL, '00:00', 14),
+  ('blird', 'Blird', 'lower', 'guesses', 'daily', NULL, 5, '00:00', 15)
 ON CONFLICT (slug) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS groups (

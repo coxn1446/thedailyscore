@@ -348,6 +348,12 @@ const laterStamp = (current, next) => {
 };
 
 const MISS_GUESSES = 7;
+
+const missGuesses = (row) => {
+  const cap = Number(row?.guess_cap);
+  if (Number.isInteger(cap) && cap > 0) return cap + 1;
+  return MISS_GUESSES;
+};
 // Above the stored guess cap, so a Redactle give-up sorts after every solve.
 const GIVE_UP_RANK = 10000;
 
@@ -358,7 +364,7 @@ const isSolvedGuess = (row) => {
 
 const attemptGuesses = (row) => {
   if (row.guesses != null && !Number.isNaN(Number(row.guesses))) return Number(row.guesses);
-  return MISS_GUESSES;
+  return missGuesses(row);
 };
 
 // A thin week is penalized so one sharp score cannot own a long board.
@@ -1104,7 +1110,7 @@ const entryValue = (row) => {
   if (row.rank_basis === 'guesses') {
     if ((row.slug === 'redactle' || row.slug === 'semantle') && !isSolvedGuess(row)) return GIVE_UP_RANK;
     if (row.guesses != null && !Number.isNaN(Number(row.guesses))) return Number(row.guesses);
-    if (row.solved === false || row.solved === 'f') return MISS_GUESSES;
+    if (row.solved === false || row.solved === 'f') return missGuesses(row);
     return null;
   }
   if (row.score == null) return null;

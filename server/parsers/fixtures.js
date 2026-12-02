@@ -205,6 +205,24 @@ const fixtures = [
       'https://medrare.io/',
     ].join('\n'),
   },
+  {
+    slug: 'blird',
+    puzzle_number: 20260927,
+    played_on: '2026-09-27',
+    score: null,
+    guesses: 5,
+    solved: true,
+    now,
+    paste: [
+      "I got today's Blird Game in 🐦🐦🐦🐦🐦!",
+      '🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜️',
+      '🟩🟩⬜️⬜️⬜️⬜️⬜️⬜️⬜️⬜️',
+      '🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜️',
+      '🟩🟩🟩🟩⬜️⬜️⬜️⬜️⬜️⬜️',
+      '🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩',
+      'https://app.academy.allaboutbirds.org/blird',
+    ].join('\n'),
+  },
 ];
 
 module.exports = { now, fixtures };

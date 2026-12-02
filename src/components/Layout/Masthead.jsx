@@ -6,19 +6,19 @@ import { clientTimezone } from '../../helpers/identity';
 import { editionDateline } from '../../utils/edition';
 import { inkButtonClass } from '../Auth/AuthPageLayout';
 import { GearMark } from '../Brand/Marks';
-import GamePicker from '../Games/GamePicker';
 import { closeOverlays } from '../Home/GameMenu';
 import { DeskNav } from '../Nav/DeskNav';
+import SettingsMenu from '../Profile/SettingsMenu';
 
 const Masthead = () => {
   const user = useSelector(selectUser);
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const zone = user?.timezone || clientTimezone();
-  const [gamesOpen, setGamesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const openGames = () => {
+  const openSettings = () => {
     closeOverlays();
-    setGamesOpen(true);
+    setSettingsOpen(true);
   };
 
   return (
@@ -36,8 +36,8 @@ const Masthead = () => {
           {isAuthenticated ? (
             <button
               type="button"
-              aria-label="Select Your Games"
-              onClick={openGames}
+              aria-label="Settings"
+              onClick={openSettings}
               className="p-space-xs text-primary lg:hidden"
             >
               <GearMark />
@@ -52,7 +52,7 @@ const Masthead = () => {
       <div className="hidden px-margin py-space-sm md:px-margin-desktop lg:block">
         <DeskNav />
       </div>
-      {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}
+      <SettingsMenu open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </header>
   );
 };

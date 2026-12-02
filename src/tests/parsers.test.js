@@ -5,7 +5,7 @@ const { fixtures, now } = require('../../server/parsers/fixtures');
 describe('score parsers', () => {
   test('registers one parser per catalog slug', () => {
     expect(parsers).toBeInstanceOf(Map);
-    expect([...parsers.keys()]).toEqual(['map-tap', 'krillion', 'size-it-up', 'wordle', 'redactle', 'time-guesser', 'semantle', 'farflung', 'eraly', 'fermi', 'hivemind', 'noillirk', 'world-warp', 'medrare']);
+    expect([...parsers.keys()]).toEqual(['map-tap', 'krillion', 'size-it-up', 'wordle', 'redactle', 'time-guesser', 'semantle', 'farflung', 'eraly', 'fermi', 'hivemind', 'noillirk', 'world-warp', 'medrare', 'blird']);
   });
 
   test.each(fixtures)('reads $slug puzzle $puzzle_number', (fixture) => {
@@ -399,6 +399,45 @@ describe('score parsers', () => {
     expect(puzzleDate('medrare', 28)).toBe('2026-11-24');
     expect(parsePaste('MedRare #0 · 215', { now })).toBeNull();
     expect(parsePaste('MedRare #28 · 1501', { now })).toBeNull();
+  });
+
+  test('reads a Blird share and files it on the upload day', () => {
+    const solved = parsePaste([
+      "I got today's Blird Game in 🐦🐦🐦!",
+      '🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜️',
+      '🟩🟩⬜️⬜️⬜️⬜️⬜️⬜️⬜️⬜️',
+      '🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩',
+      'https://app.academy.allaboutbirds.org/blird',
+    ].join('\n'), { now, timezone: 'America/New_York' });
+    expect(solved).toMatchObject({
+      slug: 'blird',
+      puzzle_number: 20260927,
+      played_on: '2026-09-27',
+      score: null,
+      guesses: 3,
+      solved: true,
+    });
+    expect(solved.snippet).toContain('🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩');
+    expect(solved.snippet).not.toContain('allaboutbirds');
+
+    const missed = parsePaste([
+      "Today's Blird Game was challenging!",
+      '🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜️',
+      '🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜️',
+      '🟩🟩🟩🟩⬜️⬜️⬜️⬜️⬜️⬜️',
+      '🟩🟩🟩🟩⬜️⬜️⬜️⬜️⬜️⬜️',
+      '🟩⬜️⬜️⬜️⬜️⬜️⬜️⬜️⬜️⬜️',
+      'https://app.academy.allaboutbirds.org/blird',
+    ].join('\n'), { now });
+    expect(missed).toMatchObject({
+      slug: 'blird',
+      puzzle_number: 20260927,
+      played_on: '2026-09-27',
+      score: null,
+      guesses: null,
+      solved: false,
+    });
+    expect(parsePaste("I got today's Blird Game in 🐦🐦🐦🐦🐦🐦!", { now })).toBeNull();
   });
 
   test('rejects a nonsense string', () => {

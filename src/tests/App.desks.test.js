@@ -62,7 +62,7 @@ describe('App desks and sign-in', () => {
     expect(await screen.findByTestId('desk-home')).toBeInTheDocument();
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Log In' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Select Your Games' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 
@@ -302,9 +302,9 @@ describe('App desks and sign-in', () => {
     });
 
     renderApp('/profile');
-    expect(await screen.findByTestId('desk-profile')).toBeInTheDocument();
+    const desk = await screen.findByTestId('desk-profile');
     await user.click(screen.getByRole('button', { name: 'Profile' }));
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(within(desk).getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Delete Profile' }));
     await user.click(screen.getByRole('button', { name: 'Delete account' }));
 

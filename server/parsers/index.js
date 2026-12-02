@@ -12,6 +12,7 @@ const hivemind = require('./hivemind');
 const noillirk = require('./noillirk');
 const worldWarp = require('./worldWarp');
 const medRare = require('./medRare');
+const blird = require('./blird');
 
 // A later game is a catalog row plus one module added here.
 const parsers = new Map([
@@ -29,6 +30,7 @@ const parsers = new Map([
   [noillirk.slug, noillirk],
   [worldWarp.slug, worldWarp],
   [medRare.slug, medRare],
+  [blird.slug, blird],
 ]);
 
 const parsePaste = (text, options = {}) => {

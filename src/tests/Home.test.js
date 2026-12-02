@@ -312,6 +312,7 @@ describe('Home paste desk', () => {
         ['Noillirk', 'https://noillirkgame.com/'],
         ['World Warp', 'https://geographido.com/world-warp'],
         ['MedRare', 'https://medrare.io/'],
+        ['Blird', 'https://app.academy.allaboutbirds.org/blird'],
       ]);
     });
   });
@@ -495,6 +496,18 @@ describe('Home paste desk', () => {
     await waitFor(() => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
+  });
+
+  test('opens full Settings from the gear', async () => {
+    const user = userEvent.setup();
+    renderHome({ user_id: 4, handle: 'ada', notifications: true, night_mode: false });
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Night mode' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select Your Games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Profile' })).toBeInTheDocument();
   });
 
   test('keeps a guest score on this device', async () => {

@@ -12,6 +12,7 @@ import hivemindLogo from '../assets/gamelogos/hivemind.png';
 import noillirkLogo from '../assets/gamelogos/noillirk.png';
 import worldWarpLogo from '../assets/gamelogos/worldwarp.png';
 import medRareLogo from '../assets/gamelogos/medrare.png';
+import blirdLogo from '../assets/gamelogos/blird.png';
 
 export const GAME_LINKS = [
   { slug: 'map-tap', name: 'Map Tap', mark: '🌐', href: 'https://maptap.gg', logo: mapTapLogo },
@@ -28,6 +29,7 @@ export const GAME_LINKS = [
   { slug: 'noillirk', name: 'Noillirk', mark: '🎈', href: 'https://noillirkgame.com/', logo: noillirkLogo },
   { slug: 'world-warp', name: 'World Warp', mark: '🗺️', href: 'https://geographido.com/world-warp', logo: worldWarpLogo },
   { slug: 'medrare', name: 'MedRare', mark: '🩹', href: 'https://medrare.io/', logo: medRareLogo },
+  { slug: 'blird', name: 'Blird', mark: '🐦', href: 'https://app.academy.allaboutbirds.org/blird', logo: blirdLogo },
 ];
 
 export const gameMark = (slug) => GAME_LINKS.find((game) => game.slug === slug)?.mark || '';

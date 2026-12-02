@@ -534,25 +534,25 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
     navigate(`/post/${post.score_id}`);
   };
 
-  const person = post.user?.handle ? (
-    <Link to={`/profile/${post.user.handle}`} className={linkClass} onClick={(event) => event.stopPropagation()}>
+  const person = post.local ? (
+    <span className="font-sans text-body-md text-primary">{nameOf(post.user)}</span>
+  ) : (
+    <Link to={`/post/${post.score_id}`} className={linkClass} onClick={(event) => event.stopPropagation()}>
       {nameOf(post.user)}
     </Link>
-  ) : (
-    <span className="font-sans text-body-md text-primary">{nameOf(post.user)}</span>
   );
 
-  const face = post.user?.handle ? (
+  const face = post.local ? (
+    <Portrait user={post.user} />
+  ) : (
     <Link
-      to={`/profile/${post.user.handle}`}
+      to={`/post/${post.score_id}`}
       aria-label={nameOf(post.user)}
       className="inline-flex"
       onClick={(event) => event.stopPropagation()}
     >
       <Portrait user={post.user} />
     </Link>
-  ) : (
-    <Portrait user={post.user} />
   );
 
   const likeLabel = `${post.liked ? 'Liked' : 'Like'} ${post.like_count}`;

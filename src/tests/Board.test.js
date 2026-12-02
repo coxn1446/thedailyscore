@@ -6,6 +6,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import toast from 'react-hot-toast';
 import Board from '../routes/Board';
+import { fileGuestScore } from '../helpers/guestCache';
 import authReducer from '../store/auth.reducer';
 
 jest.mock('react-hot-toast', () => ({
@@ -106,8 +107,8 @@ describe('Board', () => {
     expect(screen.getAllByText('2nd').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Add Friend' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Bea' })[0]).toHaveAttribute('href', '/profile/bea');
-    expect(screen.getByRole('link', { name: '400' })).toHaveAttribute('href', '/post/2');
+    expect(screen.getAllByRole('link', { name: /Bea/ })[0]).toHaveAttribute('href', '/post/2');
+    expect(screen.getByRole('link', { name: /400/ })).toHaveAttribute('href', '/post/2');
     expect(screen.queryByRole('button', { name: 'Graphs' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
@@ -122,6 +123,36 @@ describe('Board', () => {
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.getByTestId('where')).toHaveTextContent('/board');
     expect(screen.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('shows a guest score on this device board without a public post link', async () => {
+    const today = new Intl.DateTimeFormat('en-CA').format(new Date());
+    fetchBoard.mockResolvedValue({
+      ...payload,
+      board: {
+        ...payload.board,
+        daily_entries: payload.board.daily_entries.map((entry) => ({ ...entry, played_on: today })),
+      },
+    });
+    fileGuestScore('Krillion #74\n500', {
+      game: {
+        slug: 'krillion',
+        name: 'Krillion',
+        rank_basis: 'score',
+        sort_direction: 'higher',
+      },
+      puzzle_number: 74,
+      score: 500,
+      guesses: null,
+      solved: true,
+      played_on: today,
+      snippet: '',
+    });
+    renderBoard(null);
+    expect(await screen.findByRole('heading', { name: 'Krillion' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Guest' })[0]).toHaveAttribute('href', '/profile');
+    expect(screen.queryByRole('link', { name: /500/ })).not.toBeInTheDocument();
+    expect(screen.getByText('500')).toBeInTheDocument();
   });
 
   test('puts the all-time multiplier in the question mark', async () => {

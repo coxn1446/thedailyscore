@@ -4,12 +4,14 @@ import { useSelector } from 'react-redux';
 import GameLogo from '../Brand/GameLogo';
 import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
+import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
 import { guestEnabledSlugs, guestGameOrder } from '../../helpers/guestCache';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import {
   SCORE_POSTED,
   formatBestGuesses,
   formatGuesses,
+  formatResult,
   formatScore,
 } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
@@ -89,8 +91,6 @@ const Portrait = ({ entry, className = 'h-8 w-8' }) => {
 
 const entryMark = (entry, game) => {
   if (!entry) return '—';
-  const snippet = typeof entry.snippet === 'string' ? entry.snippet.trim() : '';
-  if (snippet) return snippet;
   if (game?.rank_basis === 'guesses') {
     if (entry.layout === 'summary') return formatBestGuesses(entry.best, game.guess_cap);
     return formatGuesses(entry.guesses, entry.solved, game.guess_cap);
@@ -98,7 +98,13 @@ const entryMark = (entry, game) => {
   if (entry.layout === 'summary') {
     return formatScore(entry.average ?? entry.weighted ?? entry.score) || '—';
   }
-  return formatScore(entry.score ?? entry.total) || '—';
+  return formatResult({
+    ...entry,
+    slug: game?.slug,
+    rank_basis: game?.rank_basis,
+    guess_cap: game?.guess_cap,
+    game,
+  }) || '—';
 };
 
 const scopeBundle = (row, scope) => {
@@ -132,30 +138,39 @@ const GlanceCard = ({ row, period, scope }) => {
         <span className="font-masthead text-headline-md">{row.name}</span>
       </Link>
       {best ? (
-        <div className="flex items-center gap-space-sm border-b border-border px-space-md py-space-md">
-          <span className="shrink-0 font-mono text-caption uppercase tracking-kicker text-secondary">
-            1st
-          </span>
-          <Portrait entry={best} className="h-10 w-10" />
+        best.score_id && best.layout !== 'summary' ? (
           <Link
-            to={best.handle ? (best.mine ? '/profile' : `/profile/${best.handle}`) : '/profile'}
-            className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+            to={`/post/${best.score_id}`}
+            className="flex items-center gap-space-sm border-b border-border px-space-md py-space-md text-primary"
           >
-            {best.mine ? 'You' : nameOf(best)}
+            <span className="shrink-0 font-mono text-caption uppercase tracking-kicker text-secondary">
+              1st
+            </span>
+            <Portrait entry={best} className="h-10 w-10" />
+            <span className="min-w-0 flex-1 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
+              {best.mine ? 'You' : nameOf(best)}
+            </span>
+            <pre className="shrink-0 text-right font-mono text-body-md underline decoration-primary underline-offset-2 whitespace-pre-wrap hover:text-secondary hover:decoration-secondary">
+              {entryMark(best, row)}
+            </pre>
           </Link>
-          {best.score_id && best.layout !== 'summary' ? (
+        ) : (
+          <div className="flex items-center gap-space-sm border-b border-border px-space-md py-space-md">
+            <span className="shrink-0 font-mono text-caption uppercase tracking-kicker text-secondary">
+              1st
+            </span>
+            <Portrait entry={best} className="h-10 w-10" />
             <Link
-              to={`/post/${best.score_id}`}
-              className="shrink-0 text-right font-mono text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+              to={best.handle ? (best.mine ? '/profile' : `/profile/${best.handle}`) : '/profile'}
+              className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
             >
-              <pre className="whitespace-pre-wrap">{entryMark(best, row)}</pre>
+              {best.mine ? 'You' : nameOf(best)}
             </Link>
-          ) : (
             <pre className="shrink-0 text-right font-mono text-body-md text-primary whitespace-pre-wrap">
               {entryMark(best, row)}
             </pre>
-          )}
-        </div>
+          </div>
+        )
       ) : (
         <p className="border-b border-border px-space-md py-space-md font-sans text-body-md text-muted">
           Nothing filed.
@@ -165,31 +180,40 @@ const GlanceCard = ({ row, period, scope }) => {
         {rest.map((entry) => (
           <li
             key={`${entry.user_id}-${entry.score_id ?? entry.rank}`}
-            className={`flex items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}
+            className={`border-b border-border ${entry.mine ? 'bg-inset' : ''}`}
           >
-            <span className="w-8 shrink-0 font-mono text-body-md text-primary">{entry.rank}.</span>
-            <Portrait entry={entry} />
-            {entry.handle ? (
-              <Link
-                to={entry.mine ? '/profile' : `/profile/${entry.handle}`}
-                className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
-              >
-                {entry.mine ? 'You' : nameOf(entry)}
-              </Link>
-            ) : (
-              <span className="min-w-0 flex-1 truncate font-sans text-body-md text-primary">
-                {entry.mine ? 'You' : nameOf(entry)}
-              </span>
-            )}
             {entry.score_id && entry.layout !== 'summary' ? (
               <Link
                 to={`/post/${entry.score_id}`}
-                className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary"
+                className="flex items-center gap-space-sm py-space-sm text-primary"
               >
-                {entryMark(entry, row)}
+                <span className="w-8 shrink-0 font-mono text-body-md">{entry.rank}.</span>
+                <Portrait entry={entry} />
+                <span className="min-w-0 flex-1 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
+                  {entry.mine ? 'You' : nameOf(entry)}
+                </span>
+                <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
+                  {entryMark(entry, row)}
+                </span>
               </Link>
             ) : (
-              <span className="shrink-0 text-right font-mono text-caption text-muted">{entryMark(entry, row)}</span>
+              <div className="flex items-center gap-space-sm py-space-sm">
+                <span className="w-8 shrink-0 font-mono text-body-md text-primary">{entry.rank}.</span>
+                <Portrait entry={entry} />
+                {entry.handle ? (
+                  <Link
+                    to={entry.mine ? '/profile' : `/profile/${entry.handle}`}
+                    className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+                  >
+                    {entry.mine ? 'You' : nameOf(entry)}
+                  </Link>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate font-sans text-body-md text-primary">
+                    {entry.mine ? 'You' : nameOf(entry)}
+                  </span>
+                )}
+                <span className="shrink-0 text-right font-mono text-caption text-muted">{entryMark(entry, row)}</span>
+              </div>
             )}
           </li>
         ))}
@@ -244,7 +268,7 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
         .then((data) => {
           if (cancelled || !data) return;
           const next = data.rows || [];
-          setRows(user?.user_id ? next : filterGuestRows(next));
+          setRows(user?.user_id ? next : mergeGuestIntoGlance(filterGuestRows(next)));
         })
         .catch((err) => {
           if (!cancelled) setError(err.message || 'Could not load the board.');
@@ -344,7 +368,11 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
                   <td className="py-space-sm text-center">
                     {top ? (
                       <Link
-                        to={top.handle ? `/profile/${top.handle}` : '/profile'}
+                        to={
+                          top.score_id && top.layout !== 'summary'
+                            ? `/post/${top.score_id}`
+                            : (top.handle ? `/profile/${top.handle}` : '/profile')
+                        }
                         aria-label={nameOf(top)}
                         className="inline-flex"
                       >

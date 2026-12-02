@@ -7,8 +7,8 @@ import PasteDesk from '../components/Home/PasteDesk';
 import BoardGlance from '../components/Home/BoardGlance';
 import { inkButtonClass } from '../components/Auth/AuthPageLayout';
 import { GearMark } from '../components/Brand/Marks';
-import GamePicker from '../components/Games/GamePicker';
 import { closeOverlays } from '../components/Home/GameMenu';
+import SettingsMenu from '../components/Profile/SettingsMenu';
 import { GAME_LINKS } from '../helpers/gameCatalog';
 import {
   guestHomeGames,
@@ -65,7 +65,7 @@ const openGame = async (event) => {
 const Home = () => {
   const user = useSelector(selectUser);
   const [games, setGames] = useState(cachedHomeGames);
-  const [gamesOpen, setGamesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [glanceRevision, setGlanceRevision] = useState(0);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -185,10 +185,10 @@ const Home = () => {
         {user ? (
           <button
             type="button"
-            aria-label="Select Your Games"
+            aria-label="Settings"
             onClick={() => {
               closeOverlays();
-              setGamesOpen(true);
+              setSettingsOpen(true);
             }}
             className="border border-primary p-space-sm text-primary hover:bg-primary hover:text-on-primary"
           >
@@ -216,7 +216,7 @@ const Home = () => {
           <BoardGlance refreshKey={glanceRevision} onReady={onGlanceReady} />
         </div>
       </div>
-      {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}
+      <SettingsMenu open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

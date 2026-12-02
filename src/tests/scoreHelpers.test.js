@@ -71,6 +71,7 @@ describe('scoreHelpers', () => {
       possible: 7,
     })).toBe('Average of solved puzzles (28) * attempt percentage (116.7%) * solve percentage (100.0%)');
     expect(weightExplanation({ slug: 'wordle', rank_basis: 'guesses' })).toContain('miss counts as 7');
+    expect(weightExplanation({ slug: 'blird', rank_basis: 'guesses', guess_cap: 5 })).toContain('miss counts as 6');
     expect(weightExplanation({ slug: 'fermi', rank_basis: 'score' })).toContain('Lower is better');
     expect(weightExplanation({ slug: 'krillion', rank_basis: 'score' })).toContain('since this game was turned on');
   });

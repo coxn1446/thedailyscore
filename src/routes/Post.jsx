@@ -38,21 +38,22 @@ const Post = () => {
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full flex-col lg:max-w-measure">
-      <BackBar fallback="/" />
-      {error ? <p role="alert" className="mt-space-lg shrink-0 font-sans text-body-md text-error">{error}</p> : null}
-      {post ? (
-        <div className="mt-space-md flex min-h-0 flex-1 flex-col">
-          <ScoreCard
-            post={post}
-            viewerId={user?.user_id}
-            detail
-            viewer={user}
-            viewerScore={viewerScore}
-            dayAverage={dayAverage}
-            onChange={setPost}
-          />
-        </div>
-      ) : null}
+      <BackBar fallback="/" sheet>
+        {error ? <p role="alert" className="mt-space-lg shrink-0 font-sans text-body-md text-error">{error}</p> : null}
+        {post ? (
+          <div className="mt-space-md flex min-h-0 flex-1 flex-col">
+            <ScoreCard
+              post={post}
+              viewerId={user?.user_id}
+              detail
+              viewer={user}
+              viewerScore={viewerScore}
+              dayAverage={dayAverage}
+              onChange={setPost}
+            />
+          </div>
+        ) : null}
+      </BackBar>
     </div>
   );
 };

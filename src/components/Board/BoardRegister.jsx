@@ -35,11 +35,12 @@ const emptyBoardTitle = (period) => {
 
 const PlayerIdentity = ({ entry, suffix, linked = true }) => {
   const name = entry.display_name || entry.handle;
+  const href = entry.mine || entry.local || !entry.handle ? '/profile' : `/profile/${entry.handle}`;
   return (
     <span className="min-w-0 font-sans text-body-md text-primary">
       {linked ? (
         <Link
-          to={entry.mine || !entry.handle ? '/profile' : `/profile/${entry.handle}`}
+          to={href}
           className="underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
         >
           {name}
@@ -131,33 +132,46 @@ const BoardEntries = ({ entries, board }) => (
       const when = formatPuzzleDay(entry.played_on);
       const postId = entry.layout === 'summary' || !entry.score_id ? null : entry.score_id;
       const mark = scoreLabel(entry, board);
+      const openPost = postId && !entry.local;
       return (
         <li key={`${entry.score_id ?? entry.user_id}-${entry.puzzle_number ?? 'mark'}-${entry.score ?? entry.guesses ?? ''}`}>
           <div className={`flex items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}>
             <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(entry.rank)}</span>
-            {entry.handle ? (
-              <Link
-                to={entry.mine ? '/profile' : `/profile/${entry.handle}`}
-                aria-label={entry.display_name || entry.handle}
-                className="shrink-0"
-              >
-                <Portrait entry={entry} />
-              </Link>
-            ) : (
-              <Portrait entry={entry} />
-            )}
-            <span className="min-w-0 flex-1">
-              <PlayerIdentity entry={entry} suffix={when} />
-            </span>
-            {postId ? (
+            {openPost ? (
               <Link
                 to={`/post/${postId}`}
-                className="font-mono text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+                className="flex min-w-0 flex-1 items-center gap-space-sm text-primary"
               >
-                {mark}
+                <Portrait entry={entry} />
+                <span className="min-w-0 flex-1">
+                  <PlayerIdentity entry={entry} suffix={when} linked={false} />
+                </span>
+                <span className="font-mono text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
+                  {mark}
+                </span>
               </Link>
             ) : (
-              <span className="font-mono text-body-md text-primary">{mark}</span>
+              <>
+                {entry.handle && !entry.local ? (
+                  <Link
+                    to={entry.mine ? '/profile' : `/profile/${entry.handle}`}
+                    aria-label={entry.display_name || entry.handle}
+                    className="shrink-0"
+                  >
+                    <Portrait entry={entry} />
+                  </Link>
+                ) : entry.mine || entry.local ? (
+                  <Link to="/profile" aria-label={entry.display_name || 'Guest'} className="shrink-0">
+                    <Portrait entry={entry} />
+                  </Link>
+                ) : (
+                  <Portrait entry={entry} />
+                )}
+                <span className="min-w-0 flex-1">
+                  <PlayerIdentity entry={entry} suffix={when} />
+                </span>
+                <span className="font-mono text-body-md text-primary">{mark}</span>
+              </>
             )}
           </div>
         </li>

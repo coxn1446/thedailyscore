@@ -1,34 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import { logout } from '../../helpers/authHelpers';
-import { ensurePushRegistration } from '../../helpers/pushRegistration';
 import { fetchArchivedGroups, unarchiveGroup } from '../../helpers/groupHelpers';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
-import { markAccountDeleted } from '../../helpers/accountDeleted';
 import {
-  deleteAccount,
-  exportScores,
   fetchProfile,
   updateProfile,
   uploadPortrait,
 } from '../../helpers/profileHelpers';
 import { formatBestGuesses, formatMetrics } from '../../helpers/scoreHelpers';
 import WeightTip from '../Groups/WeightTip';
-import { CloseMark } from '../Brand/Marks';
 import UploadMeter from '../Loading/UploadMeter';
 import LegalLinks from '../Legal/LegalLinks';
 import GameArchive from './GameArchive';
 import GameLogo from '../Brand/GameLogo';
-import GamePicker from '../Games/GamePicker';
 import { closeOverlays } from '../Home/GameMenu';
 import PublicProfile from './PublicProfile';
 import ScoreChart from './ScoreChart';
-import { guestNight, guestStats, setGuestNight } from '../../helpers/guestCache';
-import { applyNightMode } from '../../utils/nightMode';
+import SettingsMenu from './SettingsMenu';
+import { guestStats } from '../../helpers/guestCache';
 import { clearUser, selectUser, setUser } from '../../store/auth.reducer';
 
 const tabClass = (active) =>
@@ -56,136 +49,8 @@ const Section = ({ kicker, children }) => (
   </div>
 );
 
-const SlideToggle = ({ on, label, disabled, onClick }) => (
-  <div className="flex items-center justify-between gap-space-md border border-border px-space-sm py-space-sm">
-    <span className="font-sans text-body-md text-primary">{label}</span>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="relative h-6 w-10 shrink-0 overflow-hidden border border-primary bg-background"
-    >
-      <span className={`absolute inset-y-0 left-0 w-5 transition-transform ${on ? 'translate-x-full bg-secondary' : 'bg-primary'}`} />
-    </button>
-  </div>
-);
-
-const SettingsDialog = ({
-  account = true,
-  notificationsOn,
-  notifyPending,
-  onNotifications,
-  nightOn,
-  nightPending,
-  onNightMode,
-  onExport,
-  onDelete,
-  onGames,
-  onClose,
-}) => {
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="profile-settings-title"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-space-md">
-          <h2 id="profile-settings-title" className="font-masthead text-headline-md text-primary">Settings</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
-            <CloseMark />
-          </button>
-        </div>
-        <div className="mt-space-lg flex flex-col gap-space-sm">
-          {account ? (
-            <SlideToggle
-              label="Notifications"
-              on={notificationsOn}
-              disabled={notifyPending}
-              onClick={onNotifications}
-            />
-          ) : null}
-          <SlideToggle
-            label="Night mode"
-            on={nightOn}
-            disabled={nightPending}
-            onClick={onNightMode}
-          />
-        </div>
-        <div className="mt-space-lg flex flex-col items-center gap-space-sm">
-          <button type="button" onClick={onGames} className={`${ruleButtonClass} w-44 justify-center`}>
-            Select Your Games
-          </button>
-          {account ? (
-            <>
-              <button type="button" onClick={onExport} className={`${ruleButtonClass} w-44 justify-center`}>
-                Export CSV
-              </button>
-              <button type="button" onClick={onDelete} className={`${ruleButtonClass} w-44 justify-center`}>
-                Delete Profile
-              </button>
-            </>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const DeleteAccountDialog = ({ pending, onCancel, onConfirm }) => {
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onCancel}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="delete-account-title"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">The Daily Score</p>
-        <h2 id="delete-account-title" className="mt-space-sm font-masthead text-headline-md text-primary">
-          Delete account
-        </h2>
-        <p className="mt-space-md font-sans text-body-md text-primary">
-          Deleting your account is permanent and cannot be reversed.
-        </p>
-        <div className="mt-space-lg flex gap-space-sm">
-          <button type="button" onClick={onConfirm} disabled={pending} className={inkButtonClass}>
-            Delete account
-          </button>
-          <button type="button" onClick={onCancel} disabled={pending} className={ruleButtonClass}>
-            Cancel
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const ProfileDesk = () => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const { handle: routeHandle } = useParams();
   const user = useSelector(selectUser);
   const [tab, setTab] = useState('stats');
@@ -201,18 +66,9 @@ const ProfileDesk = () => {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [gamesOpen, setGamesOpen] = useState(false);
-  const [notifyPending, setNotifyPending] = useState(false);
-  const [nightPending, setNightPending] = useState(false);
   const portraitGeneration = useRef(0);
-  const native = Capacitor.isNativePlatform();
   const guest = !user?.user_id;
-  const [guestNightOn, setGuestNightOn] = useState(() => guestNight());
-  const notificationsOn = user?.notifications !== false;
-  const nightOn = guest ? guestNightOn : user?.night_mode === true;
 
   useEffect(() => {
     if (guest) {
@@ -340,75 +196,9 @@ const ProfileDesk = () => {
     }
   };
 
-  const handleExport = async () => {
-    try {
-      await exportScores();
-    } catch (err) {
-      toast.error(err.message || 'Could not export scores');
-    }
-  };
-
-  const handleDelete = async () => {
-    setDeleting(true);
-    try {
-      await deleteAccount();
-      markAccountDeleted();
-      dispatch(clearUser());
-      navigate('/login', { replace: true, state: { accountDeleted: true } });
-    } catch (err) {
-      toast.error(err.message || 'Could not delete account');
-      setDeleting(false);
-    }
-  };
-
   const handleLogout = async () => {
     await logout();
     dispatch(clearUser());
-  };
-
-  const handleNightMode = async () => {
-    if (guest) {
-      const next = !guestNightOn;
-      setGuestNight(next);
-      setGuestNightOn(next);
-      applyNightMode(next);
-      return;
-    }
-    if (nightPending || !user) return;
-    const next = !nightOn;
-    const previous = user;
-    setNightPending(true);
-    dispatch(setUser({ ...user, night_mode: next }));
-    try {
-      const data = await updateProfile({ night_mode: next });
-      if (data?.user) dispatch(setUser(data.user));
-    } catch (err) {
-      dispatch(setUser(previous));
-      toast.error(err.message || 'Could not save');
-    } finally {
-      setNightPending(false);
-    }
-  };
-
-  const handleNotifications = async () => {
-    if (notifyPending) return;
-    const next = !notificationsOn;
-    setNotifyPending(true);
-    try {
-      if (next && native) {
-        const result = await ensurePushRegistration({ request: true });
-        if (result !== 'granted') {
-          toast.error('Notifications are off.');
-          return;
-        }
-      }
-      const data = await updateProfile({ notifications: next });
-      if (data?.user) dispatch(setUser(data.user));
-    } catch (err) {
-      toast.error(err.message || 'Could not save');
-    } finally {
-      setNotifyPending(false);
-    }
   };
 
   const initial = (displayName || handle || 'R').trim().charAt(0).toUpperCase();
@@ -421,9 +211,6 @@ const ProfileDesk = () => {
       </section>
     );
   }
-  const closeDelete = () => {
-    if (!deleting) setConfirmingDelete(false);
-  };
 
   return (
     <section data-testid="desk-profile" className="max-w-measure border-t-2 border-primary pt-space-md">
@@ -651,30 +438,7 @@ const ProfileDesk = () => {
         </>
       ) : null}
 
-      {settingsOpen ? (
-        <SettingsDialog
-          account={!guest}
-          notificationsOn={notificationsOn}
-          notifyPending={notifyPending}
-          onNotifications={handleNotifications}
-          nightOn={nightOn}
-          nightPending={nightPending}
-          onNightMode={handleNightMode}
-          onExport={handleExport}
-          onDelete={() => setConfirmingDelete(true)}
-          onGames={() => {
-            setSettingsOpen(false);
-            setGamesOpen(true);
-          }}
-          onClose={() => setSettingsOpen(false)}
-        />
-      ) : null}
-
-      {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}
-
-      {confirmingDelete ? (
-        <DeleteAccountDialog pending={deleting} onCancel={closeDelete} onConfirm={handleDelete} />
-      ) : null}
+      <SettingsMenu open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </section>
   );
 };

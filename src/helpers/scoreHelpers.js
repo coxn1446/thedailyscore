@@ -177,7 +177,9 @@ export const weightExplanation = (game = {}, entry = null) => {
     return 'Average multiple. Lower is better. Above 75% of days multiplies by 1, from 50% through 75% by 1.25, from 25% up to 50% by 1.5, and under 25% by 2.';
   }
   if (game.slug === 'wordle' || game.rank_basis === 'guesses') {
-    return 'Average guesses. A miss counts as 7. The days run from when this game was turned on. Above 75% multiplies by 1, from 50% through 75% by 1.25, from 25% up to 50% by 1.5, and under 25% by 2.';
+    const cap = Number(game.guess_cap);
+    const miss = Number.isInteger(cap) && cap > 0 ? cap + 1 : 7;
+    return `Average guesses. A miss counts as ${miss}. The days run from when this game was turned on. Above 75% multiplies by 1, from 50% through 75% by 1.25, from 25% up to 50% by 1.5, and under 25% by 2.`;
   }
   return 'Average score times the share of days filed since this game was turned on.';
 };

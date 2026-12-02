@@ -84,6 +84,7 @@ describe('Post', () => {
     });
 
     renderPost();
+    expect(screen.getByRole('button', { name: '← Back' })).toBeInTheDocument();
     expect(await screen.findByText('355')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Krillion/ })).toHaveAttribute('href', '/board?game=krillion&period=today');

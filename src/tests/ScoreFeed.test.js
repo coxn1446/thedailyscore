@@ -97,7 +97,7 @@ describe('ScoreFeed', () => {
     });
 
     renderFeed();
-    expect((await screen.findAllByRole('link', { name: 'Bea' }))[0]).toHaveAttribute('href', '/profile/bea');
+    expect((await screen.findAllByRole('link', { name: 'Bea' }))[0]).toHaveAttribute('href', '/post/3');
     expect(screen.getByText('355')).toBeInTheDocument();
     expect(screen.getByText('5m ago')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Like 1' }));
