@@ -449,53 +449,43 @@ describe('Home paste desk', () => {
     delete document.execCommand;
   });
 
-  test('pulling down on iOS reloads the glance board', async () => {
-    const { Capacitor } = require('@capacitor/core');
-    Capacitor.isNativePlatform.mockReturnValue(true);
-    Capacitor.getPlatform.mockReturnValue('ios');
-    let glances = 0;
-    let releaseGlance = () => {};
-    global.fetch.mockImplementation(async (url) => {
+  test('uses one Global / Friends switch and keeps pull-to-refresh off', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation(async (url, options = {}) => {
       if (String(url).includes('/api/board/glance')) {
-        glances += 1;
-        if (glances > 1) {
-          await new Promise((resolve) => {
-            releaseGlance = resolve;
-          });
-        }
-        return { ok: true, status: 200, json: async () => ({ games: [], rows: [] }) };
+        return { ok: true, status: 200, json: async () => emptyGlance };
       }
-      return { ok: true, status: 200, json: async () => ({ scores: [] }) };
+      if (String(url) === '/api/feed') {
+        return { ok: true, status: 200, json: async () => ({ posts: [], scope: 'everyone' }) };
+      }
+      if (String(url) === '/api/profile' && options.method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({}) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
     });
 
     renderHome({ user_id: 4, handle: 'ada' });
     expect(await screen.findByTestId('board-glance')).toBeInTheDocument();
-    const scroller = screen.getByTestId('home-scroller');
-    const touch = (type, clientY) => {
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'touches', { value: clientY == null ? [] : [{ clientY }] });
-      scroller.dispatchEvent(event);
-    };
+    expect(screen.getByRole('navigation', { name: 'Board scope' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Feed scope' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
-    touch('touchstart', 0);
-    touch('touchmove', 30);
-    expect(await screen.findByRole('status')).toHaveTextContent('Pull');
-    touch('touchend');
-    expect(glances).toBe(1);
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
     await waitFor(() => {
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(global.fetch.mock.calls.some((call) => (
+        String(call[0]) === '/api/profile'
+        && call[1]?.method === 'PATCH'
+        && String(call[1]?.body || '').includes('"feed_scope":"friends"')
+      ))).toBe(true);
     });
+  });
 
-    touch('touchstart', 0);
-    touch('touchmove', 160);
-    expect(await screen.findByRole('status')).toHaveTextContent('Release');
-    touch('touchend');
-    expect(await screen.findByRole('status')).toHaveTextContent('Refreshing');
-    expect(glances).toBe(2);
-    releaseGlance();
-    await waitFor(() => {
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    });
+  test('asks guests to log in before friends scope', async () => {
+    const user = userEvent.setup();
+    renderHome();
+    expect(await screen.findByTestId('board-glance')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
   });
 
   test('opens full Settings from the gear', async () => {

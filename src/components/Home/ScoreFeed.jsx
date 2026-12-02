@@ -25,7 +25,6 @@ import {
   fetchPost,
   likeScore,
   postComment,
-  saveFeedScope,
   unlikeScore,
   uploadPicture,
 } from '../../helpers/feedHelpers';
@@ -678,16 +677,11 @@ const mergePosts = (serverPosts, includeLocal) => {
   return [...local, ...(serverPosts || [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 };
 
-const scopeClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
-  }`;
-
-const ScoreFeed = ({ refreshKey = 0, onReady }) => {
+const ScoreFeed = ({ feedScope = 'everyone' }) => {
   const user = useSelector(selectUser);
   const [posts, setPosts] = useState(null);
-  const [scope, setScope] = useState('everyone');
   const [error, setError] = useState('');
+  const activeScope = feedScope === 'friends' ? 'friends' : 'everyone';
 
   useEffect(() => {
     let cancelled = false;
@@ -696,7 +690,6 @@ const ScoreFeed = ({ refreshKey = 0, onReady }) => {
       fetchFeed()
         .then((data) => {
           if (!cancelled) {
-            setScope(data?.scope === 'friends' ? 'friends' : 'everyone');
             setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], includeLocal));
             setError('');
           }
@@ -706,9 +699,6 @@ const ScoreFeed = ({ refreshKey = 0, onReady }) => {
             setPosts(includeLocal ? guestFeedPosts() : []);
             setError(err.message || 'Could not load the feed');
           }
-        })
-        .finally(() => {
-          if (!cancelled) onReady?.();
         });
     };
     load();
@@ -717,23 +707,7 @@ const ScoreFeed = ({ refreshKey = 0, onReady }) => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
     };
-  }, [refreshKey, user?.user_id, onReady]);
-
-  const chooseScope = async (next) => {
-    if (!user?.user_id || next === scope) return;
-    const previous = scope;
-    setScope(next);
-    try {
-      await saveFeedScope(next);
-      const data = await fetchFeed();
-      setScope(data?.scope === 'friends' ? 'friends' : next);
-      setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], false));
-      setError('');
-    } catch (err) {
-      setScope(previous);
-      toast.error(err.message || 'Could not save the feed');
-    }
-  };
+  }, [activeScope, user?.user_id]);
 
   const replace = (next) => {
     setPosts((current) => (current || []).map((post) => (post.score_id === next.score_id ? next : post)));
@@ -741,16 +715,6 @@ const ScoreFeed = ({ refreshKey = 0, onReady }) => {
 
   return (
     <section aria-label="Feed" className="w-full">
-      {user?.user_id ? (
-        <nav aria-label="Feed scope" className="mt-space-lg flex gap-space-lg">
-          <button type="button" aria-pressed={scope === 'friends'} onClick={() => chooseScope('friends')} className={scopeClass(scope === 'friends')}>
-            Friends
-          </button>
-          <button type="button" aria-pressed={scope === 'everyone'} onClick={() => chooseScope('everyone')} className={scopeClass(scope === 'everyone')}>
-            Everyone
-          </button>
-        </nav>
-      ) : null}
       {error ? (
         <p role="alert" className="mt-space-lg font-sans text-body-md text-error">{error}</p>
       ) : null}

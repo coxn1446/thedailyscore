@@ -179,7 +179,20 @@ const glancePayload = {
   ],
 };
 
-const renderGlance = (user = { user_id: 4, handle: 'ada' }) => {
+const GlanceHarness = ({ initialScope = 'global', onScopeChange }) => {
+  const [scope, setScope] = React.useState(initialScope);
+  return (
+    <BoardGlance
+      scope={scope}
+      onScopeChange={(next) => {
+        onScopeChange?.(next);
+        setScope(next);
+      }}
+    />
+  );
+};
+
+const renderGlance = (user = { user_id: 4, handle: 'ada' }, props = {}) => {
   const store = configureStore({
     reducer: rootReducer,
     preloadedState: {
@@ -193,7 +206,7 @@ const renderGlance = (user = { user_id: 4, handle: 'ada' }) => {
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <BoardGlance />
+        <GlanceHarness {...props} />
       </MemoryRouter>
     </Provider>
   );
@@ -281,12 +294,13 @@ describe('BoardGlance', () => {
     );
   });
 
-  test('asks guests to log in before friends scope', async () => {
+  test('reports a friends scope change to the parent', async () => {
     const user = userEvent.setup();
-    renderGlance(null);
+    const onScopeChange = jest.fn();
+    renderGlance(null, { onScopeChange });
     await screen.findByTestId('board-glance-carousel');
     await user.click(screen.getByRole('button', { name: 'Friends' }));
-    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+    expect(onScopeChange).toHaveBeenCalledWith('friends');
   });
 
   test('shows a guest You row on this device without a public post link', async () => {

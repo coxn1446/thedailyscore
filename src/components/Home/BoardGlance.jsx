@@ -6,7 +6,6 @@ import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
 import { guestEnabledSlugs, guestGameOrder } from '../../helpers/guestCache';
-import { notifyLoginRequired } from '../../helpers/loginRequired';
 import {
   SCORE_POSTED,
   formatBestGuesses,
@@ -214,9 +213,8 @@ const pinRows = (rows, pinnedSlug) => {
   return [pinned, ...rows.filter((row) => row.slug !== pinnedSlug)];
 };
 
-const BoardGlance = ({ refreshKey = 0, onReady }) => {
+const BoardGlance = ({ scope = 'global', onScopeChange }) => {
   const user = useSelector(selectUser);
-  const [scope, setScope] = useState('global');
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [pinnedSlug, setPinnedSlug] = useState('');
@@ -225,14 +223,7 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
   );
   const carouselRef = useRef(null);
   const period = 'today';
-
-  const chooseScope = (next) => {
-    if (next === 'friends' && !user?.user_id) {
-      notifyLoginRequired();
-      return;
-    }
-    setScope(next);
-  };
+  const activeScope = scope === 'friends' ? 'friends' : 'global';
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -242,10 +233,6 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
   }, []);
-
-  useEffect(() => {
-    if (scope === 'friends' && !user?.user_id) setScope('global');
-  }, [scope, user?.user_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -261,9 +248,6 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
         })
         .catch((err) => {
           if (!cancelled) setError(err.message || 'Could not load the board.');
-        })
-        .finally(() => {
-          if (!cancelled) onReady?.();
         });
     };
     load();
@@ -274,7 +258,7 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
       window.removeEventListener(SCORE_POSTED, load);
       window.removeEventListener('ds:games', load);
     };
-  }, [user?.user_id, refreshKey, onReady]);
+  }, [user?.user_id]);
 
   const ordered = useMemo(() => pinRows(rows, pinnedSlug), [rows, pinnedSlug]);
 
@@ -291,9 +275,9 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
             <button
               key={item.id}
               type="button"
-              aria-pressed={item.id === scope}
-              onClick={() => chooseScope(item.id)}
-              className={tabClass(item.id === scope)}
+              aria-pressed={item.id === activeScope}
+              onClick={() => onScopeChange?.(item.id)}
+              className={tabClass(item.id === activeScope)}
             >
               {item.label}
             </button>
@@ -315,7 +299,7 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
         >
           {ordered.map((row) => (
             <div key={row.slug} className="w-4/5 shrink-0 snap-center">
-              <GlanceCard row={row} period={period} scope={scope} />
+              <GlanceCard row={row} period={period} scope={activeScope} />
             </div>
           ))}
         </div>
@@ -323,7 +307,7 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
       {ordered.length && desktop ? (
         <div data-testid="board-glance-cards" className="mt-space-md grid grid-cols-3 gap-space-md">
           {ordered.map((row) => (
-            <GlanceCard key={row.slug} row={row} period={period} scope={scope} />
+            <GlanceCard key={row.slug} row={row} period={period} scope={activeScope} />
           ))}
         </div>
       ) : null}
