@@ -37,6 +37,7 @@ describe('score sql', () => {
     expect(scoreQueries.listGlobalRows).toMatch(/2026-10-16/);
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'fermi' THEN '2026-07-27'/);
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'hivemind' THEN '2026-10-27'/);
+    expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'medrare' THEN '2026-10-28'/);
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'noillirk' THEN '2026-09-27'/);
     expect(scoreQueries.listPersonalBests).toMatch(/sort_direction = 'lower'/);
     expect(scoreQueries.listGlobalRows).toMatch(/\$2::int\[\] IS NULL/);

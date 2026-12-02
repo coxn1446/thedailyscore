@@ -124,6 +124,8 @@ const get = async (userId, scoreId) => {
   }
   const post = presentPost(row);
   const average = await one(feedQueries.dayAverage, [scoreId]);
+  const ranked = await one(feedQueries.puzzleRank, [scoreId]);
+  post.global_rank = ranked?.rank == null ? null : Number(ranked.rank);
   return {
     post,
     viewer_score: viewerScore,
@@ -131,11 +133,29 @@ const get = async (userId, scoreId) => {
   };
 };
 
-const notifyAuthor = async (kind, score, userId) => {
+const mentionHandles = (text) => {
+  const found = new Set();
+  const body = typeof text === 'string' ? text : '';
+  const pattern = /@([a-z0-9_]{2,32})/gi;
+  let match = pattern.exec(body);
+  while (match) {
+    found.add(match[1].toLowerCase());
+    match = pattern.exec(body);
+  }
+  return [...found];
+};
+
+const notifyAuthor = async (kind, score, userId, { commentId = null } = {}) => {
   if (Number(score.user_id) === Number(userId)) return;
   try {
     const actor = await one(feedQueries.findUser, [userId]);
-    const payload = { authorId: score.user_id, scoreId: score.score_id, actor };
+    const payload = {
+      authorId: score.user_id,
+      scoreId: score.score_id,
+      actor,
+      gameName: score.game_name || null,
+      puzzleNumber: score.puzzle_number == null ? null : Number(score.puzzle_number),
+    };
     if (kind === 'like') await pushService.notifyLike(payload);
     else await pushService.notifyComment(payload);
     await notificationService.record({
@@ -143,9 +163,36 @@ const notifyAuthor = async (kind, score, userId) => {
       actorId: userId,
       kind,
       scoreId: score.score_id,
+      commentId,
     });
   } catch (err) {
     console.error(kind === 'like' ? 'Like push failed:' : 'Comment push failed:', err.message);
+  }
+};
+
+const notifyMentions = async (score, actorId, commentId, friends) => {
+  if (!friends.length) return;
+  try {
+    const actor = await one(feedQueries.findUser, [actorId]);
+    const label = {
+      scoreId: score.score_id,
+      actor,
+      gameName: score.game_name || null,
+      puzzleNumber: score.puzzle_number == null ? null : Number(score.puzzle_number),
+    };
+    await Promise.all(friends.map(async (friend) => {
+      await query(feedQueries.insertMention, [commentId, friend.user_id]);
+      await pushService.notifyMention({ ...label, userId: friend.user_id });
+      await notificationService.record({
+        userId: friend.user_id,
+        actorId,
+        kind: 'mention',
+        scoreId: score.score_id,
+        commentId,
+      });
+    }));
+  } catch (err) {
+    console.error('Mention push failed:', err.message);
   }
 };
 
@@ -183,7 +230,17 @@ const addComment = async (userId, scoreId, text, imageUrl) => {
   if (body.length > COMMENT_LIMIT) httpError(400, 'Comment is too long');
   const saved = await one(feedQueries.insertComment, [scoreId, userId, body, picture]);
   const author = await one(feedQueries.findUser, [userId]);
-  await notifyAuthor('comment', score, userId);
+  const handles = mentionHandles(body);
+  let mentioned = [];
+  if (handles.length) {
+    const listed = await query(feedQueries.findFriendsByHandles, [userId, handles]);
+    mentioned = listed.rows.filter((row) => Number(row.user_id) !== Number(userId));
+  }
+  const mentionedIds = new Set(mentioned.map((row) => Number(row.user_id)));
+  await notifyMentions(score, userId, saved.comment_id, mentioned);
+  if (!mentionedIds.has(Number(score.user_id))) {
+    await notifyAuthor('comment', score, userId, { commentId: saved.comment_id });
+  }
   return {
     comment: presentComment({
       ...saved,
@@ -221,4 +278,5 @@ module.exports = {
   addComment,
   removeComment,
   setImage,
+  mentionHandles,
 };

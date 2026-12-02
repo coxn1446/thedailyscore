@@ -405,6 +405,7 @@ const listGlobalRows = `
     s.guesses,
     s.solved,
     s.snippet,
+    s.hints,
     u.handle,
     u.display_name,
     u.portrait_url,
@@ -424,6 +425,7 @@ const listGlobalRows = `
       WHEN 'fermi' THEN '2026-07-27'
       WHEN 'hivemind' THEN '2026-10-27'
       WHEN 'noillirk' THEN '2026-09-27'
+      WHEN 'medrare' THEN '2026-10-28'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS game_on,
     CASE ga.slug
@@ -439,6 +441,7 @@ const listGlobalRows = `
       WHEN 'fermi' THEN '2026-07-27'
       WHEN 'hivemind' THEN '2026-10-27'
       WHEN 'noillirk' THEN '2026-09-27'
+      WHEN 'medrare' THEN '2026-10-28'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS group_on,
     (s.played_on = (NOW() AT TIME ZONE $1)::date) AS logged_today,

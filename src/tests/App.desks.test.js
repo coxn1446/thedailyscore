@@ -4,10 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
+import toast from 'react-hot-toast';
 import App from '../components/App';
 import { resetSessionClientForTests, sessionDocument } from '../helpers/sessionClient';
 import rootReducer from '../store/rootReducer';
 import { AUTH_USER_KEY, cacheGet, cacheSet } from '../utils/sessionCache';
+
+jest.mock('react-hot-toast', () => ({
+  __esModule: true,
+  default: { success: jest.fn(), error: jest.fn() },
+  Toaster: () => null,
+}));
 
 const signedInUser = {
   user_id: 7,
@@ -46,8 +53,8 @@ describe('App desks and sign-in', () => {
       if (path.includes('/api/auth/config')) {
         return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
       }
-      if (path.includes('/api/feed') || path.includes('/api/scores/today')) {
-        return { ok: true, status: 200, json: async () => ({ posts: [], scores: [] }) };
+      if (path.includes('/api/board/glance') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
+        return { ok: true, status: 200, json: async () => ({ posts: [], scores: [], games: [], rows: [] }) };
       }
       return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
     });
@@ -56,6 +63,24 @@ describe('App desks and sign-in', () => {
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Log In' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Select Your Games' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
+  test('toasts a guest who opens Notifications and returns home', async () => {
+    toast.error.mockClear();
+    global.fetch = jest.fn(async (url) => {
+      const path = String(url);
+      if (path.includes('/api/auth/config')) {
+        return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
+      }
+      if (path.includes('/api/board/glance') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
+        return { ok: true, status: 200, json: async () => ({ posts: [], scores: [], games: [], rows: [] }) };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
+    });
+    renderApp('/notifications');
+    expect(await screen.findByTestId('desk-home')).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 

@@ -9,7 +9,10 @@ const rememberUser = (user) => {
 
 export const fetchProfile = (period = 'all') => request(`/api/profile?period=${period}`);
 
-export const fetchPlayer = (handle) => request(`/api/profile/player/${encodeURIComponent(handle)}`);
+export const fetchPlayer = (handle, period = 'all') => {
+  const span = period === 'today' || period === 'week' || period === 'month' ? period : 'all';
+  return request(`/api/profile/player/${encodeURIComponent(handle)}?period=${span}`);
+};
 
 export const fetchMyGames = () => request('/api/profile/games');
 

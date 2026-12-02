@@ -1,51 +1,81 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import GameLogo from '../Brand/GameLogo';
 import wordmark from '../../assets/the-daily-score-wordmark.png';
-import { CommentMark, LikeMark, MediaMark } from '../Brand/Marks';
+import { CommentMark, CopyMark, GifMark, LikeMark, MediaMark } from '../Brand/Marks';
 import { inkButtonClass } from '../Auth/AuthPageLayout';
 import UploadMeter from '../Loading/UploadMeter';
 import PhotoViewer from './PhotoViewer';
+import GifPicker from './GifPicker';
 import { guestFeedPosts } from '../../helpers/guestCache';
-import { signedOutLoginTarget } from '../../helpers/accountDeleted';
+import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
-import { formatResult } from '../../helpers/scoreHelpers';
+import { formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
 import { relativeTime } from '../../utils/relativeTime';
+import { copyText } from '../../utils/copyText';
+import { useKeyboardInputClearance } from '../../hooks/useKeyboardInputClearance';
+import { composerBottom, keepKeyboardForPointerSelect } from '../../utils/keyboardInputClearance';
 import {
   deleteComment,
   fetchComments,
   fetchFeed,
+  fetchPost,
   likeScore,
   postComment,
   saveFeedScope,
   unlikeScore,
   uploadPicture,
 } from '../../helpers/feedHelpers';
+import { fetchFriends } from '../../helpers/friendHelpers';
+import {
+  filterFriends,
+  insertMention,
+  mentionQueryAt,
+  renderMentionParts,
+} from '../../helpers/commentMentions';
 
 const linkClass =
   'font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
 
 const nameOf = (user) => user?.display_name || user?.handle || 'Reader';
 
-const Portrait = ({ user }) => {
+export const Portrait = ({ user, className = 'h-8 w-8' }) => {
   const initial = nameOf(user).trim().charAt(0).toUpperCase();
   if (user?.portrait_url) {
-    return <img src={user.portrait_url} alt="" className="portrait h-8 w-8 border border-primary object-cover" />;
+    return <img src={user.portrait_url} alt="" className={`portrait ${className} border border-primary object-cover`} />;
   }
   return (
     <span
       aria-hidden="true"
-      className="portrait flex h-8 w-8 items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary"
+      className={`portrait flex ${className} items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary`}
     >
       {initial}
     </span>
   );
 };
 
-const CommentList = ({ post, viewerId, onCount }) => {
-  const location = useLocation();
+const CommentBody = ({ body }) => (
+  <p className="font-sans text-body-md text-primary">
+    {renderMentionParts(body).map((part, index) => (
+      part.type === 'mention' ? (
+        <Link
+          key={`${part.handle}-${index}`}
+          to={`/profile/${part.handle}`}
+          className={linkClass}
+        >
+          {part.value}
+        </Link>
+      ) : (
+        <span key={`t-${index}`}>{part.value}</span>
+      )
+    ))}
+  </p>
+);
+
+const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost = null }) => {
   const [comments, setComments] = useState(null);
   const [draft, setDraft] = useState('');
   const [picture, setPicture] = useState(null);
@@ -54,6 +84,19 @@ const CommentList = ({ post, viewerId, onCount }) => {
   const [uploadProgress, setUploadProgress] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [lifted, setLifted] = useState(false);
+  const [friends, setFriends] = useState([]);
+  const [mention, setMention] = useState(null);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [gifUrl, setGifUrl] = useState('');
+  const formRef = useRef(null);
+  const inputRef = useRef(null);
+  const sendingRef = useRef(false);
+  const restoreFocus = useRef(false);
+  const keyboard = useKeyboardInputClearance({ scrollFocusedField: false });
+  const keyboardOpen = keyboard.enabled && keyboard.keyboardFieldFocused;
+  const pinned = Boolean(composerHost);
+  const suggestions = mention ? filterFriends(friends, mention.query) : [];
 
   useEffect(() => {
     if (!picture || typeof URL.createObjectURL !== 'function') {
@@ -79,14 +122,90 @@ const CommentList = ({ post, viewerId, onCount }) => {
     };
   }, [post.score_id]);
 
+  useEffect(() => {
+    if (!viewerId) return undefined;
+    let cancelled = false;
+    fetchFriends()
+      .then((data) => {
+        if (!cancelled) setFriends(Array.isArray(data?.friends) ? data.friends : []);
+      })
+      .catch(() => {
+        if (!cancelled) setFriends([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerId]);
+
+  useEffect(() => {
+    if (!keyboardOpen) {
+      setLifted(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setLifted(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [keyboardOpen]);
+
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    if (!form || !pinned) return undefined;
+    if (!lifted) {
+      form.style.position = '';
+      form.style.top = '';
+      form.style.bottom = '';
+      form.style.left = '';
+      form.style.right = '';
+      form.style.zIndex = '';
+      if (scrollRef?.current) scrollRef.current.style.paddingBottom = '';
+      return undefined;
+    }
+    const place = () => {
+      const height = form.offsetHeight;
+      const bottom = composerBottom(form, keyboard.keyboardClearancePx);
+      form.style.position = 'fixed';
+      form.style.left = '0';
+      form.style.right = '0';
+      form.style.top = 'auto';
+      form.style.bottom = `${bottom}px`;
+      form.style.zIndex = '50';
+      if (scrollRef?.current) scrollRef.current.style.paddingBottom = `${height + bottom}px`;
+    };
+    place();
+    const viewport = window.visualViewport;
+    viewport?.addEventListener('resize', place);
+    viewport?.addEventListener('scroll', place);
+    return () => {
+      viewport?.removeEventListener('resize', place);
+      viewport?.removeEventListener('scroll', place);
+    };
+  }, [lifted, pinned, draft, error, picture, previewUrl, uploadProgress, keyboard.keyboardClearancePx, scrollRef]);
+
+  useEffect(() => {
+    if (!keyboardOpen) return undefined;
+    const dismissOnly = (event) => {
+      if (formRef.current?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      inputRef.current?.blur();
+    };
+    document.addEventListener('pointerdown', dismissOnly, true);
+    return () => document.removeEventListener('pointerdown', dismissOnly, true);
+  }, [keyboardOpen]);
+
+  const keepComposerFocus = () => {
+    inputRef.current?.focus();
+  };
+
   const send = async (event) => {
     event.preventDefault();
     if (pending) return;
+    sendingRef.current = true;
+    keepComposerFocus();
     setPending(true);
     setError('');
     if (picture) setUploadProgress(0);
     try {
-      let imageUrl = '';
+      let imageUrl = gifUrl || '';
       if (picture) {
         imageUrl = await uploadPicture(picture, setUploadProgress);
         if (!imageUrl) throw new Error('Could not upload picture');
@@ -96,14 +215,23 @@ const CommentList = ({ post, viewerId, onCount }) => {
       setDraft('');
       setPicture(null);
       setPreviewUrl('');
+      setGifUrl('');
       onCount(1);
     } catch (err) {
       setError(err.message || 'Could not comment');
     } finally {
+      restoreFocus.current = true;
       setPending(false);
       setUploadProgress(null);
     }
   };
+
+  useLayoutEffect(() => {
+    if (!restoreFocus.current) return;
+    keepComposerFocus();
+    restoreFocus.current = false;
+    sendingRef.current = false;
+  });
 
   const remove = async (commentId) => {
     if (pending) return;
@@ -119,77 +247,173 @@ const CommentList = ({ post, viewerId, onCount }) => {
     }
   };
 
-  return (
-    <div className="mt-space-sm">
-      {error ? <p role="alert" className="font-sans text-body-md text-error">{error}</p> : null}
-      {(comments || []).map((comment) => (
-        <div key={comment.comment_id} className="border-t border-border py-space-sm">
-          <p className="font-sans text-caption text-muted">{nameOf(comment.user)}</p>
-          {comment.body ? <p className="font-sans text-body-md text-primary">{comment.body}</p> : null}
-          {comment.image_url ? (
-            <button type="button" aria-label="Open picture" onClick={() => setViewer(comment.image_url)} className="mt-space-sm block w-full cursor-pointer">
-              <img src={comment.image_url} alt="Picture" className="max-h-64 w-full border border-border object-contain" />
-            </button>
-          ) : null}
-          {Number(comment.user?.user_id) === Number(viewerId) ? (
-            <button type="button" onClick={() => remove(comment.comment_id)} className="mt-space-sm font-sans text-caption text-muted hover:text-primary">
-              Delete
-            </button>
-          ) : null}
-        </div>
-      ))}
-      {viewerId ? (
-      <form onSubmit={send} className="mt-space-sm border border-border-strong bg-background focus-within:border-primary">
-        {previewUrl ? (
-          <button type="button" aria-label="Open preview" onClick={() => setViewer(previewUrl)} className="block w-full cursor-pointer">
-            <img src={previewUrl} alt="Preview" className="max-h-64 w-full border-b border-border object-contain" />
-          </button>
-        ) : null}
-        {uploadProgress !== null ? (
-          <div className="border-b border-border px-space-sm py-space-sm">
-            <UploadMeter value={uploadProgress} />
-          </div>
-        ) : null}
-        <label htmlFor={`comment-${post.score_id}`} className="sr-only">Comment</label>
-        <textarea
-          id={`comment-${post.score_id}`}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          rows={2}
-          placeholder="Comment"
-          className="w-full resize-none bg-background px-space-sm pt-space-sm text-base text-primary outline-none"
-        />
-        <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm">
-          <label htmlFor={`picture-${post.score_id}`} className="cursor-pointer text-primary hover:text-secondary">
-            <MediaMark />
-          </label>
-          <input
-            id={`picture-${post.score_id}`}
-            aria-label="Picture"
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0] || null;
-              event.target.value = '';
-              setPicture(file);
-            }}
-          />
-          <button type="submit" disabled={pending} className={`${inkButtonClass} ml-auto`}>
-            Post
-          </button>
-        </div>
-      </form>
-      ) : (
-        <Link
-          to={signedOutLoginTarget(location.pathname, location.search).to}
-          className={`${inkButtonClass} mt-space-sm`}
+  const composer = viewerId ? (
+    <form
+      ref={formRef}
+      data-testid="comment-composer"
+      onSubmit={send}
+      className={`${lifted ? 'px-margin' : ''} shrink-0 border border-border-strong bg-background focus-within:border-primary`}
+      onPointerDown={keyboard.onPointerDown}
+      onFocus={keyboard.onFocusIn}
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        if (sendingRef.current) {
+          keepComposerFocus();
+          return;
+        }
+        keyboard.onFocusOut(event);
+      }}
+    >
+      {previewUrl || gifUrl ? (
+        <button
+          type="button"
+          aria-label="Open preview"
+          onClick={() => setViewer(previewUrl || gifUrl)}
+          className="block w-full cursor-pointer"
         >
-          Log In
-        </Link>
-      )}
+          <img src={previewUrl || gifUrl} alt="Preview" className="max-h-64 w-full border-b border-border object-contain" />
+        </button>
+      ) : null}
+      {uploadProgress !== null ? (
+        <div className="border-b border-border px-space-sm py-space-sm">
+          <UploadMeter value={uploadProgress} />
+        </div>
+      ) : null}
+      <label htmlFor={`comment-${post.score_id}`} className="sr-only">Comment</label>
+      <textarea
+        id={`comment-${post.score_id}`}
+        ref={inputRef}
+        value={draft}
+        onChange={(event) => {
+          const value = event.target.value;
+          setDraft(value);
+          setMention(mentionQueryAt(value, event.target.selectionStart));
+        }}
+        onSelect={(event) => setMention(mentionQueryAt(draft, event.target.selectionStart))}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && mention) {
+            event.preventDefault();
+            setMention(null);
+          }
+        }}
+        rows={2}
+        placeholder="Comment"
+        className="w-full resize-none bg-background px-space-sm pt-space-sm text-base text-primary outline-none"
+      />
+      {suggestions.length ? (
+        <ul className="border-t border-border bg-inset">
+          {suggestions.map((friend) => (
+            <li key={friend.user_id}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-space-sm px-space-sm py-space-sm text-left font-sans text-body-md text-primary hover:bg-surface"
+                onMouseDown={keepKeyboardForPointerSelect}
+                onClick={() => {
+                  const caret = inputRef.current?.selectionStart ?? draft.length;
+                  const active = mentionQueryAt(draft, caret) || mention;
+                  if (!active) return;
+                  const next = insertMention(draft, caret, active.start, friend.handle);
+                  setDraft(next.text);
+                  setMention(null);
+                  window.requestAnimationFrame(() => {
+                    const node = inputRef.current;
+                    if (!node) return;
+                    node.focus();
+                    node.setSelectionRange(next.caret, next.caret);
+                  });
+                }}
+              >
+                <Portrait user={friend} />
+                <span>{friend.display_name || friend.handle}</span>
+                <span className="font-mono text-caption text-muted">@{friend.handle}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm">
+        <label htmlFor={`picture-${post.score_id}`} className="cursor-pointer text-primary hover:text-secondary">
+          <MediaMark />
+        </label>
+        <input
+          id={`picture-${post.score_id}`}
+          aria-label="Picture"
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0] || null;
+            event.target.value = '';
+            setGifUrl('');
+            setPicture(file);
+          }}
+        />
+        <button
+          type="button"
+          aria-label="GIF"
+          onPointerDown={keepKeyboardForPointerSelect}
+          onMouseDown={keepKeyboardForPointerSelect}
+          onClick={() => setGifOpen(true)}
+          className="text-primary hover:text-secondary"
+        >
+          <GifMark />
+        </button>
+        <button
+          type="submit"
+          disabled={pending}
+          onPointerDown={keepKeyboardForPointerSelect}
+          onMouseDown={keepKeyboardForPointerSelect}
+          className={`${inkButtonClass} ml-auto`}
+        >
+          Post
+        </button>
+      </div>
+    </form>
+  ) : (
+    <button
+      type="button"
+      onClick={notifyLoginRequired}
+      className={`${inkButtonClass} mt-space-sm shrink-0`}
+    >
+      Comment
+    </button>
+  );
+
+  return (
+    <>
+      <div className={pinned ? 'mt-space-sm' : 'mt-space-sm'}>
+        {error ? <p role="alert" className="font-sans text-body-md text-error">{error}</p> : null}
+        {(comments || []).map((comment) => (
+          <div key={comment.comment_id} className="border-t border-border py-space-sm">
+            <p className="font-sans text-caption text-muted">{nameOf(comment.user)}</p>
+            {comment.body ? <CommentBody body={comment.body} /> : null}
+            {comment.image_url ? (
+              <button type="button" aria-label="Open picture" onClick={() => setViewer(comment.image_url)} className="mt-space-sm block w-full cursor-pointer">
+                <img src={comment.image_url} alt="Picture" className="max-h-64 w-full border border-border object-contain" />
+              </button>
+            ) : null}
+            {Number(comment.user?.user_id) === Number(viewerId) ? (
+              <button type="button" onClick={() => remove(comment.comment_id)} className="mt-space-sm font-sans text-caption text-muted hover:text-primary">
+                Delete
+              </button>
+            ) : null}
+          </div>
+        ))}
+        {pinned ? null : composer}
+      </div>
+      {pinned && composerHost ? createPortal(composer, composerHost) : null}
       {viewer ? <PhotoViewer src={viewer} onClose={() => setViewer('')} /> : null}
-    </div>
+      {gifOpen ? (
+        <GifPicker
+          onClose={() => setGifOpen(false)}
+          onPick={(url) => {
+            setPicture(null);
+            setPreviewUrl('');
+            setGifUrl(url);
+          }}
+        />
+      ) : null}
+    </>
   );
 };
 
@@ -205,65 +429,60 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
   ];
   if (viewerScore) rows.push({ key: 'you', user: viewer, result: viewerScore });
   rows.push({ key: 'average', result: dayAverage });
+  const portrait = (row) => {
+    if (row.key === 'average') {
+      return (
+        <span className="inline-flex items-center gap-space-sm">
+          <span className="wordmark-plate px-space-sm py-space-xs">
+            <img src={wordmark} alt="The Daily Score" className="h-12 w-auto object-contain" />
+          </span>
+          <span className="font-mono text-caption text-muted">(AVG)</span>
+        </span>
+      );
+    }
+    if (row.user?.handle) {
+      return (
+        <Link
+          to={row.key === 'you' ? '/profile' : `/profile/${row.user.handle}`}
+          aria-label={nameOf(row.user)}
+          className="inline-flex"
+        >
+          <Portrait user={row.user} />
+        </Link>
+      );
+    }
+    return <Portrait user={row.user} />;
+  };
   return (
-    <table className="mt-space-md w-full">
-      <thead>
-        <tr className="border-b border-border">
-          <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">User</th>
-          <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Result</th>
-          <th className="py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Score</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.key} className="border-b border-border">
-            <td className="py-space-sm">
-              {row.key === 'average' ? (
-                <span className="inline-flex items-center gap-space-sm">
-                  <span className="wordmark-plate px-space-sm py-space-xs">
-                    <img src={wordmark} alt="The Daily Score" className="h-12 w-auto object-contain" />
-                  </span>
-                  <span className="font-mono text-caption text-muted">(AVG)</span>
-                </span>
-              ) : (
-                <span className="flex items-center gap-space-sm">
-                  <Portrait user={row.user} />
-                  {row.user?.handle ? (
-                    <Link to={row.key === 'you' ? '/profile' : `/profile/${row.user.handle}`} className={linkClass}>
-                      {nameOf(row.user)}
-                    </Link>
-                  ) : (
-                    <span className="font-sans text-body-md text-primary">{nameOf(row.user)}</span>
-                  )}
-                </span>
-              )}
-            </td>
-            <td className="py-space-sm">
-              {row.result?.snippet ? (
-                <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
-              ) : (
-                <span className="font-mono text-caption text-muted">—</span>
-              )}
-            </td>
-            <td className="py-space-sm text-right font-mono text-body-md text-primary">{scoreOf(row.result)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className="mt-space-md space-y-space-md">
+      {rows.map((row) => (
+        <li key={row.key} className="border-b border-border pb-space-md">
+          <div className="flex items-center justify-between gap-space-md">
+            {portrait(row)}
+            <p className="font-mono text-body-md text-primary">{scoreOf(row.result)}</p>
+          </div>
+          {row.result?.snippet ? (
+            <pre className="mt-space-sm overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   );
 };
 
 export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewerScore = null, dayAverage = null, onChange }) => {
   const navigate = useNavigate();
-  const location = useLocation();
   const likeLock = useRef(false);
+  const shareLock = useRef(false);
+  const scrollRef = useRef(null);
+  const [composerHost, setComposerHost] = useState(null);
   const when = relativeTime(post.created_at);
 
   const toggleLike = async (event) => {
     event.preventDefault();
     event.stopPropagation();
     if (!viewerId || post.local) {
-      navigate(signedOutLoginTarget(location.pathname, location.search).to);
+      notifyLoginRequired();
       return;
     }
     if (likeLock.current) return;
@@ -286,6 +505,28 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
     }
   };
 
+  const shareScore = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (post.local || shareLock.current) return;
+    shareLock.current = true;
+    try {
+      let target = post;
+      let rank = post.global_rank;
+      if (rank == null) {
+        const data = await fetchPost(post.score_id);
+        target = data.post || post;
+        rank = data.post?.global_rank ?? null;
+      }
+      await copyText(formatScoreShare(target, rank));
+      toast.success('Copied');
+    } catch (err) {
+      toast.error(err.message || 'Could not share');
+    } finally {
+      shareLock.current = false;
+    }
+  };
+
   const openPost = (event) => {
     if (detail || post.local) return;
     const interactive = event.target.closest('a, button, input, textarea, label');
@@ -294,19 +535,43 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
   };
 
   const person = post.user?.handle ? (
-    <Link to={`/profile/${post.user.handle}`} className={linkClass}>{nameOf(post.user)}</Link>
+    <Link to={`/profile/${post.user.handle}`} className={linkClass} onClick={(event) => event.stopPropagation()}>
+      {nameOf(post.user)}
+    </Link>
   ) : (
     <span className="font-sans text-body-md text-primary">{nameOf(post.user)}</span>
   );
 
+  const face = post.user?.handle ? (
+    <Link
+      to={`/profile/${post.user.handle}`}
+      aria-label={nameOf(post.user)}
+      className="inline-flex"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <Portrait user={post.user} />
+    </Link>
+  ) : (
+    <Portrait user={post.user} />
+  );
+
   const likeLabel = `${post.liked ? 'Liked' : 'Like'} ${post.like_count}`;
   const commentLabel = `Comment ${post.comment_count}`;
+  const thread = detail ? (
+    <CommentList
+      post={post}
+      viewerId={viewerId}
+      scrollRef={scrollRef}
+      composerHost={composerHost}
+      onCount={(delta) => onChange({ ...post, comment_count: Math.max(0, post.comment_count + delta) })}
+    />
+  ) : null;
 
-  return (
-    <article className="border-t border-border py-space-sm" onClick={openPost}>
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-space-sm">
         <div className="flex items-center gap-space-sm whitespace-nowrap">
-          {detail ? null : <Portrait user={post.user} />}
+          {detail ? null : face}
           {detail ? null : person}
           {when ? (
             <time dateTime={post.created_at} className="font-mono text-caption text-muted">
@@ -316,7 +581,9 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
         </div>
         <div className="flex shrink-0 items-center gap-space-sm">
           <Link
-            to={`/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today`}
+            to={`/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today${
+              post.game?.slug === 'redactle' || post.game?.slug === 'semantle' ? '&hints=none' : ''
+            }`}
             onClick={(event) => event.stopPropagation()}
             className="inline-flex items-center gap-space-sm text-secondary underline decoration-secondary underline-offset-2 hover:text-primary"
           >
@@ -371,14 +638,35 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
             {post.comment_count}
           </Link>
         )}
+        {post.local ? null : (
+          <button
+            type="button"
+            aria-label="Copy score"
+            onClick={shareScore}
+            className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary"
+          >
+            <CopyMark />
+          </button>
+        )}
       </div>
-      {detail ? (
-        <CommentList
-          post={post}
-          viewerId={viewerId}
-          onCount={(delta) => onChange({ ...post, comment_count: Math.max(0, post.comment_count + delta) })}
-        />
-      ) : null}
+      {thread}
+    </>
+  );
+
+  if (detail) {
+    return (
+      <article className="flex min-h-0 flex-1 flex-col border-t border-border" onClick={openPost}>
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto py-space-sm">
+          {body}
+        </div>
+        <div ref={setComposerHost} className="shrink-0" />
+      </article>
+    );
+  }
+
+  return (
+    <article className="border-t border-border py-space-sm" onClick={openPost}>
+      {body}
     </article>
   );
 };

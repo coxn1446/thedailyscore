@@ -620,7 +620,7 @@ describe('Profile bests', () => {
     expect(global.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')).toBe(false);
   });
 
-  test('sends a guest to log in before adding a friend', async () => {
+  test('toasts a guest who tries to add a friend', async () => {
     const user = userEvent.setup();
     global.fetch = jest.fn(async () => ({
       ok: true,
@@ -649,7 +649,8 @@ describe('Profile bests', () => {
       </Provider>
     );
     await user.click(await screen.findByRole('button', { name: 'Add Friend' }));
-    expect(screen.getByTestId('where').textContent).toContain('/login?next=');
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+    expect(screen.getByTestId('where')).toHaveTextContent('/profile/bea');
     expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/friends'))).toBe(false);
   });
 });

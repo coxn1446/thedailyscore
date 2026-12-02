@@ -74,10 +74,10 @@ describe('profile routes', () => {
     profileService.readPlayer.mockResolvedValue({ user: { handle: 'ada' }, stats: [], relation: { status: 'none' } });
     const read = await invoke('GET', '/player/ada');
     expect(read.status).toBe(200);
-    expect(profileService.readPlayer).toHaveBeenCalledWith(null, 'ada');
+    expect(profileService.readPlayer).toHaveBeenCalledWith(null, 'ada', 'all');
     const signedIn = await invoke('GET', '/player/ada', { authenticated: true });
     expect(signedIn.status).toBe(200);
-    expect(profileService.readPlayer).toHaveBeenLastCalledWith(4, 'ada');
+    expect(profileService.readPlayer).toHaveBeenLastCalledWith(4, 'ada', 'all');
   });
 
   test('rejects a guest', async () => {

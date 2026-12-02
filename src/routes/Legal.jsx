@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import BackBar from '../components/Nav/BackBar';
 import { selectIsAuthenticated } from '../store/auth.reducer';
 import { POLICY_EFFECTIVE } from '../helpers/policyDate';
 
@@ -34,28 +35,12 @@ const Section = ({ title, children }) => (
 );
 
 const LegalPage = ({ title, children }) => {
-  const navigate = useNavigate();
-  const location = useLocation();
   const isAuthenticated = useSelector(selectIsAuthenticated);
-  const onBack = () => {
-    if (location.key !== 'default') {
-      navigate(-1);
-      return;
-    }
-    navigate(isAuthenticated ? '/profile' : '/login');
-  };
+  const fallback = isAuthenticated ? '/profile' : '/login';
 
   return (
     <article className="mx-auto flex h-dvh max-h-full w-full max-w-measure flex-col">
-      <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-background px-margin pt-safe-top">
-        <button
-          type="button"
-          onClick={onBack}
-          className="py-space-sm font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary"
-        >
-          Back
-        </button>
-      </div>
+      <BackBar sticky fallback={fallback} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-margin pb-safe-bottom">
         <div className="py-space-lg">
           <h1 className="font-masthead text-headline-lg text-primary text-balance">{title}</h1>

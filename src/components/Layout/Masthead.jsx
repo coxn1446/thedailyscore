@@ -7,6 +7,7 @@ import { editionDateline } from '../../utils/edition';
 import { inkButtonClass } from '../Auth/AuthPageLayout';
 import { GearMark } from '../Brand/Marks';
 import GamePicker from '../Games/GamePicker';
+import { closeOverlays } from '../Home/GameMenu';
 import { DeskNav } from '../Nav/DeskNav';
 
 const Masthead = () => {
@@ -14,6 +15,11 @@ const Masthead = () => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const zone = user?.timezone || clientTimezone();
   const [gamesOpen, setGamesOpen] = useState(false);
+
+  const openGames = () => {
+    closeOverlays();
+    setGamesOpen(true);
+  };
 
   return (
     <header data-testid="masthead" className="shrink-0 border-b border-border bg-background pt-safe-top">
@@ -31,7 +37,7 @@ const Masthead = () => {
             <button
               type="button"
               aria-label="Select Your Games"
-              onClick={() => setGamesOpen(true)}
+              onClick={openGames}
               className="p-space-xs text-primary lg:hidden"
             >
               <GearMark />

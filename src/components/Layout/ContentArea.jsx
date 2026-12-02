@@ -56,6 +56,7 @@ const ContentArea = ({ children }) => {
   const fill = pathname === '/'
     || pathname === '/board'
     || pathname === '/messages'
+    || pathname.startsWith('/post/')
     || (pathname.startsWith('/groups') && !pathname.endsWith('/governance'));
 
   return (

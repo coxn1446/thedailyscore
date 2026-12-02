@@ -177,6 +177,34 @@ const fixtures = [
       'Site edition 65e5f0aa · classic',
     ].join('\n'),
   },
+  {
+    slug: 'world-warp',
+    puzzle_number: 20260927,
+    played_on: '2026-09-27',
+    score: 1,
+    guesses: null,
+    solved: true,
+    now,
+    paste: [
+      "I got 1 / 5 maps in today’s World Warp!",
+      '❌❌✅❌❌',
+      'https://geographido.com/world-warp?ref=share',
+    ].join('\n'),
+  },
+  {
+    slug: 'medrare',
+    puzzle_number: 28,
+    score: 215,
+    guesses: null,
+    solved: true,
+    now,
+    paste: [
+      'MedRare #28 · 215',
+      '🩹🦴🩹🔬🫀🩹🩹',
+      'Top ~43%',
+      'https://medrare.io/',
+    ].join('\n'),
+  },
 ];
 
 module.exports = { now, fixtures };

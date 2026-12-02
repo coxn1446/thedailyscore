@@ -6,6 +6,7 @@ jest.mock('../../server/db', () => ({
 jest.mock('../../server/services/pushService', () => ({
   notifyLike: jest.fn(() => Promise.resolve({ sent: 1 })),
   notifyComment: jest.fn(() => Promise.resolve({ sent: 1 })),
+  notifyMention: jest.fn(() => Promise.resolve({ sent: 1 })),
 }));
 
 const { isDbHealthy, query } = require('../../server/db');
@@ -78,7 +79,25 @@ const install = () => {
     if (sql === feedQueries.findScore) {
       const score = scores.find((row) => row.score_id === Number(params[0]));
       if (!score) return { rows: [] };
-      return { rows: [{ score_id: score.score_id, user_id: score.user_id, suspended: users[score.user_id].suspended }] };
+      return {
+        rows: [{
+          score_id: score.score_id,
+          user_id: score.user_id,
+          puzzle_number: score.puzzle_number,
+          suspended: users[score.user_id].suspended,
+          slug: score.slug,
+          game_name: 'Krillion',
+        }],
+      };
+    }
+    if (sql === feedQueries.puzzleRank) {
+      return { rows: [{ rank: 1 }] };
+    }
+    if (sql === feedQueries.findFriendsByHandles) {
+      return { rows: [] };
+    }
+    if (sql === feedQueries.insertMention) {
+      return { rows: [] };
     }
     if (sql === feedQueries.insertLike) {
       const [scoreId, userId] = params.map(Number);
@@ -222,6 +241,8 @@ describe('feed service', () => {
       authorId: 4,
       scoreId: 1,
       actor: users[8],
+      gameName: 'Krillion',
+      puzzleNumber: 74,
     });
     const again = await feedService.setLike(8, 1, true);
     expect(again.like_count).toBe(1);
@@ -264,6 +285,8 @@ describe('feed service', () => {
       authorId: 4,
       scoreId: 1,
       actor: users[8],
+      gameName: 'Krillion',
+      puzzleNumber: 74,
     });
     const listed = await feedService.comments(1);
     expect(listed.comments).toHaveLength(2);
@@ -280,6 +303,23 @@ describe('feed service', () => {
   test('does not notify the author of their own comment', async () => {
     const own = await feedService.addComment(4, 1, 'mine');
     expect(own.comment.user.handle).toBe('ada');
+    expect(pushService.notifyComment).not.toHaveBeenCalled();
+  });
+
+  test('notifies an accepted friend who is mentioned', async () => {
+    const base = query.getMockImplementation();
+    query.mockImplementation(async (sql, params) => {
+      if (sql === feedQueries.findFriendsByHandles) {
+        return { rows: [users[4]] };
+      }
+      return base(sql, params);
+    });
+    const saved = await feedService.addComment(8, 1, 'hey @ada');
+    expect(saved.comment.body).toBe('hey @ada');
+    expect(pushService.notifyMention).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 4,
+      scoreId: 1,
+    }));
     expect(pushService.notifyComment).not.toHaveBeenCalled();
   });
 

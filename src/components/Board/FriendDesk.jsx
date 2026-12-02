@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { signedOutLoginTarget } from '../../helpers/accountDeleted';
+import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { fieldClass, inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import {
@@ -29,8 +28,6 @@ const FriendTable = ({ people, renderAction }) => (
 
 const FriendDesk = ({ onChange }) => {
   const user = useSelector(selectUser);
-  const navigate = useNavigate();
-  const location = useLocation();
   const [desk, setDesk] = useState(null);
   const [handle, setHandle] = useState('');
   const [results, setResults] = useState([]);
@@ -44,10 +41,6 @@ const FriendDesk = ({ onChange }) => {
         onChange?.();
       })
       .catch((err) => setError(err.message || 'Could not load friends.'));
-  };
-
-  const askToSignIn = () => {
-    navigate(signedOutLoginTarget(location.pathname, location.search).to);
   };
 
   useEffect(() => {
@@ -133,7 +126,7 @@ const FriendDesk = ({ onChange }) => {
                 disabled={pending || person.relation === 'friends' || person.relation === 'outgoing'}
                 onClick={() => {
                   if (!user?.user_id) {
-                    askToSignIn();
+                    notifyLoginRequired();
                     return;
                   }
                   run(() => (

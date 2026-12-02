@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { fieldClass, inkButtonClass, labelClass } from '../components/Auth/AuthPageLayout';
+import BackBar from '../components/Nav/BackBar';
 import { fileGameRequest } from '../helpers/gameRequestHelpers';
 
 const RequestGame = () => {
@@ -27,6 +27,7 @@ const RequestGame = () => {
 
   return (
     <section className="max-w-measure border-t-2 border-primary pt-space-md">
+      <BackBar fallback="/" className="mb-space-md" />
       <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">The Daily Score</p>
       <h1 className="mt-space-sm font-masthead text-headline-lg text-primary text-balance">Request a game</h1>
       {filed ? (
@@ -62,12 +63,6 @@ const RequestGame = () => {
           </button>
         </form>
       )}
-      <Link
-        to="/"
-        className="mt-space-lg inline-block font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
-      >
-        Back
-      </Link>
     </section>
   );
 };

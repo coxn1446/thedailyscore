@@ -12,6 +12,7 @@ import { onSessionLost } from '../helpers/sessionClient';
 import { needsHandle, needsPolicy } from '../helpers/identity';
 import { pathFromIncomingAppUrl, stripOAuthHandoffFromInternalPath } from '../utils/dailyScoreAppUrl';
 import { signedOutLoginTarget } from '../helpers/accountDeleted';
+import { notifyLoginRequired } from '../helpers/loginRequired';
 import { safeInternalPath } from '../utils/internalPath';
 import PolicyAcceptanceDialog from './Auth/PolicyAcceptanceDialog';
 import ContentArea from './Layout/ContentArea';
@@ -55,7 +56,14 @@ const GuestOnlyRoute = ({ children }) => {
   return children;
 };
 
-const ProtectedRoute = ({ children }) => {
+const GuestToastHome = () => {
+  useEffect(() => {
+    notifyLoginRequired();
+  }, []);
+  return <Navigate to="/" replace />;
+};
+
+const ProtectedRoute = ({ children, guest = 'login' }) => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const isLoading = useSelector(selectAuthLoading);
   const user = useSelector(selectUser);
@@ -63,6 +71,7 @@ const ProtectedRoute = ({ children }) => {
 
   if (isLoading) return <Loading />;
   if (!isAuthenticated) {
+    if (guest === 'toast') return <GuestToastHome />;
     const target = signedOutLoginTarget(location.pathname, location.search);
     return <Navigate to={target.to} replace state={target.state || undefined} />;
   }
@@ -252,7 +261,7 @@ const App = () => {
             <Route
               path="/notifications"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute guest="toast">
                   <Notifications />
                 </ProtectedRoute>
               }

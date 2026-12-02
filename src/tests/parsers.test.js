@@ -5,7 +5,7 @@ const { fixtures, now } = require('../../server/parsers/fixtures');
 describe('score parsers', () => {
   test('registers one parser per catalog slug', () => {
     expect(parsers).toBeInstanceOf(Map);
-    expect([...parsers.keys()]).toEqual(['map-tap', 'krillion', 'size-it-up', 'wordle', 'redactle', 'time-guesser', 'semantle', 'farflung', 'eraly', 'fermi', 'hivemind', 'noillirk']);
+    expect([...parsers.keys()]).toEqual(['map-tap', 'krillion', 'size-it-up', 'wordle', 'redactle', 'time-guesser', 'semantle', 'farflung', 'eraly', 'fermi', 'hivemind', 'noillirk', 'world-warp', 'medrare']);
   });
 
   test.each(fixtures)('reads $slug puzzle $puzzle_number', (fixture) => {
@@ -355,6 +355,50 @@ describe('score parsers', () => {
     expect(puzzleDate('noillirk', 54)).toBe('2026-11-19');
     expect(parsePaste('Noillirk endless - 1,922m\nTHE LOW CLOUDS', { now })).toBeNull();
     expect(parsePaste('Noillirk daily - 1,922m', { now })).toBeNull();
+  });
+
+  test('reads a World Warp share and files it on the upload day', () => {
+    const paste = [
+      "I got 1 / 5 maps in today’s World Warp!",
+      '❌❌✅❌❌',
+      'https://geographido.com/world-warp?ref=share',
+    ].join('\n');
+    const parsed = parsePaste(paste, { now });
+    expect(parsed).toMatchObject({
+      slug: 'world-warp',
+      puzzle_number: 20260927,
+      played_on: '2026-09-27',
+      score: 1,
+      guesses: null,
+      solved: true,
+    });
+    expect(parsed.snippet).toBe('❌❌✅❌❌');
+    expect(parsed.snippet).not.toContain('geographido.com');
+    expect(parsePaste("I got 6 / 5 maps in today’s World Warp!", { now })).toBeNull();
+  });
+
+  test('reads a MedRare share and keeps the depth total', () => {
+    const paste = [
+      'MedRare #28 · 215',
+      '🩹🦴🩹🔬🫀🩹🩹',
+      'Top ~43%',
+      'https://medrare.io/',
+    ].join('\n');
+    const parsed = parsePaste(paste, { now });
+    expect(parsed).toMatchObject({
+      slug: 'medrare',
+      puzzle_number: 28,
+      score: 215,
+      guesses: null,
+      solved: true,
+    });
+    expect(parsed.snippet).toBe('🩹🦴🩹🔬🫀🩹🩹');
+    expect(parsed.snippet).not.toContain('Top');
+    expect(parsed.snippet).not.toContain('medrare.io');
+    expect(puzzleDate('medrare', 1)).toBe('2026-10-28');
+    expect(puzzleDate('medrare', 28)).toBe('2026-11-24');
+    expect(parsePaste('MedRare #0 · 215', { now })).toBeNull();
+    expect(parsePaste('MedRare #28 · 1501', { now })).toBeNull();
   });
 
   test('rejects a nonsense string', () => {

@@ -2,7 +2,9 @@ const { isDbHealthy, query } = require('../db');
 const notificationQueries = require('../queries/notificationQueries');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
-const KINDS = new Set(['like', 'comment', 'friend_request']);
+const KINDS = new Set(['like', 'comment', 'friend_request', 'mention']);
+const LIST_LIMIT = 50;
+const NAMED_ACTORS = 2;
 
 const httpError = (status, message) => {
   const err = new Error(message);
@@ -21,7 +23,48 @@ const loggedAt = (value) => {
   return date.toISOString();
 };
 
-const record = async ({ userId, actorId, kind, scoreId = null, friendshipId = null }) => {
+const presentActor = (row) => {
+  if (!row?.actor_id) return null;
+  return {
+    user_id: Number(row.actor_id),
+    handle: row.handle || null,
+    display_name: row.display_name || null,
+    portrait_url: row.portrait_url || null,
+  };
+};
+
+const presentGame = (row) => {
+  if (!row?.slug) return null;
+  return {
+    slug: row.slug,
+    name: row.game_name,
+    puzzle_number: row.puzzle_number == null ? null : Number(row.puzzle_number),
+  };
+};
+
+const present = (row) => ({
+  notification_id: Number(row.notification_id),
+  kind: row.kind,
+  score_id: row.score_id == null ? null : Number(row.score_id),
+  friendship_id: row.friendship_id == null ? null : Number(row.friendship_id),
+  friendship_status: row.friendship_status || null,
+  comment_id: row.comment_id == null ? null : Number(row.comment_id),
+  read: Boolean(row.read_at),
+  created_at: loggedAt(row.created_at),
+  game: presentGame(row),
+  actor: presentActor(row),
+  actors: undefined,
+  others_count: undefined,
+});
+
+const record = async ({
+  userId,
+  actorId,
+  kind,
+  scoreId = null,
+  friendshipId = null,
+  commentId = null,
+}) => {
   requireDb();
   if (!KINDS.has(kind)) return null;
   if (!userId || Number(userId) === Number(actorId)) return null;
@@ -31,39 +74,92 @@ const record = async ({ userId, actorId, kind, scoreId = null, friendshipId = nu
     kind,
     scoreId || null,
     friendshipId || null,
+    commentId || null,
   ]);
   return saved.rows[0] || null;
 };
 
-const present = (row) => ({
-  notification_id: Number(row.notification_id),
-  kind: row.kind,
-  score_id: row.score_id == null ? null : Number(row.score_id),
-  friendship_id: row.friendship_id == null ? null : Number(row.friendship_id),
-  friendship_status: row.friendship_status || null,
-  read: Boolean(row.read_at),
-  created_at: loggedAt(row.created_at),
-  game: row.slug ? { slug: row.slug, name: row.game_name } : null,
-  actor: row.actor_id
-    ? {
-      user_id: Number(row.actor_id),
-      handle: row.handle || null,
-      display_name: row.display_name || null,
-      portrait_url: row.portrait_url || null,
+const groupLikes = (rows) => {
+  const items = [];
+  const likeGroups = new Map();
+  const order = [];
+
+  rows.forEach((row) => {
+    if (row.kind !== 'like' || row.score_id == null) {
+      order.push({ type: 'single', row });
+      return;
     }
-    : null,
-});
+    const key = String(row.score_id);
+    if (!likeGroups.has(key)) {
+      likeGroups.set(key, []);
+      order.push({ type: 'like', key });
+    }
+    likeGroups.get(key).push(row);
+  });
+
+  order.forEach((entry) => {
+    if (entry.type === 'single') {
+      items.push(present(entry.row));
+      return;
+    }
+    const group = likeGroups.get(entry.key) || [];
+    if (!group.length) return;
+    const newest = group[0];
+    const actors = [];
+    const seen = new Set();
+    group.forEach((row) => {
+      const actor = presentActor(row);
+      if (!actor?.user_id || seen.has(actor.user_id)) return;
+      seen.add(actor.user_id);
+      actors.push(actor);
+    });
+    const named = actors.slice(0, NAMED_ACTORS);
+    items.push({
+      notification_id: Number(newest.notification_id),
+      kind: 'like',
+      score_id: Number(newest.score_id),
+      friendship_id: null,
+      friendship_status: null,
+      comment_id: null,
+      read: group.every((row) => Boolean(row.read_at)),
+      created_at: loggedAt(newest.created_at),
+      game: presentGame(newest),
+      actor: named[0] || null,
+      actors: named,
+      others_count: Math.max(0, actors.length - named.length),
+    });
+  });
+
+  return items.slice(0, LIST_LIMIT);
+};
+
+const unreadGroups = (rows) => {
+  const unread = rows.filter((row) => !row.read_at);
+  const likeKeys = new Set();
+  let count = 0;
+  unread.forEach((row) => {
+    if (row.kind === 'like' && row.score_id != null) {
+      const key = String(row.score_id);
+      if (likeKeys.has(key)) return;
+      likeKeys.add(key);
+      count += 1;
+      return;
+    }
+    count += 1;
+  });
+  return count;
+};
 
 const list = async (userId) => {
   requireDb();
   const listed = await query(notificationQueries.listNotifications, [userId]);
-  return { notifications: listed.rows.map(present) };
+  return { notifications: groupLikes(listed.rows) };
 };
 
 const unreadCount = async (userId) => {
   requireDb();
-  const row = await query(notificationQueries.countUnread, [userId]);
-  return { count: Number(row.rows[0]?.count) || 0 };
+  const listed = await query(notificationQueries.listNotifications, [userId]);
+  return { count: unreadGroups(listed.rows) };
 };
 
 const markRead = async (userId) => {
@@ -77,4 +173,6 @@ module.exports = {
   list,
   unreadCount,
   markRead,
+  groupLikes,
+  unreadGroups,
 };

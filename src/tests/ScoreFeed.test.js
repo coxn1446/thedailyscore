@@ -97,7 +97,7 @@ describe('ScoreFeed', () => {
     });
 
     renderFeed();
-    expect(await screen.findByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/profile/bea');
+    expect((await screen.findAllByRole('link', { name: 'Bea' }))[0]).toHaveAttribute('href', '/profile/bea');
     expect(screen.getByText('355')).toBeInTheDocument();
     expect(screen.getByText('5m ago')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Like 1' }));
@@ -152,7 +152,125 @@ describe('ScoreFeed', () => {
     expect(game).toHaveAttribute('href', '/board?game=krillion&period=today');
   });
 
-  test('sends a guest to log in for a like and keeps the comment list', async () => {
+  test('shares a score with its Daily Score rank', async () => {
+    const user = userEvent.setup();
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    toast.success = jest.fn();
+    global.fetch.mockImplementation(async (url) => {
+      const path = String(url);
+      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed/3') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ post: { ...post, global_rank: 2 } }),
+        };
+      }
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+    renderFeed();
+    await user.click(await screen.findByRole('button', { name: 'Copy score' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalled();
+    });
+    expect(writeText.mock.calls[0][0]).toContain('The Daily Score | Krillion #74');
+    expect(writeText.mock.calls[0][0]).toContain('Rank 2');
+    expect(toast.success).toHaveBeenCalledWith('Copied');
+  });
+
+  test('pins the comment composer and lifts it above the keyboard on a phone', async () => {
+    const user = userEvent.setup();
+    window.matchMedia.mockImplementation((query) => ({
+      matches: String(query).includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ comments: [] }),
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: { auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false } },
+    });
+    const { act } = require('@testing-library/react');
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/post/3']}>
+          <div className="flex h-96 flex-col">
+            <ScoreCard post={post} viewerId={4} detail onChange={() => {}} />
+          </div>
+        </MemoryRouter>
+      </Provider>
+    );
+    const field = await screen.findByLabelText('Comment');
+    const composer = screen.getByTestId('comment-composer');
+    expect(composer).toBeInTheDocument();
+    expect(composer.style.position).toBe('');
+    await user.click(field);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(composer.style.position).toBe('fixed');
+    expect(composer.style.bottom).toBe('320px');
+  });
+
+  test('keeps the keyboard open when posting a comment', async () => {
+    const user = userEvent.setup();
+    window.matchMedia.mockImplementation((query) => ({
+      matches: String(query).includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      if (String(url).endsWith('/comments') && options.method === 'POST') {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            comment: { comment_id: 9, body: 'sharp', user: { user_id: 4, handle: 'ada', display_name: 'Ada' } },
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: { auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false } },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/post/3']}>
+          <div className="flex h-96 flex-col">
+            <ScoreCard post={post} viewerId={4} detail onChange={() => {}} />
+          </div>
+        </MemoryRouter>
+      </Provider>
+    );
+    const field = await screen.findByLabelText('Comment');
+    await user.click(field);
+    await user.type(field, 'sharp');
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    expect(await screen.findByText('sharp')).toBeInTheDocument();
+    expect(field).toHaveFocus();
+  });
+
+  test('toasts a guest who likes and keeps the comment list', async () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {
       const path = String(url);
@@ -168,12 +286,14 @@ describe('ScoreFeed', () => {
     });
     renderFeed(null);
     await user.click(await screen.findByRole('button', { name: 'Like 1' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/login?next=%2F');
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+    expect(screen.getByTestId('where')).toHaveTextContent('/');
     expect(screen.getByRole('button', { name: 'Like 1' })).toBeInTheDocument();
     expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/like'))).toBe(false);
   });
 
-  test('shows comments to a guest and asks them to log in to write', async () => {
+  test('shows comments to a guest and toasts when they try to write', async () => {
+    const user = userEvent.setup();
     global.fetch.mockResolvedValue({
       ok: true,
       status: 200,
@@ -191,7 +311,8 @@ describe('ScoreFeed', () => {
       </Provider>
     );
     expect(await screen.findByText('sharp')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login?next=%2Fpost%2F3');
+    await user.click(screen.getByRole('button', { name: 'Comment' }));
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.queryByPlaceholderText('Comment')).not.toBeInTheDocument();
   });
 

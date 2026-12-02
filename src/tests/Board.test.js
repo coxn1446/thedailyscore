@@ -4,8 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
+import toast from 'react-hot-toast';
 import Board from '../routes/Board';
 import authReducer from '../store/auth.reducer';
+
+jest.mock('react-hot-toast', () => ({
+  __esModule: true,
+  default: { success: jest.fn(), error: jest.fn() },
+}));
 
 jest.mock('../helpers/boardHelpers', () => ({
   fetchBoard: jest.fn(),
@@ -83,6 +89,7 @@ const renderBoard = (user = { user_id: 4, handle: 'ada' }) => {
 describe('Board', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    toast.error.mockClear();
     fetchBoard.mockResolvedValue(payload);
     fetchFriends.mockResolvedValue({ friends: [], incoming: [], outgoing: [] });
   });
@@ -99,22 +106,22 @@ describe('Board', () => {
     expect(screen.getAllByText('2nd').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Add Friend' })).not.toBeInTheDocument();
-    const bea = screen.getByRole('link', { name: /Bea/ });
-    expect(bea).toHaveAttribute('href', '/post/2');
-    expect(bea).toHaveTextContent('400');
+    expect(screen.getAllByRole('link', { name: 'Bea' })[0]).toHaveAttribute('href', '/profile/bea');
+    expect(screen.getByRole('link', { name: '400' })).toHaveAttribute('href', '/post/2');
     expect(screen.queryByRole('button', { name: 'Graphs' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByPlaceholderText('handle')).not.toBeInTheDocument();
   });
 
-  test('sends a guest to log in for the friends board', async () => {
+  test('toasts a guest who opens the friends board', async () => {
     const user = userEvent.setup();
     renderBoard(null);
     expect(await screen.findByRole('button', { name: 'Global' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/login?next=');
-    expect(screen.getByTestId('where').textContent).toContain('scope%3Dfriends');
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+    expect(screen.getByTestId('where')).toHaveTextContent('/board');
+    expect(screen.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('puts the all-time multiplier in the question mark', async () => {

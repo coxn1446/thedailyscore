@@ -1,0 +1,276 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { MemoryRouter } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import BoardGlance from '../components/Home/BoardGlance';
+import rootReducer from '../store/rootReducer';
+
+jest.mock('react-hot-toast', () => ({
+  __esModule: true,
+  default: { success: jest.fn(), error: jest.fn() },
+}));
+
+const leader = (overrides = {}) => ({
+  user_id: 1,
+  score_id: 10,
+  handle: 'rangerpfe',
+  display_name: 'Ranger',
+  portrait_url: null,
+  rank: 1,
+  score: 400,
+  guesses: null,
+  solved: true,
+  best: null,
+  average: null,
+  total: null,
+  layout: 'score',
+  snippet: '🦐',
+  mine: false,
+  ...overrides,
+});
+
+const glancePayload = {
+  games: [{ slug: 'wordle', name: 'Wordle' }, { slug: 'krillion', name: 'Krillion' }],
+  rows: [
+    {
+      slug: 'wordle',
+      name: 'Wordle',
+      rank_basis: 'guesses',
+      guess_cap: 6,
+      players: { today: 12, week: 40, all: 200 },
+      global_rank: { today: 3, week: 8, all: 21 },
+      friends_rank: { today: 1, week: 2, all: 4 },
+      global: {
+        ranks: { today: 3, week: 8, all: 21 },
+        players: { today: 12, week: 40, all: 200 },
+        leaders: {
+          today: [
+            leader({
+              user_id: 9,
+              handle: 'ace',
+              display_name: 'Ace',
+              score: null,
+              guesses: 2,
+              snippet: '',
+              rank: 1,
+            }),
+            leader({
+              user_id: 8,
+              handle: 'bee',
+              display_name: 'Bee',
+              score: null,
+              guesses: 3,
+              snippet: '',
+              rank: 2,
+            }),
+            leader({
+              user_id: 7,
+              handle: 'cee',
+              display_name: 'Cee',
+              score: null,
+              guesses: 4,
+              snippet: '',
+              rank: 3,
+            }),
+          ],
+          week: [
+            leader({
+              user_id: 4,
+              handle: 'ada',
+              display_name: 'Ada',
+              score: null,
+              guesses: 2,
+              snippet: '',
+              rank: 1,
+              mine: true,
+            }),
+          ],
+          all: [],
+        },
+        mine: {
+          today: leader({
+            user_id: 4,
+            handle: 'ada',
+            display_name: 'Ada',
+            rank: 7,
+            score: null,
+            guesses: 5,
+            snippet: '',
+            mine: true,
+          }),
+          week: leader({
+            user_id: 4,
+            handle: 'ada',
+            display_name: 'Ada',
+            rank: 1,
+            score: null,
+            guesses: 2,
+            snippet: '',
+            mine: true,
+          }),
+          all: null,
+        },
+      },
+      friends: {
+        ranks: { today: 1, week: 2, all: 4 },
+        players: { today: 2, week: 3, all: 4 },
+        leaders: {
+          today: [
+            leader({
+              user_id: 4,
+              handle: 'ada',
+              display_name: 'Ada',
+              rank: 1,
+              score: null,
+              guesses: 5,
+              snippet: '',
+              mine: true,
+            }),
+          ],
+          week: [],
+          all: [],
+        },
+        mine: {
+          today: leader({
+            user_id: 4,
+            handle: 'ada',
+            display_name: 'Ada',
+            rank: 1,
+            score: null,
+            guesses: 5,
+            snippet: '',
+            mine: true,
+          }),
+          week: null,
+          all: null,
+        },
+      },
+    },
+    {
+      slug: 'krillion',
+      name: 'Krillion',
+      rank_basis: 'score',
+      guess_cap: null,
+      players: { today: 5, week: 18, all: 90 },
+      global_rank: { today: null, week: 6, all: 11 },
+      friends_rank: { today: null, week: 1, all: 3 },
+      global: {
+        ranks: { today: null, week: 6, all: 11 },
+        players: { today: 5, week: 18, all: 90 },
+        leaders: {
+          today: [leader()],
+          week: [],
+          all: [],
+        },
+        mine: { today: null, week: null, all: null },
+      },
+      friends: {
+        ranks: { today: null, week: 1, all: 3 },
+        players: { today: 1, week: 2, all: 3 },
+        leaders: { today: [], week: [], all: [] },
+        mine: { today: null, week: null, all: null },
+      },
+    },
+  ],
+};
+
+const renderGlance = (user = { user_id: 4, handle: 'ada' }) => {
+  const store = configureStore({
+    reducer: rootReducer,
+    preloadedState: {
+      auth: {
+        user,
+        isAuthenticated: Boolean(user),
+        isLoading: false,
+      },
+    },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <BoardGlance />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+const setDesktop = (on) => {
+  window.matchMedia.mockImplementation((query) => ({
+    matches: on && query.includes('min-width: 1024px'),
+    media: query,
+    onchange: null,
+    addListener: jest.fn(),
+    removeListener: jest.fn(),
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+    dispatchEvent: jest.fn(),
+  }));
+};
+
+describe('BoardGlance', () => {
+  beforeEach(() => {
+    setDesktop(false);
+    toast.error.mockClear();
+    global.fetch = jest.fn(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => glancePayload };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+  });
+
+  test('shows the mobile table with the top player portrait for the period', async () => {
+    const user = userEvent.setup();
+    renderGlance();
+    const table = await screen.findByTestId('board-glance-table');
+    expect(within(table).getByRole('columnheader', { name: 'Top' })).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/profile/ace');
+    expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
+      'href',
+      '/board?game=wordle&period=today'
+    );
+    expect(within(table).getByText('3rd/12')).toBeInTheDocument();
+    expect(within(table).getByText('1st/2')).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: 'Players' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Week' }));
+    expect(within(table).getByRole('link', { name: 'Ada' })).toHaveAttribute('href', '/profile/ada');
+    expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
+      'href',
+      '/board?game=wordle&period=week'
+    );
+  });
+
+  test('shows desktop cards with period and scope on one row', async () => {
+    setDesktop(true);
+    const user = userEvent.setup();
+    renderGlance();
+    const cards = await screen.findByTestId('board-glance-cards');
+    const period = screen.getByRole('navigation', { name: 'Time period' });
+    const scope = screen.getByRole('navigation', { name: 'Board scope' });
+    expect(period.parentElement).toBe(scope.parentElement);
+    expect(period.nextElementSibling).toHaveTextContent('|');
+    expect(within(cards).getByRole('link', { name: 'Ace' })).toBeInTheDocument();
+    expect(within(cards).getByText('2.')).toBeInTheDocument();
+    expect(within(cards).queryByText('1.')).not.toBeInTheDocument();
+    expect(within(cards).getByText(/7\.\s*You/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    expect(within(cards).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
+      'href',
+      '/board?game=wordle&period=today&scope=friends'
+    );
+  });
+
+  test('asks guests to log in before friends scope on desktop', async () => {
+    setDesktop(true);
+    const user = userEvent.setup();
+    renderGlance(null);
+    await screen.findByTestId('board-glance-cards');
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+  });
+});

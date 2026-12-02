@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { BoardMark, HomeMark, AdminMark, AlertMark } from '../Brand/Marks';
+import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { fetchUnreadNotifications, NOTIFICATIONS_EVENT } from '../../helpers/notificationHelpers';
 import { ADMIN_EVENT, fetchUnseenRequests } from '../../helpers/adminHelpers';
@@ -18,6 +19,12 @@ const scrollHomeToTop = (event, pathname) => {
     event.preventDefault();
     window.dispatchEvent(new Event(HOME_TOP_EVENT));
   }
+};
+
+const guardSignedIn = (event, signedIn) => {
+  if (signedIn) return;
+  event.preventDefault();
+  notifyLoginRequired();
 };
 
 export const DESK_LINKS = [
@@ -123,11 +130,22 @@ const RequestBadge = ({ count }) => (
   ) : null
 );
 
+const deskClick = (link, pathname, signedIn) => (event) => {
+  if (link.to === '/') {
+    scrollHomeToTop(event, pathname);
+    return;
+  }
+  if (link.to === '/notifications') {
+    guardSignedIn(event, signedIn);
+  }
+};
+
 export const DeskNav = ({ className = '' }) => {
   const user = useSelector(selectUser);
   const { pathname } = useLocation();
   const unread = useUnreadCount();
   const unseen = useUnseenRequests();
+  const signedIn = Boolean(user?.user_id);
   const links = user?.is_admin
     ? [...DESK_LINKS, { to: '/admin', label: 'Admin', end: false }]
     : DESK_LINKS;
@@ -139,7 +157,7 @@ export const DeskNav = ({ className = '' }) => {
           to={link.to}
           end={link.end}
           className={desktopClass}
-          onClick={link.to === '/' ? (event) => scrollHomeToTop(event, pathname) : undefined}
+          onClick={deskClick(link, pathname, signedIn)}
         >
           {link.label}
           {link.to === '/notifications' ? <RequestBadge count={unread} /> : null}
@@ -155,6 +173,7 @@ export const MobileTabBar = () => {
   const { pathname } = useLocation();
   const unread = useUnreadCount();
   const unseen = useUnseenRequests();
+  const signedIn = Boolean(user?.user_id);
   const links = user?.is_admin
     ? [...MOBILE_LINKS, { to: '/admin', label: 'Admin', end: false, Icon: AdminMark }]
     : MOBILE_LINKS;
@@ -174,7 +193,7 @@ export const MobileTabBar = () => {
             to={link.to}
             end={link.end}
             className={tabClass}
-            onClick={link.to === '/' ? (event) => scrollHomeToTop(event, pathname) : undefined}
+            onClick={deskClick(link, pathname, signedIn)}
           >
             <span className="relative">
               {Icon ? <Icon className="h-6 w-6" /> : <NavPortrait user={user} />}

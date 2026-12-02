@@ -96,7 +96,7 @@ describe('friendService', () => {
     });
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [8, 4, 'friend_request', null, sent.friendship_id]
+      [8, 4, 'friend_request', null, sent.friendship_id, null]
     );
 
     await expect(friendService.request(4, 'bea')).rejects.toMatchObject({

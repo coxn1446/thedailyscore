@@ -10,6 +10,8 @@ const eraly = require('./eraly');
 const fermi = require('./fermi');
 const hivemind = require('./hivemind');
 const noillirk = require('./noillirk');
+const worldWarp = require('./worldWarp');
+const medRare = require('./medRare');
 
 // A later game is a catalog row plus one module added here.
 const parsers = new Map([
@@ -25,6 +27,8 @@ const parsers = new Map([
   [fermi.slug, fermi],
   [hivemind.slug, hivemind],
   [noillirk.slug, noillirk],
+  [worldWarp.slug, worldWarp],
+  [medRare.slug, medRare],
 ]);
 
 const parsePaste = (text, options = {}) => {

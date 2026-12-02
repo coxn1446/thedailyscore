@@ -1,6 +1,6 @@
 ---
 description: Fetch current docs for installed libraries only (Context7)
-alwaysApply: true
+alwaysApply: false
 ---
 
 # Library documentation

@@ -1,13 +1,20 @@
 import { clientTimezone } from './identity';
 import { apiJson as request } from './sessionClient';
 
-export const fetchBoard = ({ game, scope, from, to, tz } = {}) => {
+export const fetchBoard = ({ game, scope, from, to, tz, hints } = {}) => {
   const params = new URLSearchParams();
   if (game) params.set('game', game);
   if (scope === 'friends') params.set('scope', 'friends');
   if (from) params.set('from', from);
   if (to) params.set('to', to);
+  if (hints === 'used' || hints === 'none') params.set('hints', hints);
   params.set('tz', tz || clientTimezone());
   const text = params.toString();
   return request(`/api/board${text ? `?${text}` : ''}`);
+};
+
+export const fetchBoardGlance = ({ tz } = {}) => {
+  const params = new URLSearchParams();
+  params.set('tz', tz || clientTimezone());
+  return request(`/api/board/glance?${params.toString()}`);
 };

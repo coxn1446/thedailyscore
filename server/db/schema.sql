@@ -109,7 +109,9 @@ VALUES
   ('eraly', 'Eraly', 'higher', 'score', 'daily', NULL, NULL, '00:00', 9),
   ('fermi', 'Fermi', 'lower', 'score', 'daily', NULL, NULL, '00:00', 10),
   ('hivemind', 'Hivemind', 'higher', 'score', 'daily', NULL, NULL, '00:00', 11),
-  ('noillirk', 'Noillirk', 'higher', 'score', 'daily', NULL, NULL, '00:00', 12)
+  ('noillirk', 'Noillirk', 'higher', 'score', 'daily', NULL, NULL, '00:00', 12),
+  ('world-warp', 'World Warp', 'higher', 'score', 'daily', NULL, NULL, '00:00', 13),
+  ('medrare', 'MedRare', 'higher', 'score', 'daily', NULL, NULL, '00:00', 14)
 ON CONFLICT (slug) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS groups (
@@ -366,7 +368,7 @@ CREATE TABLE IF NOT EXISTS user_games (
 
 CREATE INDEX IF NOT EXISTS user_games_user_idx ON user_games (user_id);
 
--- A like, a comment, or a friend request for one reader.
+-- A like, a comment, a mention, or a friend request for one reader.
 CREATE TABLE IF NOT EXISTS notifications (
   notification_id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
@@ -374,9 +376,10 @@ CREATE TABLE IF NOT EXISTS notifications (
   kind VARCHAR(16) NOT NULL,
   score_id INTEGER REFERENCES scores (score_id) ON DELETE CASCADE,
   friendship_id INTEGER REFERENCES friendships (friendship_id) ON DELETE CASCADE,
+  comment_id INTEGER REFERENCES score_comments (comment_id) ON DELETE CASCADE,
   read_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT notifications_kind_check CHECK (kind IN ('like', 'comment', 'friend_request'))
+  CONSTRAINT notifications_kind_check CHECK (kind IN ('like', 'comment', 'friend_request', 'mention'))
 );
 
 CREATE INDEX IF NOT EXISTS notifications_user_created_idx
@@ -384,6 +387,16 @@ CREATE INDEX IF NOT EXISTS notifications_user_created_idx
 CREATE INDEX IF NOT EXISTS notifications_unread_idx
   ON notifications (user_id)
   WHERE read_at IS NULL;
+
+-- Friends tagged in a comment body.
+CREATE TABLE IF NOT EXISTS comment_mentions (
+  comment_id INTEGER NOT NULL REFERENCES score_comments (comment_id) ON DELETE CASCADE,
+  mentioned_user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  PRIMARY KEY (comment_id, mentioned_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS comment_mentions_user_idx
+  ON comment_mentions (mentioned_user_id);
 
 -- An error a reader sent to the admin desk.
 CREATE TABLE IF NOT EXISTS bug_reports (

@@ -130,23 +130,36 @@ const BoardEntries = ({ entries, board }) => (
     {entries.map((entry) => {
       const when = formatPuzzleDay(entry.played_on);
       const postId = entry.layout === 'summary' || !entry.score_id ? null : entry.score_id;
-      const row = (
-        <div className={`flex items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}>
-          <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(entry.rank)}</span>
-          <Portrait entry={entry} />
-          <span className="min-w-0 flex-1">
-            <PlayerIdentity entry={entry} suffix={when} linked={!postId} />
-          </span>
-          <span className="font-mono text-body-md text-primary">{scoreLabel(entry, board)}</span>
-        </div>
-      );
+      const mark = scoreLabel(entry, board);
       return (
         <li key={`${entry.score_id ?? entry.user_id}-${entry.puzzle_number ?? 'mark'}-${entry.score ?? entry.guesses ?? ''}`}>
-          {postId ? (
-            <Link to={`/post/${postId}`} className="block text-primary hover:bg-inset">
-              {row}
-            </Link>
-          ) : row}
+          <div className={`flex items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}>
+            <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(entry.rank)}</span>
+            {entry.handle ? (
+              <Link
+                to={entry.mine ? '/profile' : `/profile/${entry.handle}`}
+                aria-label={entry.display_name || entry.handle}
+                className="shrink-0"
+              >
+                <Portrait entry={entry} />
+              </Link>
+            ) : (
+              <Portrait entry={entry} />
+            )}
+            <span className="min-w-0 flex-1">
+              <PlayerIdentity entry={entry} suffix={when} />
+            </span>
+            {postId ? (
+              <Link
+                to={`/post/${postId}`}
+                className="font-mono text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+              >
+                {mark}
+              </Link>
+            ) : (
+              <span className="font-mono text-body-md text-primary">{mark}</span>
+            )}
+          </div>
         </li>
       );
     })}

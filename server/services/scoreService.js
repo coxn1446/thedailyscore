@@ -957,6 +957,29 @@ const buildStandings = (rows, viewerId, range) => {
     });
   }
 
+  const presentLeader = (entry) => {
+    if (!entry) return null;
+    return {
+      user_id: entry.user_id,
+      score_id: entry.score_id,
+      handle: entry.handle,
+      display_name: entry.display_name,
+      portrait_url: entry.portrait_url,
+      rank: entry.rank,
+      score: entry.score,
+      guesses: entry.guesses,
+      solved: entry.solved,
+      best: entry.best,
+      average: entry.average,
+      total: entry.total,
+      layout: entry.layout,
+      snippet: entry.snippet || '',
+      mine: entry.mine === true,
+    };
+  };
+
+  const leadersOf = (entries, limit = 3) => entries.slice(0, limit).map(presentLeader);
+
   return {
     scoreCount(groupId) {
       return todayCounts.get(Number(groupId)) || 0;
@@ -995,6 +1018,15 @@ const buildStandings = (rows, viewerId, range) => {
           submissions_today: game.submissionsToday,
           submissions_week: game.submissionsWeek,
           submissions_all: game.submissionsAll,
+          players_today: game.dailyEntries.length,
+          players_week: game.weekSummary.length,
+          players_all: game.allSummary.length,
+          leaders_today: leadersOf(game.dailyEntries),
+          leaders_week: leadersOf(game.weekSummary),
+          leaders_all: leadersOf(game.allSummary),
+          mine_today: presentLeader(game.dailyEntries.find((entry) => entry.mine)),
+          mine_week: presentLeader(game.weekSummary.find((entry) => entry.mine)),
+          mine_all: presentLeader(game.allSummary.find((entry) => entry.mine)),
           custom_rank: game.customRank,
           custom_score: game.customScore,
           custom_average: game.customAverage,
@@ -1374,13 +1406,25 @@ const weekLine = (row) => {
   return numberLine(row.weekly_score);
 };
 
-const globalBoard = async (viewerId, timezone, userIds, range) => {
+const HINT_GAMES = new Set(['redactle', 'semantle']);
+
+const filterHintRows = (rows, hints = 'none') => {
+  const mode = hints === 'used' ? 'used' : 'none';
+  return rows.filter((row) => {
+    if (!HINT_GAMES.has(row.slug)) return true;
+    const count = row.hints == null || Number.isNaN(Number(row.hints)) ? 0 : Number(row.hints);
+    if (mode === 'used') return count > 0;
+    return count === 0;
+  });
+};
+
+const globalBoard = async (viewerId, timezone, userIds, range, hints = 'none') => {
   requireDb();
   const ids = Array.isArray(userIds)
     ? userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
     : null;
   const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), ids]);
-  return buildStandings(listed.rows, viewerId, range);
+  return buildStandings(filterHintRows(listed.rows, hints), viewerId, range);
 };
 
 const recap = async (userId, timezone, period) => {
@@ -1445,5 +1489,6 @@ module.exports = {
   removeScore,
   updateShares,
   globalBoard,
+  filterHintRows,
   recap,
 };

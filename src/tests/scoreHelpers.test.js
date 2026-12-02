@@ -1,4 +1,4 @@
-import { fetchGazette, fetchLoggedToday, fetchTodayScores, formatResult, formatScore, formatTodayCopy, postScore, previewScore, weightExplanation } from '../helpers/scoreHelpers';
+import { fetchGazette, fetchLoggedToday, fetchTodayScores, formatResult, formatScore, formatScoreShare, formatTodayCopy, postScore, previewScore, weightExplanation } from '../helpers/scoreHelpers';
 
 describe('scoreHelpers', () => {
   beforeEach(() => {
@@ -73,6 +73,26 @@ describe('scoreHelpers', () => {
     expect(weightExplanation({ slug: 'wordle', rank_basis: 'guesses' })).toContain('miss counts as 7');
     expect(weightExplanation({ slug: 'fermi', rank_basis: 'score' })).toContain('Lower is better');
     expect(weightExplanation({ slug: 'krillion', rank_basis: 'score' })).toContain('since this game was turned on');
+  });
+
+  test('shares one score with its Daily Score rank', () => {
+    expect(formatScoreShare({
+      score_id: 9,
+      puzzle_number: 1446,
+      score: null,
+      guesses: 3,
+      solved: true,
+      game: { name: 'Redactle', rank_basis: 'guesses', guess_cap: null },
+    }, 12)).toBe([
+      'The Daily Score | Redactle #1446',
+      '3',
+      'Rank 12',
+      '.https://thedailyscore.site/post/9.',
+    ].join('\n'));
+    expect(formatResult({
+      score: 1,
+      game: { slug: 'world-warp', rank_basis: 'score' },
+    })).toBe('1/5');
   });
 
   test('copies today’s scores with the site link and the game marks', () => {

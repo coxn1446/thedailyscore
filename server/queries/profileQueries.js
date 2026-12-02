@@ -26,6 +26,10 @@ const listStats = `
     AND (
       $2 = 'all'
       OR (
+        $2 = 'today'
+        AND s.played_on = (NOW() AT TIME ZONE u.timezone)::date
+      )
+      OR (
         $2 = 'week'
         AND s.played_on >= date_trunc('week', NOW() AT TIME ZONE u.timezone)::date
         AND s.played_on < date_trunc('week', NOW() AT TIME ZONE u.timezone)::date + 7

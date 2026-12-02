@@ -1,5 +1,6 @@
 const { Router } = require('express');
 const uploadService = require('../services/uploadService');
+const gifService = require('../services/gifService');
 
 module.exports = () => {
   const router = Router();
@@ -19,6 +20,18 @@ module.exports = () => {
           return next(e);
         }
       });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/gif', async (req, res, next) => {
+    try {
+      if (!req.isAuthenticated || !req.isAuthenticated()) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+      const media = await gifService.importRemote(req.body?.url);
+      return res.status(201).json({ media });
     } catch (err) {
       return next(err);
     }

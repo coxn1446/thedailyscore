@@ -19,4 +19,6 @@ Components call helpers; helpers call routes; routes call services; services cal
 
 Match existing file names, folders, and Redux usage. Do not add an ORM, a new UI kit, or speculative folders.
 
+`AGENTS.md` is a short product overlay (stack, docs pointers, a few hard product constraints, commands). Put feature and IA detail in `documentation/ARCHITECTURE.md`, not in `AGENTS.md`.
+
 After a feature ships, update the Features and API Endpoints sections of `documentation/ARCHITECTURE.md` as **current state** (one Last Updated date). Do not append a changelog novel to the top of that file — use `CHANGELOG.md` if a history is needed.

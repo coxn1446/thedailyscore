@@ -14,6 +14,7 @@ const boardRoutes = require('./board');
 const adminRoutes = require('./admin');
 const notificationRoutes = require('./notifications');
 const bugRoutes = require('./bugs');
+const gifRoutes = require('./gifs');
 const { isDbHealthy } = require('../db');
 
 module.exports = () => {
@@ -57,6 +58,7 @@ module.exports = () => {
   router.use('/admin', adminRoutes());
   router.use('/notifications', notificationRoutes());
   router.use('/bugs', bugRoutes());
+  router.use('/gifs', gifRoutes());
 
   return router;
 };

@@ -29,7 +29,7 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'Limitation of liability' })).toBeInTheDocument();
     expect(screen.getByText(/Effective November 16, 2026/)).toBeInTheDocument();
     expect(terms).toHaveClass('h-dvh', 'flex');
-    expect(screen.getByRole('button', { name: 'Back' }).parentElement).toHaveClass('sticky', 'top-0', 'pt-safe-top', 'border-b');
+    expect(screen.getByRole('button', { name: /Back/ }).parentElement).toHaveClass('sticky', 'top-0', 'pt-safe-top', 'border-b');
     expect(terms.querySelector('.overflow-y-auto')).toHaveClass('pb-safe-bottom');
     expect(screen.getAllByRole('link', { name: 'Account Deletion' }).length).toBeGreaterThan(0);
     screen.getAllByRole('link', { name: 'Account Deletion' }).forEach((link) => {
@@ -44,7 +44,7 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'Who can see it' })).toBeInTheDocument();
     expect(screen.getAllByText(/do not sell personal information/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('article')).toHaveClass('h-dvh');
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Account Deletion' }).every((link) => (
       link.getAttribute('href') === '/account-deletion'
     ))).toBe(true);
@@ -61,7 +61,7 @@ describe('Legal pages', () => {
       'mailto:williamwildernash@gmail.com?subject=Delete%20my%20account'
     );
     expect(screen.getByRole('article')).toHaveClass('h-dvh');
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
   });
 
   test('back returns to the page that opened the policy', async () => {
@@ -80,7 +80,7 @@ describe('Legal pages', () => {
         </MemoryRouter>
       </Provider>
     );
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: /Back/ }));
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 

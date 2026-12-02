@@ -12,6 +12,7 @@ import GameLogo from '../Brand/GameLogo';
 import GameMenu from './GameMenu';
 import { fileGuestScore, guestTodayPayload } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
+import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { SCORE_POSTED, fetchTodayScores, formatResult, formatTodayCopy, postScore, previewScore } from '../../helpers/scoreHelpers';
 import { selectIsAuthenticated } from '../../store/auth.reducer';
 import { reportBug } from '../../helpers/bugHelpers';
@@ -54,19 +55,19 @@ const PasteError = ({ message, signedIn, onReport }) => {
     return (
       <p role="alert" className="mt-space-sm font-sans text-body-md text-error">
         Game not recognized.{' '}
-        <Link to={signedIn ? '/request-game' : '/login?next=/request-game'} className={linkClass}>
-          Submit a request for a new game?
-        </Link>
-        {' '}
         {signedIn ? (
-          <button type="button" onClick={onReport} className={linkClass}>
-            Report a bug
-          </button>
-        ) : (
-          <Link to="/login?next=/" className={linkClass}>
-            Report a bug
+          <Link to="/request-game" className={linkClass}>
+            Submit a request for a new game?
           </Link>
+        ) : (
+          <button type="button" onClick={notifyLoginRequired} className={linkClass}>
+            Submit a request for a new game?
+          </button>
         )}
+        {' '}
+        <button type="button" onClick={signedIn ? onReport : notifyLoginRequired} className={linkClass}>
+          Report a bug
+        </button>
       </p>
     );
   }
@@ -85,11 +86,13 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [filedSlugs, setFiledSlugs] = useState([]);
   const actionRef = useRef(() => {});
   const todayCopyRef = useRef(undefined);
 
   const rememberToday = (data) => {
     todayCopyRef.current = data?.scores?.length ? formatTodayCopy(data) : null;
+    setFiledSlugs((data?.scores || []).map((row) => row.slug).filter(Boolean));
   };
 
   const loadTodayCopy = () => {
@@ -252,7 +255,7 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
               className="w-full resize-none bg-background px-space-sm pt-space-sm font-mono text-base text-primary outline-none"
             />
             <div className="flex items-center gap-space-lg border-t border-border px-space-sm py-space-sm">
-              <GameMenu games={games} onOpen={onOpenGame || (() => {})} />
+              <GameMenu games={games} filedSlugs={filedSlugs} onOpen={onOpenGame || (() => {})} />
               <button
                 type="button"
                 aria-label="Copy Today's Score"

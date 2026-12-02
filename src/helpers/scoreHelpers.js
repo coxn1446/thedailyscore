@@ -98,10 +98,25 @@ const shareLine = (row) => {
     const altitude = mark ? `${mark}m` : '';
     return snippet && altitude ? `${snippet}\n${altitude}` : altitude || snippet;
   }
-  if ((row?.slug === 'krillion' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind') && snippet) {
+  if ((row?.slug === 'krillion' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind' || row?.slug === 'world-warp' || row?.slug === 'medrare') && snippet) {
     return `${snippet}\n${mark}`;
   }
   return mark;
+};
+
+export const formatScoreShare = (post, rank) => {
+  const name = post?.game?.name || post?.name || 'Score';
+  const puzzle = post?.puzzle_number != null ? ` #${post.puzzle_number}` : '';
+  const result = formatResult({
+    ...post,
+    rank_basis: post?.game?.rank_basis || post?.rank_basis,
+    guess_cap: post?.game?.guess_cap ?? post?.guess_cap,
+  });
+  const lines = [`The Daily Score | ${name}${puzzle}`];
+  if (result) lines.push(result);
+  if (rank != null && rank !== '') lines.push(`Rank ${rank}`);
+  if (post?.score_id != null) lines.push(`https://thedailyscore.site/post/${post.score_id}`);
+  return concealLinkPreviews(lines.join('\n'));
 };
 
 const textLink = (url) => {
@@ -171,6 +186,8 @@ export const formatResult = (result) => {
   const basis = result?.game?.rank_basis || result?.rank_basis;
   if (basis === 'guesses') return formatGuesses(result.guesses, result.solved, capOf(result));
   const mark = formatScore(result?.score);
-  if ((result?.game?.slug || result?.slug) === 'noillirk') return mark ? `${mark}m` : '';
+  const slug = result?.game?.slug || result?.slug;
+  if (slug === 'noillirk') return mark ? `${mark}m` : '';
+  if (slug === 'world-warp') return mark ? `${mark}/5` : '';
   return mark;
 };

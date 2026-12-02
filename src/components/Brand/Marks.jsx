@@ -88,6 +88,13 @@ export const MediaMark = ({ className = 'h-5 w-5' }) => (
   </svg>
 );
 
+export const GifMark = ({ className = 'h-5 w-5' }) => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className={frame(className)} fill="none">
+    <rect x="3.5" y="6" width="17" height="12" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M7.5 15V9h2.2c1.3 0 2.1.7 2.1 1.8 0 1.1-.8 1.8-2.1 1.8H9v2.4H7.5zm1.5-3.7h.6c.5 0 .8-.2.8-.6s-.3-.6-.8-.6H9v1.2zM13.2 15V9h4.3v1.3h-2.8v1.1h2.4v1.2h-2.4V15h-1.5z" fill="currentColor" />
+  </svg>
+);
+
 export const CopyMark = ({ className = 'h-5 w-5' }) => (
   <svg aria-hidden="true" viewBox="0 0 24 24" className={frame(className)} fill="none">
     <rect x="8" y="8" width="11" height="12" stroke="currentColor" strokeWidth="1.5" />
@@ -169,6 +176,12 @@ export const PlusMark = ({ className = 'h-5 w-5' }) => (
     <circle cx="12" cy="12" r="8.75" stroke="currentColor" strokeWidth="1.5" />
     <line x1="12" y1="7.5" x2="12" y2="16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
     <line x1="7.5" y1="12" x2="16.5" y2="12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
+  </svg>
+);
+
+export const CheckMark = ({ className = 'h-4 w-4' }) => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className={frame(className)} fill="none">
+    <path d="M5 12.5l4.5 4.5L19 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="miter" />
   </svg>
 );
 

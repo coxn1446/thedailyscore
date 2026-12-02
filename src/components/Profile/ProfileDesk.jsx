@@ -24,6 +24,7 @@ import LegalLinks from '../Legal/LegalLinks';
 import GameArchive from './GameArchive';
 import GameLogo from '../Brand/GameLogo';
 import GamePicker from '../Games/GamePicker';
+import { closeOverlays } from '../Home/GameMenu';
 import PublicProfile from './PublicProfile';
 import ScoreChart from './ScoreChart';
 import { guestNight, guestStats, setGuestNight } from '../../helpers/guestCache';
@@ -444,9 +445,10 @@ const ProfileDesk = () => {
           <ScoreChart />
           <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
             {[
-              { id: 'all', label: 'All time' },
+              { id: 'today', label: 'Today' },
               { id: 'week', label: 'Weekly' },
               { id: 'month', label: 'Monthly' },
+              { id: 'all', label: 'All time' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -505,7 +507,14 @@ const ProfileDesk = () => {
         <div className="mt-space-lg flex flex-col items-center gap-space-sm">
           <Link to="/login" className={`${inkButtonClass} w-44 justify-center`}>Log In</Link>
           <Link to="/register" className={`${ruleButtonClass} w-44 justify-center`}>Create account</Link>
-          <button type="button" onClick={() => setSettingsOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
+          <button
+            type="button"
+            onClick={() => {
+              closeOverlays();
+              setSettingsOpen(true);
+            }}
+            className={`${ruleButtonClass} w-44 justify-center`}
+          >
             Settings
           </button>
           <LegalLinks />
@@ -624,7 +633,14 @@ const ProfileDesk = () => {
           ) : null}
 
           <div className="mt-space-lg flex flex-col items-center gap-space-sm">
-            <button type="button" onClick={() => setSettingsOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
+            <button
+              type="button"
+              onClick={() => {
+                closeOverlays();
+                setSettingsOpen(true);
+              }}
+              className={`${ruleButtonClass} w-44 justify-center`}
+            >
               Settings
             </button>
             <button type="button" onClick={handleLogout} className={`${ruleButtonClass} w-44 justify-center`}>
@@ -646,7 +662,10 @@ const ProfileDesk = () => {
           onNightMode={handleNightMode}
           onExport={handleExport}
           onDelete={() => setConfirmingDelete(true)}
-          onGames={() => setGamesOpen(true)}
+          onGames={() => {
+            setSettingsOpen(false);
+            setGamesOpen(true);
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

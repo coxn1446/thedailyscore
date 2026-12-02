@@ -40,6 +40,26 @@ const zoneName = (value) => {
   }
 };
 
+const enabledGames = async (user) => {
+  const catalog = await query(groupQueries.listGames);
+  let off = new Set();
+  if (user?.user_id) {
+    const prefs = await query(require('../queries/profileQueries').listUserGames, [user.user_id]);
+    off = new Set(
+      prefs.rows
+        .filter((row) => row.enabled === false || row.enabled === 'f')
+        .map((row) => row.slug)
+    );
+  }
+  const order = await slugOrder(user?.user_id);
+  return sortWith(catalog.rows.filter((row) => !off.has(row.slug)), order, (row) => row.slug);
+};
+
+const hintMode = (input, slug) => {
+  if (slug !== 'redactle' && slug !== 'semantle') return 'none';
+  return input.hints === 'used' ? 'used' : 'none';
+};
+
 const board = async (user, input = {}) => {
   requireDb();
   const scope = input.scope === 'friends' ? 'friends' : 'global';
@@ -53,29 +73,95 @@ const board = async (user, input = {}) => {
     const ids = await friendService.acceptedIds(user.user_id);
     userIds = [Number(user.user_id), ...ids];
   }
-  const catalog = await query(groupQueries.listGames);
-  let off = new Set();
-  if (user?.user_id) {
-    const prefs = await query(require('../queries/profileQueries').listUserGames, [user.user_id]);
-    off = new Set(
-      prefs.rows
-        .filter((row) => row.enabled === false || row.enabled === 'f')
-        .map((row) => row.slug)
-    );
-  }
-  const order = await slugOrder(user?.user_id);
-  const games = sortWith(catalog.rows.filter((row) => !off.has(row.slug)), order, (row) => row.slug);
+  const games = await enabledGames(user);
+  const allowed = new Set(games.map((row) => row.slug));
+  const order = games.map((row) => row.slug);
   const timezone = zoneName(user?.timezone) || zoneName(input.tz) || 'UTC';
-  const standings = await scoreService.globalBoard(user?.user_id || null, timezone, userIds, range);
+  const hints = hintMode(input, slug);
+  const standings = await scoreService.globalBoard(user?.user_id || null, timezone, userIds, range, hints);
   const game = games.find((row) => row.slug === slug) || null;
   return {
     scope,
+    hints: slug === 'redactle' || slug === 'semantle' ? hints : null,
     games: games.map(presentGame),
-    standings: sortWith(standings.standings(0).filter((row) => !off.has(row.slug)), order, (row) => row.slug),
+    standings: sortWith(standings.standings(0).filter((row) => allowed.has(row.slug)), order, (row) => row.slug),
     board: game
       ? standings.board(0, { ...presentGame(game), enabled: true })
       : null,
   };
 };
 
-module.exports = { board };
+const ranksOf = (row) => ({
+  today: row?.daily_rank ?? null,
+  week: row?.weekly_rank ?? null,
+  all: row?.all_time_rank ?? null,
+});
+
+const playersOf = (row) => ({
+  today: row?.players_today ?? 0,
+  week: row?.players_week ?? 0,
+  all: row?.players_all ?? 0,
+});
+
+const emptyLeaders = () => ({ today: [], week: [], all: [] });
+
+const leadersOf = (row) => ({
+  today: row?.leaders_today || [],
+  week: row?.leaders_week || [],
+  all: row?.leaders_all || [],
+});
+
+const mineOf = (row) => ({
+  today: row?.mine_today || null,
+  week: row?.mine_week || null,
+  all: row?.mine_all || null,
+});
+
+const scopeBundle = (row) => ({
+  ranks: ranksOf(row),
+  players: playersOf(row),
+  leaders: row ? leadersOf(row) : emptyLeaders(),
+  mine: mineOf(row),
+});
+
+const glance = async (user, input = {}) => {
+  requireDb();
+  const games = await enabledGames(user);
+  const timezone = zoneName(user?.timezone) || zoneName(input.tz) || 'UTC';
+  const globalBoard = await scoreService.globalBoard(user?.user_id || null, timezone, null, null);
+  const globalBySlug = new Map(
+    globalBoard.standings(0).map((row) => [row.slug, row])
+  );
+  let friendsBySlug = null;
+  if (user?.user_id) {
+    const ids = await friendService.acceptedIds(user.user_id);
+    const friendsBoard = await scoreService.globalBoard(
+      user.user_id,
+      timezone,
+      [Number(user.user_id), ...ids],
+      null
+    );
+    friendsBySlug = new Map(friendsBoard.standings(0).map((row) => [row.slug, row]));
+  }
+  return {
+    games: games.map(presentGame),
+    rows: games.map((game) => {
+      const presented = presentGame(game);
+      const global = globalBySlug.get(game.slug) || null;
+      const friends = friendsBySlug ? (friendsBySlug.get(game.slug) || null) : null;
+      return {
+        slug: game.slug,
+        name: game.name,
+        rank_basis: presented.rank_basis,
+        guess_cap: presented.guess_cap,
+        players: playersOf(global),
+        global_rank: ranksOf(global),
+        friends_rank: friendsBySlug ? ranksOf(friends) : null,
+        global: scopeBundle(global),
+        friends: friendsBySlug ? scopeBundle(friends) : null,
+      };
+    }),
+  };
+};
+
+module.exports = { board, glance };

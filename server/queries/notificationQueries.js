@@ -1,6 +1,6 @@
 const insertNotification = `
-  INSERT INTO notifications (user_id, actor_id, kind, score_id, friendship_id)
-  VALUES ($1, $2, $3, $4, $5)
+  INSERT INTO notifications (user_id, actor_id, kind, score_id, friendship_id, comment_id)
+  VALUES ($1, $2, $3, $4, $5, $6)
   RETURNING notification_id
 `;
 
@@ -10,6 +10,7 @@ const listNotifications = `
     n.kind,
     n.score_id,
     n.friendship_id,
+    n.comment_id,
     n.read_at,
     n.created_at,
     a.user_id AS actor_id,
@@ -18,7 +19,8 @@ const listNotifications = `
     a.portrait_url,
     f.status AS friendship_status,
     ga.slug,
-    ga.name AS game_name
+    ga.name AS game_name,
+    s.puzzle_number
   FROM notifications n
   LEFT JOIN users a ON a.user_id = n.actor_id
   LEFT JOIN friendships f ON f.friendship_id = n.friendship_id
@@ -26,7 +28,7 @@ const listNotifications = `
   LEFT JOIN games ga ON ga.game_id = s.game_id
   WHERE n.user_id = $1
   ORDER BY n.created_at DESC, n.notification_id DESC
-  LIMIT 50
+  LIMIT 200
 `;
 
 const countUnread = `

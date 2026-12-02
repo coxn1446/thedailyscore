@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { CalendarMark } from '../components/Brand/Marks';
 import GameLogo from '../components/Brand/GameLogo';
 import BoardRegister from '../components/Board/BoardRegister';
 import Loading from '../components/Loading/Loading';
-import { signedOutLoginTarget } from '../helpers/accountDeleted';
 import { fetchBoard } from '../helpers/boardHelpers';
 import { guestEnabledSlugs, guestGameOrder } from '../helpers/guestCache';
+import { notifyLoginRequired } from '../helpers/loginRequired';
 import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import { selectUser } from '../store/auth.reducer';
 
@@ -23,6 +23,13 @@ const SCOPES = [
   { id: 'friends', label: 'Friends' },
 ];
 
+const HINT_GAMES = new Set(['redactle', 'semantle']);
+
+const HINTS = [
+  { id: 'none', label: 'No hints' },
+  { id: 'used', label: 'With hints' },
+];
+
 const tabClass = (active) =>
   `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
     active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
@@ -30,7 +37,6 @@ const tabClass = (active) =>
 
 const Board = () => {
   const user = useSelector(selectUser);
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedGame = searchParams.get('game') || '';
   const period = PERIODS.some((item) => item.id === searchParams.get('period'))
@@ -42,15 +48,14 @@ const Board = () => {
   const view = searchParams.get('view') === 'scores' || searchParams.get('view') === 'board'
     ? searchParams.get('view')
     : '';
+  const hints = HINT_GAMES.has(selectedGame) && searchParams.get('hints') === 'used' ? 'used' : 'none';
   const [payload, setPayload] = useState(null);
   const [loadError, setLoadError] = useState('');
   const gameRow = useRef(null);
 
   const choose = (key, value) => {
     if (key === 'scope' && value === 'friends' && !user?.user_id) {
-      const next = new URLSearchParams(searchParams);
-      next.set('scope', 'friends');
-      navigate(signedOutLoginTarget('/board', `?${next.toString()}`).to);
+      notifyLoginRequired();
       return;
     }
     const next = new URLSearchParams(searchParams);
@@ -60,12 +65,22 @@ const Board = () => {
       next.delete('from');
       next.delete('to');
     }
+    if (key === 'game') {
+      if (HINT_GAMES.has(value)) {
+        if (!next.get('hints')) next.set('hints', 'none');
+      } else {
+        next.delete('hints');
+      }
+    }
     setSearchParams(next, { replace: true });
   };
 
   useEffect(() => {
     if (scope === 'friends' && !user?.user_id) {
-      navigate(signedOutLoginTarget('/board', `?${searchParams.toString()}`).to, { replace: true });
+      notifyLoginRequired();
+      const next = new URLSearchParams(searchParams);
+      next.delete('scope');
+      setSearchParams(next, { replace: true });
       return undefined;
     }
     let cancelled = false;
@@ -76,6 +91,7 @@ const Board = () => {
         scope: scope === 'friends' ? 'friends' : 'global',
         from: period === 'custom' ? from : '',
         to: period === 'custom' ? (to || from) : '',
+        hints: HINT_GAMES.has(selectedGame) ? hints : undefined,
       })
         .then((data) => {
           if (cancelled || !data) return;
@@ -113,7 +129,7 @@ const Board = () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
     };
-  }, [selectedGame, scope, period, from, to, user?.user_id]);
+  }, [selectedGame, scope, period, from, to, hints, user?.user_id]);
 
   useEffect(() => {
     if (!payload || selectedGame) return undefined;
@@ -123,9 +139,19 @@ const Board = () => {
     const next = new URLSearchParams(searchParams);
     next.set('game', slug);
     if (!next.get('period')) next.set('period', period);
+    if (HINT_GAMES.has(slug) && !next.get('hints')) next.set('hints', 'none');
     setSearchParams(next, { replace: true });
     return undefined;
   }, [payload, selectedGame, searchParams, setSearchParams, period]);
+
+  useEffect(() => {
+    if (!HINT_GAMES.has(selectedGame)) return undefined;
+    if (searchParams.get('hints') === 'used' || searchParams.get('hints') === 'none') return undefined;
+    const next = new URLSearchParams(searchParams);
+    next.set('hints', 'none');
+    setSearchParams(next, { replace: true });
+    return undefined;
+  }, [selectedGame, searchParams, setSearchParams]);
 
   const games = payload?.games || [];
 
@@ -268,6 +294,21 @@ const Board = () => {
             </button>
           ))}
         </nav>
+        {HINT_GAMES.has(selectedGame) ? (
+          <nav aria-label="Hints" className="flex gap-space-lg">
+            {HINTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={hints === item.id}
+                onClick={() => choose('hints', item.id)}
+                className={tabClass(hints === item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
       {loadError ? (

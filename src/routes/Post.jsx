@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import BackBar from '../components/Nav/BackBar';
 import { ScoreCard } from '../components/Home/ScoreFeed';
 import { selectUser } from '../store/auth.reducer';
 import { fetchPost } from '../helpers/feedHelpers';
 
 const Post = () => {
   const { scoreId } = useParams();
-  const navigate = useNavigate();
   const user = useSelector(selectUser);
   const [post, setPost] = useState(null);
   const [viewerScore, setViewerScore] = useState(null);
@@ -36,20 +36,12 @@ const Post = () => {
     };
   }, [scoreId]);
 
-  const back = () => {
-    const idx = window.history.state?.idx;
-    if (typeof idx === 'number' && idx > 0) navigate(-1);
-    else navigate('/');
-  };
-
   return (
-    <div className="mx-auto w-full lg:max-w-measure">
-      <button type="button" onClick={back} className="font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
-        Back
-      </button>
-      {error ? <p role="alert" className="mt-space-lg font-sans text-body-md text-error">{error}</p> : null}
+    <div className="mx-auto flex h-full min-h-0 w-full flex-col lg:max-w-measure">
+      <BackBar fallback="/" />
+      {error ? <p role="alert" className="mt-space-lg shrink-0 font-sans text-body-md text-error">{error}</p> : null}
       {post ? (
-        <div className="mt-space-md">
+        <div className="mt-space-md flex min-h-0 flex-1 flex-col">
           <ScoreCard
             post={post}
             viewerId={user?.user_id}

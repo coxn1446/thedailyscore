@@ -284,26 +284,45 @@ const sendReminders = async (now = new Date()) => {
   return { reminded: result.users };
 };
 
-const notifyLike = async ({ authorId, scoreId, actor }) => {
+const scoreLabel = (gameName, puzzleNumber) => {
+  const name = typeof gameName === 'string' ? gameName.trim() : '';
+  if (!name) return 'score';
+  if (puzzleNumber == null || puzzleNumber === '') return name;
+  return `${name} #${puzzleNumber}`;
+};
+
+const notifyLike = async ({ authorId, scoreId, actor, gameName, puzzleNumber }) => {
   if (!authorId || Number(authorId) === Number(actor?.user_id)) return { sent: 0 };
   return sendTo(
     [authorId],
     {
       title: 'The Daily Score',
-      body: `${labelOf(actor)} liked your post.`,
+      body: `${labelOf(actor)} liked your ${scoreLabel(gameName, puzzleNumber)}.`,
       data: { type: 'like', score_id: String(scoreId) },
     }
   );
 };
 
-const notifyComment = async ({ authorId, scoreId, actor }) => {
+const notifyComment = async ({ authorId, scoreId, actor, gameName, puzzleNumber }) => {
   if (!authorId || Number(authorId) === Number(actor?.user_id)) return { sent: 0 };
   return sendTo(
     [authorId],
     {
       title: 'The Daily Score',
-      body: `${labelOf(actor)} left a comment on your post.`,
+      body: `${labelOf(actor)} commented on your ${scoreLabel(gameName, puzzleNumber)}.`,
       data: { type: 'comment', score_id: String(scoreId) },
+    }
+  );
+};
+
+const notifyMention = async ({ userId, scoreId, actor, gameName, puzzleNumber }) => {
+  if (!userId || Number(userId) === Number(actor?.user_id)) return { sent: 0 };
+  return sendTo(
+    [userId],
+    {
+      title: 'The Daily Score',
+      body: `${labelOf(actor)} mentioned you on ${scoreLabel(gameName, puzzleNumber)}.`,
+      data: { type: 'mention', score_id: String(scoreId) },
     }
   );
 };
@@ -336,6 +355,7 @@ module.exports = {
   notifyParlor,
   notifyLike,
   notifyComment,
+  notifyMention,
   notifyFriendRequest,
   notifyFriendAccept,
   sendReminders,

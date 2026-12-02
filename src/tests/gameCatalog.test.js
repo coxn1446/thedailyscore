@@ -15,6 +15,8 @@ describe('gameCatalog', () => {
       ['fermi', '🧮', 'https://fermi.gg'],
       ['hivemind', '🐝', 'https://playpindrop.app/hivemind'],
       ['noillirk', '🎈', 'https://noillirkgame.com/'],
+      ['world-warp', '🗺️', 'https://geographido.com/world-warp'],
+      ['medrare', '🩹', 'https://medrare.io/'],
     ]);
     expect(gameMark('krillion')).toBe('🦐');
     expect(gameMark('missing')).toBe('');

@@ -120,6 +120,7 @@ App project Secret Manager:
 - `APPLE_KEY_ID` (`4SHGSH9WP5`), `APPLE_KEY` (prod Sign in with Apple key)
 - `QA_APPLE_KEY_ID` (`5T92GNQ2GR`), `QA_APPLE_KEY` (QA Sign in with Apple key)
 - `QA_APPLE_CLIENT_ID` (`site.thedailyscore.thedailyscore`), `APPLE_CLIENT_ID` (`site.thedailyscore.app`)
+- `GIPHY_API_KEY`, `QA_GIPHY_API_KEY` (comment GIF search)
 
 Cloud Run default compute SA: `roles/secretmanager.secretAccessor` on `thedailyscore-528401`, `roles/cloudsql.client` on `nash-data`.
 

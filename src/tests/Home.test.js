@@ -66,12 +66,19 @@ const renderHome = (user = null) => {
   );
 };
 
+const emptyGlance = { games: [], rows: [] };
+
 describe('Home paste desk', () => {
   beforeEach(() => {
     const { Capacitor } = require('@capacitor/core');
     Capacitor.isNativePlatform.mockReturnValue(false);
     Capacitor.getPlatform.mockReturnValue('web');
-    global.fetch = jest.fn();
+    global.fetch = jest.fn(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
   });
 
   test('starts empty, previews, posts, and edits back', async () => {
@@ -190,8 +197,11 @@ describe('Home paste desk', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Game not recognized.');
-    expect(screen.getByRole('link', { name: 'Submit a request for a new game?' })).toHaveAttribute('href', '/login?next=/request-game');
-    expect(screen.getByRole('link', { name: 'Report a bug' })).toHaveAttribute('href', '/login?next=/');
+    await user.click(screen.getByRole('button', { name: 'Submit a request for a new game?' }));
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+    toast.error.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.getByRole('heading', { name: 'What did you play today?' })).toBeInTheDocument();
     await waitFor(() => {
       expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/preview'))).toBe(true);
@@ -300,6 +310,8 @@ describe('Home paste desk', () => {
         ['Fermi', 'https://fermi.gg'],
         ['Hivemind', 'https://playpindrop.app/hivemind'],
         ['Noillirk', 'https://noillirkgame.com/'],
+        ['World Warp', 'https://geographido.com/world-warp'],
+        ['MedRare', 'https://medrare.io/'],
       ]);
     });
   });
@@ -436,27 +448,27 @@ describe('Home paste desk', () => {
     delete document.execCommand;
   });
 
-  test('pulling down on iOS reloads the feed', async () => {
+  test('pulling down on iOS reloads the glance board', async () => {
     const { Capacitor } = require('@capacitor/core');
     Capacitor.isNativePlatform.mockReturnValue(true);
     Capacitor.getPlatform.mockReturnValue('ios');
-    let feeds = 0;
-    let releaseFeed = () => {};
+    let glances = 0;
+    let releaseGlance = () => {};
     global.fetch.mockImplementation(async (url) => {
-      if (String(url) === '/api/feed') {
-        feeds += 1;
-        if (feeds > 1) {
+      if (String(url).includes('/api/board/glance')) {
+        glances += 1;
+        if (glances > 1) {
           await new Promise((resolve) => {
-            releaseFeed = resolve;
+            releaseGlance = resolve;
           });
         }
-        return { ok: true, status: 200, json: async () => ({ posts: [] }) };
+        return { ok: true, status: 200, json: async () => ({ games: [], rows: [] }) };
       }
       return { ok: true, status: 200, json: async () => ({ scores: [] }) };
     });
 
     renderHome({ user_id: 4, handle: 'ada' });
-    expect(await screen.findByText('No scores yet.')).toBeInTheDocument();
+    expect(await screen.findByTestId('board-glance')).toBeInTheDocument();
     const scroller = screen.getByTestId('home-scroller');
     const touch = (type, clientY) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
@@ -468,7 +480,7 @@ describe('Home paste desk', () => {
     touch('touchmove', 30);
     expect(await screen.findByRole('status')).toHaveTextContent('Pull');
     touch('touchend');
-    expect(feeds).toBe(1);
+    expect(glances).toBe(1);
     await waitFor(() => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
@@ -478,8 +490,8 @@ describe('Home paste desk', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Release');
     touch('touchend');
     expect(await screen.findByRole('status')).toHaveTextContent('Refreshing');
-    expect(feeds).toBe(2);
-    releaseFeed();
+    expect(glances).toBe(2);
+    releaseGlance();
     await waitFor(() => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
@@ -491,6 +503,9 @@ describe('Home paste desk', () => {
       if (String(url).includes('/preview')) {
         return { ok: true, json: async () => ({ ...previewPayload, played_on: '2026-11-19', groups: [] }) };
       }
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, json: async () => ({ games: [], rows: [] }) };
+      }
       return { ok: true, json: async () => ({ posts: [] }) };
     });
     renderHome();
@@ -501,7 +516,7 @@ describe('Home paste desk', () => {
       expect(toast.success).toHaveBeenCalledWith('Best all time.');
     });
     expect(global.fetch.mock.calls.some((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST')).toBe(false);
-    expect(await screen.findByText('Guest')).toBeInTheDocument();
+    expect(screen.getByTestId('board-glance')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Result'), krillionPaste);
     await user.click(screen.getByRole('button', { name: 'Submit' }));

@@ -75,6 +75,7 @@ describe('Post', () => {
         };
       }
       if (path.endsWith('/comments')) return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+      if (path === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
       if (path === '/api/uploads') {
         return { ok: true, status: 201, json: async () => ({ media: { media_url: '/uploads/desk.png' } }) };
       }
@@ -84,7 +85,7 @@ describe('Post', () => {
 
     renderPost();
     expect(await screen.findByText('355')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Krillion/ })).toHaveAttribute('href', '/board?game=krillion&period=today');
     expect(screen.getByLabelText('Comment')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Comment'), 'sharp');
@@ -131,6 +132,7 @@ describe('Post', () => {
         };
       }
       if (path.endsWith('/comments')) return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+      if (path === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
       if (path === '/api/uploads') {
         await gate;
         return { ok: true, status: 201, json: async () => ({ media: { media_url: '/uploads/desk.png' } }) };
@@ -179,14 +181,14 @@ describe('Post', () => {
         };
       }
       if (String(url).endsWith('/comments')) return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+      if (String(url) === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
       return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
     });
     renderPost();
-    expect(await screen.findByRole('columnheader', { name: 'User' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Result' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Score' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/profile/bea');
+    expect(await screen.findByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/profile/bea');
     expect(screen.getByRole('link', { name: 'ada' })).toHaveAttribute('href', '/profile');
+    expect(screen.queryByText('Bea')).not.toBeInTheDocument();
+    expect(screen.queryByText('ada')).not.toBeInTheDocument();
     const mark = screen.getByRole('img', { name: 'The Daily Score' });
     expect(mark).toBeInTheDocument();
     expect(mark.parentElement).toHaveClass('wordmark-plate');

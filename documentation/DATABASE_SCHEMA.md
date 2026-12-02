@@ -93,7 +93,9 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Fermi — `lower`, `score`, `daily`, resets `00:00`. The score is the geometric mean of the three multiples, each capped at 1,000×. Lower wins. #1 is 27 July 2026.
   - Hivemind — `higher`, `score`, `daily`, resets `00:00`. The share total out of 1,000 is the score. Higher wins. #1 is 27 October 2026.
   - Noillirk — `higher`, `score`, `daily`, resets `00:00`. The score is the printed altitude in metres. Higher wins. Daily #1 is 27 September 2026. A Classic climb files on the upload day. Endless is not filed.
-- **Last Modified**: 2026-11-19
+  - World Warp — `higher`, `score`, `daily`, resets `00:00`. The score is maps correct out of five. Higher wins. No shared puzzle number; files on the upload day.
+  - MedRare — `higher`, `score`, `daily`, resets `00:00`. The depth total is the score. Higher wins. #1 is 28 October 2026.
+- **Last Modified**: 2026-11-24
 
 ### groups
 
@@ -171,7 +173,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - solved (BOOLEAN NOT NULL DEFAULT TRUE)
   - duration_seconds (INTEGER) — seconds spent. Null when the share does not report a time.
   - hints (INTEGER) — hints used. Null when the share does not report hints. Redactle sums every hint count on the line. `Hints: none` is 0.
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. A Classic Noillirk climb uses the upload date, and that date as YYYYMMDD is the puzzle number. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day.
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. A Classic Noillirk climb uses the upload date, and that date as YYYYMMDD is the puzzle number. World Warp has no shared puzzle number and uses the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
@@ -400,27 +402,45 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### notifications
 
-- **Purpose**: A like, a comment, or a friend request addressed to one account. Opening Notifications marks the rows read.
+- **Purpose**: A like, a comment, a mention, or a friend request addressed to one account. Opening Notifications marks the rows read. Like rows for the same score are grouped in the list API.
 - **Columns**:
   - notification_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL) — the reader who receives it
-  - actor_id (INTEGER) — the reader who liked, commented, or requested
-  - kind (VARCHAR(16) NOT NULL) — `like`, `comment`, or `friend_request`
-  - score_id (INTEGER) — the score for a like or a comment
+  - actor_id (INTEGER) — the reader who liked, commented, mentioned, or requested
+  - kind (VARCHAR(16) NOT NULL) — `like`, `comment`, `friend_request`, or `mention`
+  - score_id (INTEGER) — the score for a like, a comment, or a mention
   - friendship_id (INTEGER) — the request
+  - comment_id (INTEGER) — the comment for a mention
   - read_at (TIMESTAMPTZ) — null until the list is opened
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - notifications_user_created_idx — a reader’s list, newest first
   - notifications_unread_idx — unread rows for one reader
-- **Checks**: `notifications_kind_check` allows `like`, `comment`, or `friend_request`
+- **Checks**: `notifications_kind_check` allows `like`, `comment`, `friend_request`, or `mention`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - actor_id → users(user_id) ON DELETE SET NULL
   - score_id → scores(score_id) ON DELETE CASCADE
   - friendship_id → friendships(friendship_id) ON DELETE CASCADE
+  - comment_id → score_comments(comment_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-11-19
+- **Last Modified**: 2026-12-01
+
+### comment_mentions
+
+- **Purpose**: Accepted friends tagged with `@handle` in a comment. Used for cleanup when a comment is deleted and for audit of who was notified.
+- **Columns**:
+  - comment_id (INTEGER NOT NULL) — the comment
+  - mentioned_user_id (INTEGER NOT NULL) — the friend who was tagged
+- **Indexes**:
+  - PRIMARY KEY (comment_id, mentioned_user_id)
+  - comment_mentions_user_idx — mentions of one reader
+- **Checks**: None
+- **Foreign Keys**:
+  - comment_id → score_comments(comment_id) ON DELETE CASCADE
+  - mentioned_user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-01
 
 ### bug_reports
 
@@ -531,6 +551,19 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 - Recomputed `played_on` for numbered Size It Up scores. #1 is 10 August 2026, so #100 is 17 November 2026. A puzzle number stored as YYYYMMDD keeps its printed day
 - **Last Modified**: 2026-11-17
+
+### 034_comment_mentions.sql
+
+- Extended `notifications_kind_check` with `mention`
+- Added `comment_id` on `notifications`
+- Created `comment_mentions`
+- **Last Modified**: 2026-12-01
+
+### 033_world_warp_and_medrare.sql
+
+- Added World Warp and MedRare to `games`. Both are daily score boards, and higher wins. World Warp stores maps correct out of five and files on the upload day. MedRare stores the depth total. #1 is 28 October 2026
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-11-24
 
 ### 032_reader_desk.sql
 

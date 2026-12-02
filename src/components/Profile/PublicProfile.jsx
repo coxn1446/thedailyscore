@@ -1,12 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { signedOutLoginTarget } from '../../helpers/accountDeleted';
 import { acceptFriend, notifyFriendsChanged, removeFriend, requestFriend } from '../../helpers/friendHelpers';
+import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { fetchPlayer } from '../../helpers/profileHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { ruleButtonClass } from '../Auth/AuthPageLayout';
 import GameLogo from '../Brand/GameLogo';
+
+const PERIODS = [
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'Weekly' },
+  { id: 'month', label: 'Monthly' },
+  { id: 'all', label: 'All time' },
+];
+
+const tabClass = (active) =>
+  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
+    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+  }`;
 
 const formatStat = (game) => {
   if (game.rank_basis === 'guesses') {
@@ -18,14 +29,13 @@ const formatStat = (game) => {
 
 const PublicProfile = ({ handle }) => {
   const user = useSelector(selectUser);
-  const navigate = useNavigate();
-  const location = useLocation();
   const [player, setPlayer] = useState(null);
+  const [span, setSpan] = useState('today');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
-  const load = () => {
-    fetchPlayer(handle)
+  const load = (period = span) => {
+    fetchPlayer(handle, period)
       .then((data) => {
         setPlayer(data);
         setError('');
@@ -34,13 +44,13 @@ const PublicProfile = ({ handle }) => {
   };
 
   useEffect(() => {
-    load();
-  }, [handle]);
+    load(span);
+  }, [handle, span]);
 
   const follow = async () => {
     if (!player || pending) return;
     if (!user?.user_id) {
-      navigate(signedOutLoginTarget(location.pathname, location.search).to);
+      notifyLoginRequired();
       return;
     }
     setPending(true);
@@ -50,7 +60,7 @@ const PublicProfile = ({ handle }) => {
         await removeFriend(player.relation.friendship_id);
       } else await requestFriend(player.user.handle);
       notifyFriendsChanged();
-      load();
+      load(span);
     } catch (err) {
       setError(err.message || 'Could not add friend.');
     } finally {
@@ -107,8 +117,21 @@ const PublicProfile = ({ handle }) => {
         </button>
       ) : null}
       {error ? <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p> : null}
+      <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
+        {PERIODS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={span === item.id}
+            onClick={() => setSpan(item.id)}
+            className={tabClass(span === item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
       {rows.length ? (
-        <div className="mt-space-lg">
+        <div className="mt-space-md">
           <div className={`grid gap-space-md border-b border-border py-space-sm ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Game</span>
             <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Best Score</span>

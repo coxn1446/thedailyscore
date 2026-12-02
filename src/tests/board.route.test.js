@@ -1,5 +1,6 @@
 jest.mock('../../server/services/boardService', () => ({
   board: jest.fn(),
+  glance: jest.fn(),
 }));
 
 const boardService = require('../../server/services/boardService');
@@ -53,6 +54,19 @@ describe('board routes', () => {
     expect(boardService.board).toHaveBeenLastCalledWith(
       { user_id: 4, timezone: 'America/New_York' },
       { scope: 'friends' }
+    );
+  });
+
+  test('reads the glance board for guests and signed-in readers', async () => {
+    boardService.glance.mockResolvedValue({ games: [], rows: [] });
+    const guest = await invoke('GET', '/glance', { query: { tz: 'America/Chicago' } });
+    expect(guest.status).toBe(200);
+    expect(boardService.glance).toHaveBeenCalledWith(null, { tz: 'America/Chicago' });
+
+    await invoke('GET', '/glance', { authenticated: true, query: { tz: 'UTC' } });
+    expect(boardService.glance).toHaveBeenLastCalledWith(
+      { user_id: 4, timezone: 'America/New_York' },
+      { tz: 'UTC' }
     );
   });
 });

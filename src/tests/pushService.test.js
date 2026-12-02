@@ -258,11 +258,13 @@ describe('pushService', () => {
       authorId: 4,
       scoreId: 9,
       actor: { user_id: 8, display_name: 'Bea', handle: 'bea' },
+      gameName: 'Redactle',
+      puzzleNumber: 1446,
     });
     expect(deliver).toHaveBeenCalledWith(
       ['ada-token'],
       expect.objectContaining({
-        body: 'Bea liked your post.',
+        body: 'Bea liked your Redactle #1446.',
         data: { type: 'like', score_id: '9' },
       })
     );
@@ -270,13 +272,29 @@ describe('pushService', () => {
       authorId: 8,
       scoreId: 9,
       actor: { user_id: 4, display_name: '', handle: 'ada' },
+      gameName: 'Krillion',
+      puzzleNumber: 74,
     });
-    expect(deliver.mock.calls[1][1].body).toBe('ada left a comment on your post.');
+    expect(deliver.mock.calls[1][1].body).toBe('ada commented on your Krillion #74.');
     expect(deliver.mock.calls[1][1].data).toEqual({ type: 'comment', score_id: '9' });
     deliver.mockClear();
     await pushService.notifyLike({ authorId: 4, scoreId: 9, actor: { user_id: 4, display_name: 'Ada' } });
     await pushService.notifyComment({ authorId: 4, scoreId: 9, actor: { user_id: 4, display_name: 'Ada' } });
     expect(deliver).not.toHaveBeenCalled();
+    await pushService.notifyMention({
+      userId: 8,
+      scoreId: 9,
+      actor: { user_id: 4, display_name: 'Ada', handle: 'ada' },
+      gameName: 'Krillion',
+      puzzleNumber: 74,
+    });
+    expect(deliver).toHaveBeenCalledWith(
+      ['bea-token'],
+      expect.objectContaining({
+        body: 'Ada mentioned you on Krillion #74.',
+        data: { type: 'mention', score_id: '9' },
+      })
+    );
   });
 
   test('names the handle on a friend request and an accept', async () => {

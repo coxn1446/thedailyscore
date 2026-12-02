@@ -51,7 +51,8 @@ module.exports = () => {
   router.get('/player/:handle', async (req, res, next) => {
     try {
       const viewerId = req.isAuthenticated?.() && req.user ? req.user.user_id : null;
-      const payload = await profileService.readPlayer(viewerId, req.params.handle);
+      const period = ['today', 'week', 'month'].includes(req.query.period) ? req.query.period : 'all';
+      const payload = await profileService.readPlayer(viewerId, req.params.handle, period);
       return res.json(payload);
     } catch (err) {
       return next(err);
@@ -60,7 +61,7 @@ module.exports = () => {
 
   router.get('/', requireAuth, async (req, res, next) => {
     try {
-      const period = req.query.period === 'week' || req.query.period === 'month' ? req.query.period : 'all';
+      const period = ['today', 'week', 'month'].includes(req.query.period) ? req.query.period : 'all';
       const payload = await profileService.read(req.user.user_id, req.query.user_id, period);
       return res.json(payload);
     } catch (err) {

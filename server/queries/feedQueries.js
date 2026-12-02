@@ -145,9 +145,16 @@ const findPost = `
 `;
 
 const findScore = `
-  SELECT s.score_id, s.user_id, u.suspended
+  SELECT
+    s.score_id,
+    s.user_id,
+    s.puzzle_number,
+    u.suspended,
+    ga.slug,
+    ga.name AS game_name
   FROM scores s
   JOIN users u ON u.user_id = s.user_id
+  JOIN games ga ON ga.game_id = s.game_id
   WHERE s.score_id = $1
 `;
 
@@ -214,6 +221,98 @@ const findUser = `
   WHERE user_id = $1
 `;
 
+const insertMention = `
+  INSERT INTO comment_mentions (comment_id, mentioned_user_id)
+  VALUES ($1, $2)
+  ON CONFLICT DO NOTHING
+`;
+
+const findFriendsByHandles = `
+  SELECT u.user_id, u.handle, u.display_name, u.portrait_url
+  FROM users u
+  JOIN (
+    SELECT CASE
+      WHEN requester_id = $1 THEN addressee_id
+      ELSE requester_id
+    END AS user_id
+    FROM friendships
+    WHERE status = 'accepted'
+      AND (requester_id = $1 OR addressee_id = $1)
+  ) f ON f.user_id = u.user_id
+  WHERE u.suspended = FALSE
+    AND u.handle = ANY($2::text[])
+`;
+
+const puzzleRank = `
+  WITH target AS (
+    SELECT
+      s.score_id,
+      s.game_id,
+      s.played_on,
+      s.score,
+      s.guesses,
+      s.solved,
+      ga.sort_direction,
+      ga.rank_basis,
+      ga.guess_cap
+    FROM scores s
+    JOIN games ga ON ga.game_id = s.game_id
+    WHERE s.score_id = $1
+  ),
+  peers AS (
+    SELECT
+      s.score_id,
+      s.score,
+      s.guesses,
+      s.solved
+    FROM scores s
+    JOIN users u ON u.user_id = s.user_id
+    JOIN target t ON t.game_id = s.game_id AND t.played_on = s.played_on
+    WHERE u.suspended = FALSE
+  ),
+  ordered AS (
+    SELECT
+      p.score_id,
+      ROW_NUMBER() OVER (
+        ORDER BY
+          CASE
+            WHEN (SELECT rank_basis FROM target) = 'guesses' THEN
+              CASE
+                WHEN p.solved THEN 0
+                ELSE 1
+              END
+            ELSE 0
+          END ASC,
+          CASE
+            WHEN (SELECT rank_basis FROM target) = 'guesses'
+              AND (SELECT sort_direction FROM target) = 'lower'
+            THEN COALESCE(
+              p.guesses,
+              CASE
+                WHEN (SELECT guess_cap FROM target) IS NULL THEN 2147483647
+                ELSE (SELECT guess_cap FROM target) + 1
+              END
+            )
+          END ASC NULLS LAST,
+          CASE
+            WHEN (SELECT rank_basis FROM target) = 'score'
+              AND (SELECT sort_direction FROM target) = 'lower'
+            THEN p.score
+          END ASC NULLS LAST,
+          CASE
+            WHEN (SELECT rank_basis FROM target) = 'score'
+              AND (SELECT sort_direction FROM target) <> 'lower'
+            THEN p.score
+          END DESC NULLS LAST,
+          p.score_id ASC
+      ) AS rank
+    FROM peers p
+  )
+  SELECT rank
+  FROM ordered
+  WHERE score_id = $1
+`;
+
 module.exports = {
   listFeed,
   listFriendsFeed,
@@ -230,4 +329,7 @@ module.exports = {
   findComment,
   deleteComment,
   findUser,
+  insertMention,
+  findFriendsByHandles,
+  puzzleRank,
 };

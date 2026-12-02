@@ -4,10 +4,11 @@ import { Capacitor } from '@capacitor/core';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import PasteDesk from '../components/Home/PasteDesk';
-import ScoreFeed from '../components/Home/ScoreFeed';
+import BoardGlance from '../components/Home/BoardGlance';
 import { inkButtonClass } from '../components/Auth/AuthPageLayout';
 import { GearMark } from '../components/Brand/Marks';
 import GamePicker from '../components/Games/GamePicker';
+import { closeOverlays } from '../components/Home/GameMenu';
 import { GAME_LINKS } from '../helpers/gameCatalog';
 import {
   guestHomeGames,
@@ -65,12 +66,12 @@ const Home = () => {
   const user = useSelector(selectUser);
   const [games, setGames] = useState(cachedHomeGames);
   const [gamesOpen, setGamesOpen] = useState(false);
-  const [feedRevision, setFeedRevision] = useState(0);
+  const [glanceRevision, setGlanceRevision] = useState(0);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const scrollerRef = useRef(null);
   const refreshDone = useRef(null);
-  const nativeIosFeed = nativeIos();
+  const nativeIosHome = nativeIos();
 
   const restoreScroll = useCallback(() => {
     const node = scrollerRef.current;
@@ -84,7 +85,7 @@ const Home = () => {
     if (saved > 0) node.scrollTop = saved;
   }, []);
 
-  const onFeedReady = useCallback(() => {
+  const onGlanceReady = useCallback(() => {
     setRefreshing(false);
     const done = refreshDone.current;
     refreshDone.current = null;
@@ -96,15 +97,15 @@ const Home = () => {
     const node = scrollerRef.current;
     if (!node) return undefined;
     return bindPullRefresh(node, {
-      enabled: nativeIosFeed,
+      enabled: nativeIosHome,
       onOffset: setPull,
       onRefresh: () => new Promise((resolve) => {
         refreshDone.current = resolve;
         setRefreshing(true);
-        setFeedRevision((value) => value + 1);
+        setGlanceRevision((value) => value + 1);
       }),
     });
-  }, [nativeIosFeed]);
+  }, [nativeIosHome]);
 
   useEffect(() => {
     const toTop = () => {
@@ -185,7 +186,10 @@ const Home = () => {
           <button
             type="button"
             aria-label="Select Your Games"
-            onClick={() => setGamesOpen(true)}
+            onClick={() => {
+              closeOverlays();
+              setGamesOpen(true);
+            }}
             className="border border-primary p-space-sm text-primary hover:bg-primary hover:text-on-primary"
           >
             <GearMark />
@@ -197,18 +201,19 @@ const Home = () => {
         )}
       </div>
       <div ref={scrollerRef} data-testid="home-scroller" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="mx-auto w-full lg:max-w-measure">
-          {nativeIosFeed && (pull > 0 || refreshing) ? (
+        <div className="mx-auto w-full">
+          {nativeIosHome && (pull > 0 || refreshing) ? (
             <p role="status" className="py-space-sm text-center font-mono text-caption uppercase tracking-kicker text-muted">
               {refreshing ? 'Refreshing' : pull >= PULL_REFRESH_DISTANCE ? 'Release' : 'Pull'}
             </p>
           ) : null}
-          <PasteDesk
-            games={games || []}
-            onOpenGame={openGame}
-            onPosted={() => setFeedRevision((value) => value + 1)}
-          />
-          <ScoreFeed refreshKey={feedRevision} onReady={onFeedReady} />
+          <div className="mx-auto w-full lg:max-w-measure">
+            <PasteDesk
+              games={games || []}
+              onOpenGame={openGame}
+            />
+          </div>
+          <BoardGlance refreshKey={glanceRevision} onReady={onGlanceReady} />
         </div>
       </div>
       {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}

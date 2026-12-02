@@ -122,10 +122,14 @@ const loadUser = async (userId) => {
   return user;
 };
 
+const statsPeriod = (period) => (
+  period === 'today' || period === 'week' || period === 'month' ? period : 'all'
+);
+
 const read = async (actorId, requestedId, period = 'all') => {
   requireDb();
   assertSelf(actorId, requestedId);
-  const span = period === 'week' || period === 'month' ? period : 'all';
+  const span = statsPeriod(period);
   const user = await loadUser(actorId);
   const { rows } = await query(profileQueries.listStats, [actorId, span]);
   const enabled = await enabledSlugSet(actorId);
@@ -233,18 +237,19 @@ const relationTo = async (viewerId, subjectId) => {
   return { status: 'incoming', friendship_id: Number(row.friendship_id) };
 };
 
-const readPlayer = async (viewerId, handle) => {
+const readPlayer = async (viewerId, handle, period = 'all') => {
   requireDb();
   const normalized = typeof handle === 'string' ? handle.trim().replace(/^@+/, '').toLowerCase() : '';
   if (!normalized) httpError(404, 'Unknown handle');
   const found = await query(userQueries.findByHandle, [normalized]);
   const row = found.rows[0];
   if (!row || row.suspended) httpError(404, 'Unknown handle');
-  const { rows } = await query(profileQueries.listStats, [row.user_id, 'all']);
+  const span = statsPeriod(period);
+  const { rows } = await query(profileQueries.listStats, [row.user_id, span]);
   const relation = viewerId ? await relationTo(viewerId, row.user_id) : { status: 'none' };
   let viewerStats = null;
   if (viewerId && Number(viewerId) !== Number(row.user_id)) {
-    const mine = await query(profileQueries.listStats, [viewerId, 'all']);
+    const mine = await query(profileQueries.listStats, [viewerId, span]);
     viewerStats = mine.rows.map(presentStat);
   }
   return {
@@ -256,6 +261,7 @@ const readPlayer = async (viewerId, handle) => {
     },
     stats: rows.map(presentStat),
     viewer_stats: viewerStats,
+    period: span,
     relation,
   };
 };
