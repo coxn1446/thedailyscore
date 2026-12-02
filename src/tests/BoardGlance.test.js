@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import BoardGlance from '../components/Home/BoardGlance';
 import { fileGuestScore } from '../helpers/guestCache';
+import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import rootReducer from '../store/rootReducer';
 
 jest.mock('react-hot-toast', () => ({
@@ -223,37 +224,48 @@ describe('BoardGlance', () => {
     });
   });
 
-  test('shows the mobile table with the top player portrait for the period', async () => {
+  test('shows a mobile card carousel with a centered scope switch', async () => {
     const user = userEvent.setup();
     renderGlance();
-    const table = await screen.findByTestId('board-glance-table');
-    expect(within(table).getByRole('columnheader', { name: 'Top' })).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/post/10');
-    expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
-      'href',
-      '/board?game=wordle&period=today'
-    );
-    expect(within(table).getByText('3rd/12')).toBeInTheDocument();
-    expect(within(table).getByText('1st/2')).toBeInTheDocument();
-    expect(within(table).queryByRole('columnheader', { name: 'Players' })).not.toBeInTheDocument();
+    const carousel = await screen.findByTestId('board-glance-carousel');
+    expect(screen.queryByTestId('board-glance-table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Time period' })).not.toBeInTheDocument();
+    const scope = screen.getByRole('navigation', { name: 'Board scope' });
+    expect(scope.parentElement).toHaveClass('justify-center');
+    expect(within(carousel).getByRole('link', { name: /Ace/ })).toHaveAttribute('href', '/post/10');
+    expect(within(carousel).getByText('2/6')).toBeInTheDocument();
+    expect(within(carousel).getByText(/7\.\s*You/)).toBeInTheDocument();
+    const cards = within(carousel).getAllByRole('article');
+    expect(cards[0]).toHaveTextContent('Wordle');
+    expect(cards[1]).toHaveTextContent('Krillion');
 
-    await user.click(screen.getByRole('button', { name: 'Week' }));
-    expect(within(table).getByRole('link', { name: 'Ada' })).toHaveAttribute('href', '/post/10');
-    expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    expect(within(carousel).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
       'href',
-      '/board?game=wordle&period=week'
+      '/board?game=wordle&period=today&scope=friends'
     );
   });
 
-  test('shows desktop cards with period and scope on one row', async () => {
+  test('pins a posted game to the front of the carousel', async () => {
+    renderGlance();
+    const carousel = await screen.findByTestId('board-glance-carousel');
+    expect(within(carousel).getAllByRole('article')[0]).toHaveTextContent('Wordle');
+
+    window.dispatchEvent(new CustomEvent(SCORE_POSTED, { detail: { slug: 'krillion' } }));
+    await waitFor(() => {
+      expect(within(screen.getByTestId('board-glance-carousel')).getAllByRole('article')[0])
+        .toHaveTextContent('Krillion');
+    });
+  });
+
+  test('shows desktop cards for today with a centered scope switch', async () => {
     setDesktop(true);
     const user = userEvent.setup();
     renderGlance();
     const cards = await screen.findByTestId('board-glance-cards');
-    const period = screen.getByRole('navigation', { name: 'Time period' });
+    expect(screen.queryByRole('navigation', { name: 'Time period' })).not.toBeInTheDocument();
     const scope = screen.getByRole('navigation', { name: 'Board scope' });
-    expect(period.parentElement).toBe(scope.parentElement);
-    expect(period.nextElementSibling).toHaveTextContent('|');
+    expect(scope.parentElement).toHaveClass('justify-center');
     expect(within(cards).getByRole('link', { name: /Ace/ })).toHaveAttribute('href', '/post/10');
     expect(within(cards).getByText('2/6')).toBeInTheDocument();
     expect(within(cards).getByText('400')).toBeInTheDocument();
@@ -269,11 +281,10 @@ describe('BoardGlance', () => {
     );
   });
 
-  test('asks guests to log in before friends scope on desktop', async () => {
-    setDesktop(true);
+  test('asks guests to log in before friends scope', async () => {
     const user = userEvent.setup();
     renderGlance(null);
-    await screen.findByTestId('board-glance-cards');
+    await screen.findByTestId('board-glance-carousel');
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
   });

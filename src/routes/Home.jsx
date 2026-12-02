@@ -5,6 +5,7 @@ import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import PasteDesk from '../components/Home/PasteDesk';
 import BoardGlance from '../components/Home/BoardGlance';
+import ScoreFeed from '../components/Home/ScoreFeed';
 import { inkButtonClass } from '../components/Auth/AuthPageLayout';
 import { GearMark } from '../components/Brand/Marks';
 import { closeOverlays } from '../components/Home/GameMenu';
@@ -66,11 +67,12 @@ const Home = () => {
   const user = useSelector(selectUser);
   const [games, setGames] = useState(cachedHomeGames);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [glanceRevision, setGlanceRevision] = useState(0);
+  const [homeRevision, setHomeRevision] = useState(0);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const scrollerRef = useRef(null);
   const refreshDone = useRef(null);
+  const readyBits = useRef({ glance: false, feed: false });
   const nativeIosHome = nativeIos();
 
   const restoreScroll = useCallback(() => {
@@ -85,13 +87,24 @@ const Home = () => {
     if (saved > 0) node.scrollTop = saved;
   }, []);
 
-  const onGlanceReady = useCallback(() => {
+  const finishRefresh = useCallback(() => {
+    if (!readyBits.current.glance || !readyBits.current.feed) return;
     setRefreshing(false);
     const done = refreshDone.current;
     refreshDone.current = null;
     if (done) done();
     restoreScroll();
   }, [restoreScroll]);
+
+  const onGlanceReady = useCallback(() => {
+    readyBits.current.glance = true;
+    finishRefresh();
+  }, [finishRefresh]);
+
+  const onFeedReady = useCallback(() => {
+    readyBits.current.feed = true;
+    finishRefresh();
+  }, [finishRefresh]);
 
   useEffect(() => {
     const node = scrollerRef.current;
@@ -101,8 +114,9 @@ const Home = () => {
       onOffset: setPull,
       onRefresh: () => new Promise((resolve) => {
         refreshDone.current = resolve;
+        readyBits.current = { glance: false, feed: false };
         setRefreshing(true);
-        setGlanceRevision((value) => value + 1);
+        setHomeRevision((value) => value + 1);
       }),
     });
   }, [nativeIosHome]);
@@ -213,7 +227,10 @@ const Home = () => {
               onOpenGame={openGame}
             />
           </div>
-          <BoardGlance refreshKey={glanceRevision} onReady={onGlanceReady} />
+          <BoardGlance refreshKey={homeRevision} onReady={onGlanceReady} />
+          <div className="mx-auto w-full lg:max-w-measure">
+            <ScoreFeed refreshKey={homeRevision} onReady={onFeedReady} />
+          </div>
         </div>
       </div>
       <SettingsMenu open={settingsOpen} onClose={() => setSettingsOpen(false)} />

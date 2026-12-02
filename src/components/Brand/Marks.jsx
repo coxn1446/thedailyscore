@@ -89,10 +89,12 @@ export const MediaMark = ({ className = 'h-5 w-5' }) => (
 );
 
 export const GifMark = ({ className = 'h-5 w-5' }) => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" className={frame(className)} fill="none">
-    <rect x="3.5" y="6" width="17" height="12" stroke="currentColor" strokeWidth="1.5" />
-    <path d="M7.5 15V9h2.2c1.3 0 2.1.7 2.1 1.8 0 1.1-.8 1.8-2.1 1.8H9v2.4H7.5zm1.5-3.7h.6c.5 0 .8-.2.8-.6s-.3-.6-.8-.6H9v1.2zM13.2 15V9h4.3v1.3h-2.8v1.1h2.4v1.2h-2.4V15h-1.5z" fill="currentColor" />
-  </svg>
+  <span
+    aria-hidden="true"
+    className={`inline-flex shrink-0 items-center justify-center border border-current font-mono text-kicker uppercase leading-none ${frame(className)}`}
+  >
+    GIF
+  </span>
 );
 
 export const CopyMark = ({ className = 'h-5 w-5' }) => (

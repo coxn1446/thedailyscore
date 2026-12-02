@@ -13,7 +13,7 @@ import GifPicker from './GifPicker';
 import { guestFeedPosts } from '../../helpers/guestCache';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
-import { formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
+import { SCORE_POSTED, formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
 import { relativeTime } from '../../utils/relativeTime';
 import { copyText } from '../../utils/copyText';
 import { useKeyboardInputClearance } from '../../hooks/useKeyboardInputClearance';
@@ -331,9 +331,9 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
           ))}
         </ul>
       ) : null}
-      <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm">
-        <label htmlFor={`picture-${post.score_id}`} className="cursor-pointer text-primary hover:text-secondary">
-          <MediaMark />
+      <div className="flex items-center gap-space-lg border-t border-border px-space-sm py-space-sm">
+        <label htmlFor={`picture-${post.score_id}`} className="inline-flex cursor-pointer text-primary hover:text-secondary">
+          <MediaMark className="h-5 w-5" />
         </label>
         <input
           id={`picture-${post.score_id}`}
@@ -354,9 +354,9 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
           onPointerDown={keepKeyboardForPointerSelect}
           onMouseDown={keepKeyboardForPointerSelect}
           onClick={() => setGifOpen(true)}
-          className="text-primary hover:text-secondary"
+          className="inline-flex text-primary hover:text-secondary"
         >
-          <GifMark />
+          <GifMark className="h-5 w-5" />
         </button>
         <button
           type="submit"
@@ -569,8 +569,8 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
 
   const body = (
     <>
-      <div className="flex items-start justify-between gap-space-sm">
-        <div className="flex items-center gap-space-sm whitespace-nowrap">
+      <div className="flex items-start justify-between gap-space-md">
+        <div className="flex items-center gap-space-md whitespace-nowrap">
           {detail ? null : face}
           {detail ? null : person}
           {when ? (
@@ -596,27 +596,29 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
         </div>
       </div>
       {detail ? (
-        <CompareTable post={post} viewer={viewer} viewerScore={viewerScore} dayAverage={dayAverage} />
+        <div className="mt-space-md">
+          <CompareTable post={post} viewer={viewer} viewerScore={viewerScore} dayAverage={dayAverage} />
+        </div>
       ) : post.local ? (
-        <div>
-          <p className="mt-space-xs font-mono text-headline-md text-primary">{formatResult(post)}</p>
+        <div className="mt-space-md">
+          <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
           {post.snippet ? (
-            <pre className="mt-space-sm overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
+            <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
               {post.snippet}
             </pre>
           ) : null}
         </div>
       ) : (
-        <Link to={`/post/${post.score_id}`} className="block text-primary">
-          <p className="mt-space-xs font-mono text-headline-md text-primary">{formatResult(post)}</p>
+        <Link to={`/post/${post.score_id}`} className="mt-space-md block text-primary">
+          <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
           {post.snippet ? (
-            <pre className="mt-space-sm overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
+            <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
               {post.snippet}
             </pre>
           ) : null}
         </Link>
       )}
-      <div className="mt-space-sm flex items-center gap-space-lg">
+      <div className="mt-space-md flex items-center gap-space-lg">
         <button
           type="button"
           aria-label={likeLabel}
@@ -656,7 +658,7 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
   if (detail) {
     return (
       <article className="flex min-h-0 flex-1 flex-col border-t border-border" onClick={openPost}>
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto py-space-sm">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto py-space-md">
           {body}
         </div>
         <div ref={setComposerHost} className="shrink-0" />
@@ -665,7 +667,7 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
   }
 
   return (
-    <article className="border-t border-border py-space-sm" onClick={openPost}>
+    <article className="border-t border-border py-space-md" onClick={openPost}>
       {body}
     </article>
   );
@@ -690,24 +692,32 @@ const ScoreFeed = ({ refreshKey = 0, onReady }) => {
   useEffect(() => {
     let cancelled = false;
     const includeLocal = !user?.user_id;
-    fetchFeed()
-      .then((data) => {
-        if (!cancelled) {
-          setScope(data?.scope === 'friends' ? 'friends' : 'everyone');
-          setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], includeLocal));
-          setError('');
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setPosts(includeLocal ? guestFeedPosts() : []);
-          setError(err.message || 'Could not load the feed');
-        }
-      });
+    const load = () => {
+      fetchFeed()
+        .then((data) => {
+          if (!cancelled) {
+            setScope(data?.scope === 'friends' ? 'friends' : 'everyone');
+            setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], includeLocal));
+            setError('');
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setPosts(includeLocal ? guestFeedPosts() : []);
+            setError(err.message || 'Could not load the feed');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) onReady?.();
+        });
+    };
+    load();
+    window.addEventListener(SCORE_POSTED, load);
     return () => {
       cancelled = true;
+      window.removeEventListener(SCORE_POSTED, load);
     };
-  }, [refreshKey, user?.user_id]);
+  }, [refreshKey, user?.user_id, onReady]);
 
   const chooseScope = async (next) => {
     if (!user?.user_id || next === scope) return;
@@ -724,10 +734,6 @@ const ScoreFeed = ({ refreshKey = 0, onReady }) => {
       toast.error(err.message || 'Could not save the feed');
     }
   };
-
-  useEffect(() => {
-    if (posts && onReady) onReady();
-  }, [posts, onReady]);
 
   const replace = (next) => {
     setPosts((current) => (current || []).map((post) => (post.score_id === next.score_id ? next : post)));

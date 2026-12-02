@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { CalendarMark } from '../components/Brand/Marks';
 import GameLogo from '../components/Brand/GameLogo';
+import BoardOverview from '../components/Board/BoardOverview';
 import BoardRegister from '../components/Board/BoardRegister';
 import Loading from '../components/Loading/Loading';
 import { fetchBoard } from '../helpers/boardHelpers';
@@ -18,6 +19,8 @@ const PERIODS = [
   { id: 'all', label: 'All time' },
   { id: 'custom', label: 'Custom' },
 ];
+
+const OVERVIEW_PERIODS = new Set(['today', 'week', 'all']);
 
 const SCOPES = [
   { id: 'global', label: 'Global' },
@@ -77,6 +80,11 @@ const Board = () => {
   };
 
   useEffect(() => {
+    if (!selectedGame) {
+      setPayload(null);
+      setLoadError('');
+      return undefined;
+    }
     if (scope === 'friends' && !user?.user_id) {
       notifyLoginRequired();
       const next = new URLSearchParams(searchParams);
@@ -132,19 +140,6 @@ const Board = () => {
   }, [selectedGame, scope, period, from, to, hints, user?.user_id]);
 
   useEffect(() => {
-    if (!payload || selectedGame) return undefined;
-    const played = payload.standings?.find((row) => row.daily_rank != null || row.weekly_rank != null || row.all_time_rank != null);
-    const slug = played?.slug || payload.games?.[0]?.slug;
-    if (!slug) return undefined;
-    const next = new URLSearchParams(searchParams);
-    next.set('game', slug);
-    if (!next.get('period')) next.set('period', period);
-    if (HINT_GAMES.has(slug) && !next.get('hints')) next.set('hints', 'none');
-    setSearchParams(next, { replace: true });
-    return undefined;
-  }, [payload, selectedGame, searchParams, setSearchParams, period]);
-
-  useEffect(() => {
     if (!HINT_GAMES.has(selectedGame)) return undefined;
     if (searchParams.get('hints') === 'used' || searchParams.get('hints') === 'none') return undefined;
     const next = new URLSearchParams(searchParams);
@@ -154,6 +149,7 @@ const Board = () => {
   }, [selectedGame, searchParams, setSearchParams]);
 
   const games = payload?.games || [];
+  const overviewPeriod = OVERVIEW_PERIODS.has(period) ? period : 'today';
 
   useEffect(() => {
     const row = gameRow.current;
@@ -216,6 +212,17 @@ const Board = () => {
   }, [games.length]);
   const standing = (payload?.standings || []).find((row) => row.slug === selectedGame) || null;
   const board = payload?.board?.slug === selectedGame ? payload.board : null;
+
+  if (!selectedGame) {
+    return (
+      <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col border-t-2 border-primary pt-space-md">
+        <BoardOverview
+          period={overviewPeriod}
+          onPeriod={(next) => choose('period', next)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col border-t-2 border-primary pt-space-md">

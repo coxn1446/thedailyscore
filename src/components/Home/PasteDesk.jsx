@@ -139,7 +139,8 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
       setPreview(null);
       setPhase('empty');
       if (signedIn && saved?.global_rank != null) toast.success(`Rank ${saved.global_rank}`);
-      window.dispatchEvent(new Event(SCORE_POSTED));
+      const slug = saved?.slug || saved?.game?.slug || preview?.game?.slug || '';
+      window.dispatchEvent(new CustomEvent(SCORE_POSTED, { detail: { slug } }));
       if (onPosted) onPosted(saved);
     } catch (err) {
       setError(err.message || 'Could not post');

@@ -6,6 +6,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import ScoreFeed, { ScoreCard } from '../components/Home/ScoreFeed';
+import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import rootReducer from '../store/rootReducer';
 
 jest.mock('react-hot-toast', () => ({
@@ -70,6 +71,38 @@ describe('ScoreFeed', () => {
     global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [] }) });
     renderFeed();
     expect(await screen.findByText('No scores yet.')).toBeInTheDocument();
+  });
+
+  test('reloads and puts a newly posted score at the top', async () => {
+    const newer = {
+      ...post,
+      score_id: 9,
+      score: 400,
+      created_at: '2026-11-19T12:00:00.000Z',
+      user: { user_id: 4, handle: 'ada', display_name: 'Ada', portrait_url: null },
+    };
+    let feeds = 0;
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url) === '/api/feed') {
+        feeds += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ posts: feeds === 1 ? [post] : [newer, post] }),
+        };
+      }
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+
+    renderFeed();
+    expect(await screen.findByText('355')).toBeInTheDocument();
+    window.dispatchEvent(new CustomEvent(SCORE_POSTED, { detail: { slug: 'krillion' } }));
+    await waitFor(() => {
+      expect(screen.getByText('400')).toBeInTheDocument();
+    });
+    const marks = screen.getAllByText(/^(355|400)$/);
+    expect(marks[0]).toHaveTextContent('400');
+    expect(marks[1]).toHaveTextContent('355');
   });
 
   test('likes a score and leaves a comment', async () => {

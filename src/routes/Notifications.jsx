@@ -146,50 +146,54 @@ const Notifications = () => {
                     openItem(item);
                   }
                 }}
-                className={`flex gap-space-sm py-space-sm ${target ? 'cursor-pointer hover:bg-surface' : ''}`}
+                className={`flex flex-col py-space-sm ${target ? 'cursor-pointer hover:bg-surface' : ''}`}
               >
-                <div className="flex shrink-0 -space-x-2">
-                  {faces.length ? faces.map((actor) => (
-                    <span key={actor.user_id} className="relative">
-                      <Portrait user={actor} />
-                    </span>
-                  )) : <Portrait user={null} />}
+                <div className="flex gap-space-sm">
+                  <div className="flex shrink-0 -space-x-2">
+                    {faces.length ? faces.map((actor) => (
+                      <span key={actor.user_id} className="relative">
+                        <Portrait user={actor} />
+                      </span>
+                    )) : <Portrait user={null} />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-sans text-body-md text-primary">
+                      {item.kind === 'like' ? likeCopy(item) : null}
+                      {item.kind === 'comment' ? <>
+                        <ActorLink actor={item.actor} />
+                        {` commented on your ${scorePhrase(item.game)}.`}
+                      </> : null}
+                      {item.kind === 'mention' ? <>
+                        <ActorLink actor={item.actor} />
+                        {` mentioned you on ${scorePhrase(item.game)}.`}
+                      </> : null}
+                      {item.kind === 'friend_request' && item.friendship_status === 'accepted' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' is a friend.'}
+                      </> : null}
+                      {item.kind === 'friend_request' && item.friendship_status !== 'accepted' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' sent a friend request.'}
+                      </> : null}
+                    </p>
+                    {pending ? (
+                      <div className="mt-space-sm flex gap-space-sm" onClick={(event) => event.stopPropagation()}>
+                        <button type="button" disabled={pendingId === item.notification_id} onClick={() => respond(item, true)} className={inkButtonClass}>
+                          Accept
+                        </button>
+                        <button type="button" disabled={pendingId === item.notification_id} onClick={() => respond(item, false)} className={ruleButtonClass}>
+                          Decline
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-sans text-body-md text-primary">
-                    {item.kind === 'like' ? likeCopy(item) : null}
-                    {item.kind === 'comment' ? <>
-                      <ActorLink actor={item.actor} />
-                      {` commented on your ${scorePhrase(item.game)}.`}
-                    </> : null}
-                    {item.kind === 'mention' ? <>
-                      <ActorLink actor={item.actor} />
-                      {` mentioned you on ${scorePhrase(item.game)}.`}
-                    </> : null}
-                    {item.kind === 'friend_request' && item.friendship_status === 'accepted' ? <>
-                      <ActorLink actor={item.actor} />
-                      {' is a friend.'}
-                    </> : null}
-                    {item.kind === 'friend_request' && item.friendship_status !== 'accepted' ? <>
-                      <ActorLink actor={item.actor} />
-                      {' sent a friend request.'}
-                    </> : null}
-                  </p>
+                {(item.score_id && item.game?.name) || when ? (
                   <p className="mt-space-xs font-mono text-caption text-muted">
                     {item.score_id && item.game?.name ? <span>{scorePhrase(item.game)}</span> : null}
                     {when ? <span>{item.score_id && item.game?.name ? ' · ' : ''}{when}</span> : null}
                   </p>
-                  {pending ? (
-                    <div className="mt-space-sm flex gap-space-sm" onClick={(event) => event.stopPropagation()}>
-                      <button type="button" disabled={pendingId === item.notification_id} onClick={() => respond(item, true)} className={inkButtonClass}>
-                        Accept
-                      </button>
-                      <button type="button" disabled={pendingId === item.notification_id} onClick={() => respond(item, false)} className={ruleButtonClass}>
-                        Decline
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
+                ) : null}
               </div>
             </li>
           );

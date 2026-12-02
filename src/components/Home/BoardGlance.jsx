@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import GameLogo from '../Brand/GameLogo';
@@ -15,13 +15,6 @@ import {
   formatScore,
 } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
-import { ordinal } from '../../utils/ordinal';
-
-const PERIODS = [
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: 'Week' },
-  { id: 'all', label: 'All time' },
-];
 
 const SCOPES = [
   { id: 'global', label: 'Global' },
@@ -40,21 +33,6 @@ const periodValue = (bag, period) => {
   if (period === 'week') return bag.week;
   if (period === 'all') return bag.all;
   return bag.today;
-};
-
-const formatPlayers = (value) => {
-  const count = Number(value);
-  if (!Number.isFinite(count) || count <= 0) return null;
-  return String(count);
-};
-
-const formatRankShare = (rank, players) => {
-  const mark = ordinal(rank);
-  const pool = formatPlayers(players);
-  if (mark === '—' && !pool) return '—';
-  if (mark === '—') return `—/${pool}`;
-  if (!pool) return `${mark}/—`;
-  return `${mark}/${pool}`;
 };
 
 const filterGuestRows = (rows) => {
@@ -117,7 +95,7 @@ const scopeBundle = (row, scope) => {
   };
 };
 
-const GlanceCard = ({ row, period, scope }) => {
+export const GlanceCard = ({ row, period, scope }) => {
   const bundle = scopeBundle(row, scope);
   const leaders = periodValue(bundle?.leaders, period) || [];
   const mine = periodValue(bundle?.mine, period);
@@ -229,15 +207,24 @@ const GlanceCard = ({ row, period, scope }) => {
   );
 };
 
+const pinRows = (rows, pinnedSlug) => {
+  if (!pinnedSlug || !rows?.length) return rows || [];
+  const pinned = rows.find((row) => row.slug === pinnedSlug);
+  if (!pinned) return rows;
+  return [pinned, ...rows.filter((row) => row.slug !== pinnedSlug)];
+};
+
 const BoardGlance = ({ refreshKey = 0, onReady }) => {
   const user = useSelector(selectUser);
-  const [period, setPeriod] = useState('today');
   const [scope, setScope] = useState('global');
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
+  const [pinnedSlug, setPinnedSlug] = useState('');
   const [desktop, setDesktop] = useState(
     () => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches
   );
+  const carouselRef = useRef(null);
+  const period = 'today';
 
   const chooseScope = (next) => {
     if (next === 'friends' && !user?.user_id) {
@@ -262,7 +249,9 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
 
   useEffect(() => {
     let cancelled = false;
-    const load = () => {
+    const load = (event) => {
+      const slug = event?.detail?.slug;
+      if (typeof slug === 'string' && slug) setPinnedSlug(slug);
       setError('');
       fetchBoardGlance()
         .then((data) => {
@@ -287,40 +276,29 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
     };
   }, [user?.user_id, refreshKey, onReady]);
 
+  const ordered = useMemo(() => pinRows(rows, pinnedSlug), [rows, pinnedSlug]);
+
+  useEffect(() => {
+    if (desktop || !pinnedSlug || !carouselRef.current) return;
+    carouselRef.current.scrollLeft = 0;
+  }, [desktop, pinnedSlug, ordered]);
+
   return (
     <section data-testid="board-glance" className="mt-space-lg border-t-2 border-primary pt-space-md">
-      <div className="flex flex-wrap items-center gap-space-lg bg-inset px-space-md py-space-sm">
-        <nav aria-label="Time period" className="flex flex-wrap gap-space-lg">
-          {PERIODS.map((item) => (
+      <div className="flex justify-center bg-inset px-space-md py-space-sm">
+        <nav aria-label="Board scope" className="flex gap-space-lg">
+          {SCOPES.map((item) => (
             <button
               key={item.id}
               type="button"
-              aria-pressed={item.id === period}
-              onClick={() => setPeriod(item.id)}
-              className={tabClass(item.id === period)}
+              aria-pressed={item.id === scope}
+              onClick={() => chooseScope(item.id)}
+              className={tabClass(item.id === scope)}
             >
               {item.label}
             </button>
           ))}
         </nav>
-        {desktop ? (
-          <>
-            <span aria-hidden="true" className="font-mono text-caption text-muted">|</span>
-            <nav aria-label="Board scope" className="flex flex-wrap gap-space-lg">
-              {SCOPES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={item.id === scope}
-                  onClick={() => chooseScope(item.id)}
-                  className={tabClass(item.id === scope)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </nav>
-          </>
-        ) : null}
       </div>
       {error ? (
         <p role="alert" className="mt-space-md font-sans text-body-md text-error">{error}</p>
@@ -329,70 +307,22 @@ const BoardGlance = ({ refreshKey = 0, onReady }) => {
       {rows && rows.length === 0 && !error ? (
         <p className="mt-space-md font-sans text-body-md text-muted">No games on.</p>
       ) : null}
-      {rows && rows.length && !desktop ? (
-        <table data-testid="board-glance-table" className="mt-space-sm w-full border-collapse">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Game</th>
-              <th className="py-space-sm text-center font-sans text-kicker uppercase tracking-kicker text-muted">Top</th>
-              <th className="py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Global</th>
-              <th className="py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Friends</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const global = formatRankShare(
-                periodValue(row.global_rank, period),
-                periodValue(row.players, period)
-              );
-              const friends = row.friends_rank
-                ? formatRankShare(
-                  periodValue(row.friends_rank, period),
-                  periodValue(row.friends?.players, period)
-                )
-                : '—';
-              const top = (periodValue(row.global?.leaders, period) || [])[0] || null;
-              return (
-                <tr key={row.slug} className="border-b border-border">
-                  <td className="py-space-sm">
-                    <Link
-                      to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${
-                        row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''
-                      }`}
-                      className="inline-flex items-center gap-space-sm text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
-                    >
-                      <GameLogo slug={row.slug} className="h-6 w-6" />
-                      <span className="font-sans text-body-md">{row.name}</span>
-                    </Link>
-                  </td>
-                  <td className="py-space-sm text-center">
-                    {top ? (
-                      <Link
-                        to={
-                          top.score_id && top.layout !== 'summary'
-                            ? `/post/${top.score_id}`
-                            : (top.handle ? `/profile/${top.handle}` : '/profile')
-                        }
-                        aria-label={nameOf(top)}
-                        className="inline-flex"
-                      >
-                        <Portrait entry={top} />
-                      </Link>
-                    ) : (
-                      <span className="font-mono text-body-md text-muted">—</span>
-                    )}
-                  </td>
-                  <td className="py-space-sm text-right font-mono text-body-md text-primary">{global}</td>
-                  <td className="py-space-sm text-right font-mono text-body-md text-primary">{friends}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      {ordered.length && !desktop ? (
+        <div
+          ref={carouselRef}
+          data-testid="board-glance-carousel"
+          className="mt-space-md flex snap-x snap-mandatory gap-space-md overflow-x-auto overscroll-x-contain px-space-md pb-space-sm"
+        >
+          {ordered.map((row) => (
+            <div key={row.slug} className="w-4/5 shrink-0 snap-center">
+              <GlanceCard row={row} period={period} scope={scope} />
+            </div>
+          ))}
+        </div>
       ) : null}
-      {rows && rows.length && desktop ? (
+      {ordered.length && desktop ? (
         <div data-testid="board-glance-cards" className="mt-space-md grid grid-cols-3 gap-space-md">
-          {rows.map((row) => (
+          {ordered.map((row) => (
             <GlanceCard key={row.slug} row={row} period={period} scope={scope} />
           ))}
         </div>

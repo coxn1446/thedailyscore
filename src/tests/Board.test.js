@@ -16,6 +16,7 @@ jest.mock('react-hot-toast', () => ({
 
 jest.mock('../helpers/boardHelpers', () => ({
   fetchBoard: jest.fn(),
+  fetchBoardGlance: jest.fn(),
 }));
 
 jest.mock('../helpers/friendHelpers', () => ({
@@ -26,43 +27,81 @@ jest.mock('../helpers/friendHelpers', () => ({
   removeFriend: jest.fn(),
 }));
 
-const { fetchBoard } = require('../helpers/boardHelpers');
+const { fetchBoard, fetchBoardGlance } = require('../helpers/boardHelpers');
 const { fetchFriends } = require('../helpers/friendHelpers');
+
+const glancePayload = {
+  rows: [
+    {
+      slug: 'krillion',
+      name: 'Krillion',
+      rank_basis: 'score',
+      players: { today: 5, week: 18, all: 90 },
+      global_rank: { today: 2, week: null, all: null },
+      friends_rank: { today: 1, week: null, all: null },
+      global: {
+        ranks: { today: 2, week: null, all: null },
+        players: { today: 5, week: 18, all: 90 },
+        leaders: {
+          today: [{
+            user_id: 8,
+            score_id: 2,
+            handle: 'bea',
+            display_name: 'Bea',
+            rank: 1,
+            score: 400,
+            layout: 'score',
+            mine: false,
+          }],
+          week: [],
+          all: [],
+        },
+        mine: { today: null, week: null, all: null },
+      },
+      friends: {
+        ranks: { today: 1, week: null, all: null },
+        players: { today: 2, week: 3, all: 4 },
+        leaders: { today: [], week: [], all: [] },
+        mine: { today: null, week: null, all: null },
+      },
+    },
+  ],
+};
 
 const payload = {
   scope: 'global',
   games: [{ game_id: 2, slug: 'krillion', name: 'Krillion', rank_basis: 'score', board: 'daily' }],
   standings: [{ slug: 'krillion', daily_rank: 2, weekly_rank: null, all_time_rank: null }],
-    board: {
-      slug: 'krillion',
-      name: 'Krillion',
-      enabled: true,
-      rank_basis: 'score',
-      daily_entries: [
-        {
-          user_id: 4,
-          score_id: 1,
-          handle: 'ada',
-          display_name: 'Ada',
-          rank: 2,
-          score: 355,
-          mine: true,
-          played_on: '2026-11-16',
-          snippet: '',
-        },
-        {
-          user_id: 8,
-          score_id: 2,
-          handle: 'bea',
-          display_name: 'Bea',
-          rank: 1,
-          score: 400,
-          mine: false,
-          played_on: '2026-11-16',
-          snippet: '',
-        },
-      ],
-    },
+  board: {
+    slug: 'krillion',
+    name: 'Krillion',
+    enabled: true,
+    rank_basis: 'score',
+    daily_entries: [
+      {
+        user_id: 4,
+        score_id: 1,
+        handle: 'ada',
+        display_name: 'Ada',
+        rank: 2,
+        score: 355,
+        mine: true,
+        played_on: '2026-11-16',
+        snippet: '',
+      },
+      {
+        user_id: 8,
+        score_id: 2,
+        handle: 'bea',
+        display_name: 'Bea',
+        rank: 1,
+        score: 400,
+        mine: false,
+        played_on: '2026-11-16',
+        snippet: '',
+      },
+    ],
+  },
 };
 
 const Where = () => {
@@ -70,7 +109,7 @@ const Where = () => {
   return <div data-testid="where">{`${location.pathname}${location.search}`}</div>;
 };
 
-const renderBoard = (user = { user_id: 4, handle: 'ada' }) => {
+const renderBoard = (user = { user_id: 4, handle: 'ada' }, entry = '/board') => {
   const store = configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
@@ -79,7 +118,7 @@ const renderBoard = (user = { user_id: 4, handle: 'ada' }) => {
   });
   return render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={['/board']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Where />
         <Board />
       </MemoryRouter>
@@ -92,12 +131,27 @@ describe('Board', () => {
     jest.clearAllMocks();
     toast.error.mockClear();
     fetchBoard.mockResolvedValue(payload);
+    fetchBoardGlance.mockResolvedValue(glancePayload);
     fetchFriends.mockResolvedValue({ friends: [], incoming: [], outgoing: [] });
   });
 
-  test('shows the global board and the friends request desk', async () => {
-    const user = userEvent.setup();
+  test('shows the overview table on the board route', async () => {
     renderBoard();
+    const table = await screen.findByTestId('board-overview-table');
+    expect(screen.queryByRole('heading', { name: 'Krillion' })).not.toBeInTheDocument();
+    expect(table).toHaveTextContent('2nd/5');
+    expect(table).toHaveTextContent('1st/2');
+    expect(screen.getByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/post/2');
+    expect(screen.getByRole('link', { name: 'Krillion' })).toHaveAttribute(
+      'href',
+      '/board?game=krillion&period=today'
+    );
+    expect(fetchBoard).not.toHaveBeenCalled();
+  });
+
+  test('shows the global board for a selected game', async () => {
+    const user = userEvent.setup();
+    renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=krillion');
     expect(await screen.findByRole('heading', { name: 'Krillion' })).toBeInTheDocument();
     const games = screen.getByRole('navigation', { name: 'Games' });
     expect(games).toHaveClass('overflow-x-auto');
@@ -117,11 +171,11 @@ describe('Board', () => {
 
   test('toasts a guest who opens the friends board', async () => {
     const user = userEvent.setup();
-    renderBoard(null);
+    renderBoard(null, '/board?game=krillion');
     expect(await screen.findByRole('button', { name: 'Global' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
-    expect(screen.getByTestId('where')).toHaveTextContent('/board');
+    expect(screen.getByTestId('where')).toHaveTextContent('/board?game=krillion');
     expect(screen.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -148,7 +202,7 @@ describe('Board', () => {
       played_on: today,
       snippet: '',
     });
-    renderBoard(null);
+    renderBoard(null, '/board?game=krillion');
     expect(await screen.findByRole('heading', { name: 'Krillion' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Guest' })[0]).toHaveAttribute('href', '/profile');
     expect(screen.queryByRole('link', { name: /500/ })).not.toBeInTheDocument();
@@ -184,7 +238,7 @@ describe('Board', () => {
     });
     render(
       <Provider store={store}>
-        <MemoryRouter initialEntries={['/board?period=all&view=board']}>
+        <MemoryRouter initialEntries={['/board?game=krillion&period=all&view=board']}>
           <Board />
         </MemoryRouter>
       </Provider>

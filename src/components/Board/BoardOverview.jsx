@@ -1,0 +1,198 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import GameLogo from '../Brand/GameLogo';
+import Loading from '../Loading/Loading';
+import { fetchBoardGlance } from '../../helpers/boardHelpers';
+import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
+import { guestEnabledSlugs, guestGameOrder } from '../../helpers/guestCache';
+import { SCORE_POSTED } from '../../helpers/scoreHelpers';
+import { selectUser } from '../../store/auth.reducer';
+import { ordinal } from '../../utils/ordinal';
+
+const PERIODS = [
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'Week' },
+  { id: 'all', label: 'All time' },
+];
+
+const tabClass = (active) =>
+  `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
+    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+  }`;
+
+const periodValue = (bag, period) => {
+  if (!bag) return null;
+  if (period === 'week') return bag.week;
+  if (period === 'all') return bag.all;
+  return bag.today;
+};
+
+const formatPlayers = (value) => {
+  const count = Number(value);
+  if (!Number.isFinite(count) || count <= 0) return null;
+  return String(count);
+};
+
+const formatRankShare = (rank, players) => {
+  const mark = ordinal(rank);
+  const pool = formatPlayers(players);
+  if (mark === '—' && !pool) return '—';
+  if (mark === '—') return `—/${pool}`;
+  if (!pool) return `${mark}/—`;
+  return `${mark}/${pool}`;
+};
+
+const filterGuestRows = (rows) => {
+  const enabled = guestEnabledSlugs();
+  const rank = new Map(guestGameOrder().map((slug, index) => [slug, index]));
+  const listed = enabled ? rows.filter((row) => enabled.has(row.slug)) : rows;
+  return [...listed].sort(
+    (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
+  );
+};
+
+const nameOf = (entry) => entry?.display_name || entry?.handle || 'Reader';
+
+const Portrait = ({ entry, className = 'h-8 w-8' }) => {
+  const initial = nameOf(entry).trim().charAt(0).toUpperCase();
+  if (entry?.portrait_url) {
+    return (
+      <img
+        src={entry.portrait_url}
+        alt=""
+        className={`portrait shrink-0 border border-primary object-cover ${className}`}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`portrait flex shrink-0 items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary ${className}`}
+    >
+      {initial}
+    </span>
+  );
+};
+
+const BoardOverview = ({ period, onPeriod }) => {
+  const user = useSelector(selectUser);
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      setError('');
+      fetchBoardGlance()
+        .then((data) => {
+          if (cancelled || !data) return;
+          const next = data.rows || [];
+          setRows(user?.user_id ? next : mergeGuestIntoGlance(filterGuestRows(next)));
+        })
+        .catch((err) => {
+          if (!cancelled) setError(err.message || 'Could not load the board.');
+        });
+    };
+    load();
+    window.addEventListener(SCORE_POSTED, load);
+    window.addEventListener('ds:games', load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SCORE_POSTED, load);
+      window.removeEventListener('ds:games', load);
+    };
+  }, [user?.user_id]);
+
+  return (
+    <section data-testid="board-overview" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-space-lg bg-inset px-space-md py-space-sm">
+        <nav aria-label="Time period" className="flex flex-wrap gap-space-lg">
+          {PERIODS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={item.id === period}
+              onClick={() => onPeriod(item.id)}
+              className={tabClass(item.id === period)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {error ? (
+          <p role="alert" className="mt-space-md px-space-md font-sans text-body-md text-error">{error}</p>
+        ) : null}
+        {!rows && !error ? <Loading label="Setting type…" /> : null}
+        {rows && rows.length === 0 && !error ? (
+          <p className="mt-space-md px-space-md font-sans text-body-md text-muted">No games on.</p>
+        ) : null}
+        {rows && rows.length ? (
+          <table data-testid="board-overview-table" className="mt-space-sm w-full border-collapse px-space-md">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Game</th>
+                <th className="px-space-md py-space-sm text-center font-sans text-kicker uppercase tracking-kicker text-muted">Top</th>
+                <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Global</th>
+                <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Friends</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const global = formatRankShare(
+                  periodValue(row.global_rank, period),
+                  periodValue(row.players, period)
+                );
+                const friends = row.friends_rank
+                  ? formatRankShare(
+                    periodValue(row.friends_rank, period),
+                    periodValue(row.friends?.players, period)
+                  )
+                  : '—';
+                const top = (periodValue(row.global?.leaders, period) || [])[0] || null;
+                return (
+                  <tr key={row.slug} className="border-b border-border">
+                    <td className="px-space-md py-space-sm">
+                      <Link
+                        to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${
+                          row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''
+                        }`}
+                        className="inline-flex items-center gap-space-sm text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+                      >
+                        <GameLogo slug={row.slug} className="h-6 w-6" />
+                        <span className="font-sans text-body-md">{row.name}</span>
+                      </Link>
+                    </td>
+                    <td className="px-space-md py-space-sm text-center">
+                      {top ? (
+                        <Link
+                          to={
+                            top.score_id && top.layout !== 'summary'
+                              ? `/post/${top.score_id}`
+                              : (top.handle ? `/profile/${top.handle}` : '/profile')
+                          }
+                          aria-label={nameOf(top)}
+                          className="inline-flex"
+                        >
+                          <Portrait entry={top} />
+                        </Link>
+                      ) : (
+                        <span className="font-mono text-body-md text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{global}</td>
+                    <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{friends}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : null}
+      </div>
+    </section>
+  );
+};
+
+export default BoardOverview;
