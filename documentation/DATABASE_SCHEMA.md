@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-11-19
+Last Updated: 2026-12-04
 
 Local database name: `thedailyscore`.
 
@@ -342,7 +342,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### device_tokens
 
-- **Purpose**: One row per signed-in device. `token` is the APNs device token. `fcm_token` is the Firebase registration token used to send. Register both after sign-in. Delete that APNs token on sign-out.
+- **Purpose**: One row per signed-in device. `token` is the APNs device token. `fcm_token` is the Firebase registration token used to send. Register both after sign-in. Delete that APNs token on sign-out. Do not copy this table from `prod` into `qa` — the same FCM tokens in both schemas double-deliver when QA sends a push.
 - **Columns**:
   - device_token_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL)
@@ -359,7 +359,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
 - **Triggers**: `device_tokens_set_updated_at` via `set_updated_at()`
-- **Last Modified**: 2026-09-30
+- **Last Modified**: 2026-12-04
 
 ### friendships
 
@@ -404,12 +404,12 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### notifications
 
-- **Purpose**: A like, a comment, a mention, or a friend request addressed to one account. Opening Notifications marks the rows read. Like rows for the same score are grouped in the list API.
+- **Purpose**: A like, a comment, a mention, a friend request, or a friend accept addressed to one account. Opening Notifications marks the rows read. Like rows for the same score are grouped in the list API.
 - **Columns**:
   - notification_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL) — the reader who receives it
-  - actor_id (INTEGER) — the reader who liked, commented, mentioned, or requested
-  - kind (VARCHAR(16) NOT NULL) — `like`, `comment`, `friend_request`, or `mention`
+  - actor_id (INTEGER) — the reader who liked, commented, mentioned, requested, or accepted
+  - kind (VARCHAR(16) NOT NULL) — `like`, `comment`, `friend_request`, `mention`, or `friend_accept`
   - score_id (INTEGER) — the score for a like, a comment, or a mention
   - friendship_id (INTEGER) — the request
   - comment_id (INTEGER) — the comment for a mention
@@ -418,7 +418,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Indexes**:
   - notifications_user_created_idx — a reader’s list, newest first
   - notifications_unread_idx — unread rows for one reader
-- **Checks**: `notifications_kind_check` allows `like`, `comment`, `friend_request`, or `mention`
+- **Checks**: `notifications_kind_check` allows `like`, `comment`, `friend_request`, `mention`, or `friend_accept`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - actor_id → users(user_id) ON DELETE SET NULL
@@ -426,7 +426,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - friendship_id → friendships(friendship_id) ON DELETE CASCADE
   - comment_id → score_comments(comment_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-12-01
+- **Last Modified**: 2026-12-04
 
 ### comment_mentions
 
@@ -553,6 +553,11 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 - Recomputed `played_on` for numbered Size It Up scores. #1 is 10 August 2026, so #100 is 17 November 2026. A puzzle number stored as YYYYMMDD keeps its printed day
 - **Last Modified**: 2026-11-17
+
+### 037_friend_accept.sql
+
+- Extended `notifications_kind_check` with `friend_accept` so an accept files an in-app row for the requester
+- **Last Modified**: 2026-12-04
 
 ### 036_krillion_nyc.sql
 

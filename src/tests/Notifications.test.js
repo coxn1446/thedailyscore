@@ -71,6 +71,31 @@ describe('Notifications', () => {
       & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
+  test('shows a friend accept for the requester', async () => {
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 5,
+          kind: 'friend_accept',
+          friendship_id: 9,
+          friendship_status: 'accepted',
+          created_at: new Date().toISOString(),
+          read: false,
+          actor: { user_id: 8, handle: 'bea', display_name: 'Bea', portrait_url: null },
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter>
+        <Notifications />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/accepted your friend request/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/profile/bea');
+  });
+
   test('highlights unread rows while marking the list read', async () => {
     const { markNotificationsRead, notifyNotificationsChanged } = require('../helpers/notificationHelpers');
     fetchNotifications.mockResolvedValue({

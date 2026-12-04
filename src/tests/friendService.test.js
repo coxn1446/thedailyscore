@@ -107,11 +107,29 @@ describe('friendService', () => {
     const accepted = await friendService.request(8, 'ada');
     expect(accepted.status).toBe('accepted');
     expect(pushService.notifyFriendAccept).toHaveBeenCalled();
+    expect(query).toHaveBeenCalledWith(
+      notificationQueries.insertNotification,
+      [4, 8, 'friend_accept', null, accepted.friendship_id, null]
+    );
 
     await expect(friendService.request(4, 'bea')).rejects.toMatchObject({
       status: 409,
       message: 'Already friends',
     });
+  });
+
+  test('records an in-app accept for the requester', async () => {
+    const sent = await friendService.request(4, 'bea');
+    const accepted = await friendService.respond(8, sent.friendship_id, 'accepted');
+    expect(accepted.status).toBe('accepted');
+    expect(pushService.notifyFriendAccept).toHaveBeenCalledWith({
+      requesterId: 4,
+      actor: expect.objectContaining({ handle: 'bea' }),
+    });
+    expect(query).toHaveBeenCalledWith(
+      notificationQueries.insertNotification,
+      [4, 8, 'friend_accept', null, sent.friendship_id, null]
+    );
   });
 
   test('rejects a self request and an unknown handle', async () => {

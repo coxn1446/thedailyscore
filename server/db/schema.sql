@@ -370,7 +370,7 @@ CREATE TABLE IF NOT EXISTS user_games (
 
 CREATE INDEX IF NOT EXISTS user_games_user_idx ON user_games (user_id);
 
--- A like, a comment, a mention, or a friend request for one reader.
+-- A like, a comment, a mention, a friend request, or a friend accept for one reader.
 CREATE TABLE IF NOT EXISTS notifications (
   notification_id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
@@ -381,7 +381,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   comment_id INTEGER REFERENCES score_comments (comment_id) ON DELETE CASCADE,
   read_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT notifications_kind_check CHECK (kind IN ('like', 'comment', 'friend_request', 'mention'))
+  CONSTRAINT notifications_kind_check CHECK (kind IN ('like', 'comment', 'friend_request', 'mention', 'friend_accept'))
 );
 
 CREATE INDEX IF NOT EXISTS notifications_user_created_idx

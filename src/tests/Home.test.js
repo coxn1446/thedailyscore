@@ -497,8 +497,10 @@ describe('Home paste desk', () => {
     expect(screen.getByRole('switch', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Night mode' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Select Your Games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Game Archive' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete Profile' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
   });
 
   test('keeps a guest score on this device', async () => {

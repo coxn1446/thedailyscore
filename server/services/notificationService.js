@@ -2,7 +2,7 @@ const { isDbHealthy, query } = require('../db');
 const notificationQueries = require('../queries/notificationQueries');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
-const KINDS = new Set(['like', 'comment', 'friend_request', 'mention']);
+const KINDS = new Set(['like', 'comment', 'friend_request', 'mention', 'friend_accept']);
 const LIST_LIMIT = 50;
 const NAMED_ACTORS = 2;
 

@@ -256,7 +256,7 @@ describe('App desks and sign-in', () => {
     renderApp('/profile');
     expect(await screen.findByTestId('desk-profile')).toBeInTheDocument();
     await waitFor(() => expect(document.documentElement).toHaveClass('night'));
-    await user.click(screen.getByRole('button', { name: 'Profile' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Sign Out' }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Guest' })).toBeInTheDocument();
@@ -264,7 +264,7 @@ describe('App desks and sign-in', () => {
     });
   });
 
-  test('signs out from the profile desk', async () => {
+  test('signs out from Settings', async () => {
     const user = userEvent.setup();
     global.fetch = jest.fn(async (url, options = {}) => {
       if (String(url).includes('/api/auth/me')) {
@@ -278,7 +278,7 @@ describe('App desks and sign-in', () => {
 
     renderApp('/profile');
     expect(await screen.findByTestId('desk-profile')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Profile' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Sign Out' }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Guest' })).toBeInTheDocument();
@@ -302,9 +302,8 @@ describe('App desks and sign-in', () => {
     });
 
     renderApp('/profile');
-    const desk = await screen.findByTestId('desk-profile');
-    await user.click(screen.getByRole('button', { name: 'Profile' }));
-    await user.click(within(desk).getByRole('button', { name: 'Settings' }));
+    await screen.findByTestId('desk-profile');
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'Delete Profile' }));
     await user.click(screen.getByRole('button', { name: 'Delete account' }));
 

@@ -113,7 +113,7 @@ const Notifications = () => {
       navigate(`/post/${item.score_id}`);
       return;
     }
-    if (item.kind === 'friend_request' && item.actor?.handle) {
+    if ((item.kind === 'friend_request' || item.kind === 'friend_accept') && item.actor?.handle) {
       navigate(`/profile/${item.actor.handle}`);
     }
   };
@@ -136,7 +136,8 @@ const Notifications = () => {
         {(items || []).map((item) => {
           const when = relativeTime(item.created_at);
           const pending = item.kind === 'friend_request' && item.friendship_status === 'pending' && item.friendship_id;
-          const target = item.score_id || (item.kind === 'friend_request' && item.actor?.handle);
+          const target = item.score_id
+            || ((item.kind === 'friend_request' || item.kind === 'friend_accept') && item.actor?.handle);
           const faces = portraits(item);
           const unread = freshIds.has(item.notification_id);
           return (
@@ -174,6 +175,10 @@ const Notifications = () => {
                       {item.kind === 'mention' ? <>
                         <ActorLink actor={item.actor} />
                         {` mentioned you on ${scorePhrase(item.game)}.`}
+                      </> : null}
+                      {item.kind === 'friend_accept' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' accepted your friend request.'}
                       </> : null}
                       {item.kind === 'friend_request' && item.friendship_status === 'accepted' ? <>
                         <ActorLink actor={item.actor} />

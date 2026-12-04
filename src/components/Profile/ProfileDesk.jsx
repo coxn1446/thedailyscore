@@ -1,28 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
-import { logout } from '../../helpers/authHelpers';
+import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import { fetchArchivedGroups, unarchiveGroup } from '../../helpers/groupHelpers';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
-import {
-  fetchProfile,
-  updateProfile,
-  uploadPortrait,
-} from '../../helpers/profileHelpers';
+import { fetchProfile } from '../../helpers/profileHelpers';
+import { fetchFriends } from '../../helpers/friendHelpers';
 import { formatBestGuesses, formatMetrics } from '../../helpers/scoreHelpers';
 import WeightTip from '../Groups/WeightTip';
-import UploadMeter from '../Loading/UploadMeter';
 import LegalLinks from '../Legal/LegalLinks';
-import GameArchive from './GameArchive';
 import GameLogo from '../Brand/GameLogo';
-import { closeOverlays } from '../Home/GameMenu';
 import PublicProfile from './PublicProfile';
 import ScoreChart from './ScoreChart';
-import SettingsMenu from './SettingsMenu';
+import EditProfileModal from './EditProfileModal';
+import FriendsModal from './FriendsModal';
 import { guestStats } from '../../helpers/guestCache';
-import { clearUser, selectUser, setUser } from '../../store/auth.reducer';
+import { selectUser, setUser } from '../../store/auth.reducer';
 
 const tabClass = (active) =>
   `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
@@ -41,34 +34,22 @@ const formatAverage = (game) => {
   return Number.isInteger(num) ? String(num) : num.toFixed(1);
 };
 
-const Section = ({ kicker, children }) => (
-  <div className="mt-space-lg">
-    <div className="double-rule" />
-    <p className="mt-space-md font-sans text-kicker uppercase tracking-kicker text-secondary">{kicker}</p>
-    {children}
-  </div>
-);
-
 const ProfileDesk = () => {
   const dispatch = useDispatch();
   const { handle: routeHandle } = useParams();
   const user = useSelector(selectUser);
-  const [tab, setTab] = useState('stats');
-  const [displayName, setDisplayName] = useState(user?.display_name || '');
-  const [handle, setHandle] = useState(user?.handle || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [portraitUrl, setPortraitUrl] = useState(user?.portrait_url || '');
   const [span, setSpan] = useState('all');
   const [stats, setStats] = useState([]);
   const [archived, setArchived] = useState([]);
   const [pendingId, setPendingId] = useState(null);
   const [archiveError, setArchiveError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const portraitGeneration = useRef(0);
+  const [friendCount, setFriendCount] = useState(0);
+  const [editOpen, setEditOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const guest = !user?.user_id;
+  const displayName = user?.display_name || '';
+  const handle = user?.handle || '';
+  const portraitUrl = user?.portrait_url || '';
 
   useEffect(() => {
     if (guest) {
@@ -79,20 +60,10 @@ const ProfileDesk = () => {
     }
     let cancelled = false;
     const load = () => {
-      const seenGeneration = portraitGeneration.current;
       fetchProfile(span)
         .then((data) => {
           if (cancelled || !data?.user) return;
-          const next = data.user;
-          if (portraitGeneration.current !== seenGeneration) {
-            setStats(data.stats || []);
-            return;
-          }
-          dispatch(setUser(next));
-          setDisplayName(next.display_name || '');
-          setHandle(next.handle || '');
-          setEmail(next.email || '');
-          setPortraitUrl(next.portrait_url || '');
+          dispatch(setUser(data.user));
           setStats(data.stats || []);
         })
         .catch(() => {
@@ -122,66 +93,23 @@ const ProfileDesk = () => {
     };
   }, [dispatch, guest]);
 
-  const handlePortrait = async (file) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast.error('Portrait must be an image');
-      return;
+  useEffect(() => {
+    if (guest) {
+      setFriendCount(0);
+      return undefined;
     }
-    const generation = portraitGeneration.current + 1;
-    portraitGeneration.current = generation;
-    setUploading(true);
-    setUploadProgress(0);
-    try {
-      const url = await uploadPortrait(file, setUploadProgress);
-      if (!url) throw new Error('Could not upload portrait');
-      const data = await updateProfile({
-        display_name: displayName,
-        handle,
-        email,
-        portrait_url: url,
+    let cancelled = false;
+    fetchFriends()
+      .then((data) => {
+        if (!cancelled) setFriendCount((data.friends || []).length);
+      })
+      .catch(() => {
+        if (!cancelled) setFriendCount(0);
       });
-      if (portraitGeneration.current !== generation) return;
-      const next = data.user;
-      setPortraitUrl(next?.portrait_url || url);
-      if (next) dispatch(setUser(next));
-      toast.success('Saved');
-    } catch (err) {
-      if (portraitGeneration.current === generation) {
-        toast.error(err.message || 'Could not upload portrait');
-      }
-    } finally {
-      if (portraitGeneration.current === generation) {
-        setUploading(false);
-        setUploadProgress(null);
-      }
-    }
-  };
-
-  const handleSave = async (event) => {
-    event.preventDefault();
-    if (saving || uploading) return;
-    setSaving(true);
-    try {
-      const data = await updateProfile({
-        display_name: displayName,
-        handle,
-        email,
-        portrait_url: portraitUrl || null,
-      });
-      const next = data.user;
-      setDisplayName(next.display_name || '');
-      setHandle(next.handle || '');
-      setEmail(next.email || '');
-      setPortraitUrl(next.portrait_url || '');
-      dispatch(setUser(next));
-      toast.success('Saved');
-    } catch (err) {
-      toast.error(err.message || 'Could not save');
-    } finally {
-      setSaving(false);
-    }
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [guest, user?.user_id]);
 
   const handleUnarchive = async (groupId) => {
     setPendingId(groupId);
@@ -196,203 +124,50 @@ const ProfileDesk = () => {
     }
   };
 
-  const handleLogout = async () => {
-    await logout();
-    dispatch(clearUser());
-  };
-
   const initial = (displayName || handle || 'R').trim().charAt(0).toUpperCase();
   const viewingOther = Boolean(routeHandle) && routeHandle !== user?.handle;
 
   if (viewingOther) {
     return (
-      <section data-testid="desk-profile" className="max-w-measure border-t-2 border-primary pt-space-md">
+      <section data-testid="desk-profile" className="mx-auto w-full max-w-measure border-t-2 border-primary pt-space-md">
         <PublicProfile handle={routeHandle} />
       </section>
     );
   }
 
   return (
-    <section data-testid="desk-profile" className="max-w-measure border-t-2 border-primary pt-space-md">
+    <section data-testid="desk-profile" className="mx-auto w-full max-w-measure border-t-2 border-primary pt-space-md">
       <h1 className="font-masthead text-headline-lg text-primary text-balance">{guest ? 'Guest' : displayName}</h1>
-      <nav aria-label="Profile sections" className="mt-space-lg flex gap-space-lg">
-        <button type="button" aria-pressed={tab === 'stats'} onClick={() => setTab('stats')} className={tabClass(tab === 'stats')}>
-          Stats
-        </button>
-        <button type="button" aria-pressed={tab === 'archive'} onClick={() => setTab('archive')} className={tabClass(tab === 'archive')}>
-          Game Archive
-        </button>
-        <button type="button" aria-pressed={tab === 'profile'} onClick={() => setTab('profile')} className={tabClass(tab === 'profile')}>
-          Profile
-        </button>
-      </nav>
 
-      {tab === 'stats' ? (
-        <>
-          <ScoreChart />
-          <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
-            {[
-              { id: 'today', label: 'Today' },
-              { id: 'week', label: 'Weekly' },
-              { id: 'month', label: 'Monthly' },
-              { id: 'all', label: 'All time' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={span === item.id}
-                onClick={() => setSpan(item.id)}
-                className={tabClass(span === item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-          {stats.length ? (
-            <div className="mt-space-md">
-              <div className="grid grid-cols-4 gap-space-md border-b border-border py-space-sm">
-                <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Game</span>
-                <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Best Score</span>
-                <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Average Score</span>
-                <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Games Played</span>
-              </div>
-              <ul>
-                {stats.map((game) => {
-                  const metrics = formatMetrics(game.average_duration_seconds, game.average_hints);
-                  const detail = [
-                    metrics,
-                    game.slug === 'redactle' && game.gave_up
-                      ? `${game.gave_up} ${game.gave_up === 1 ? 'give-up' : 'give-ups'}`
-                      : '',
-                  ].filter(Boolean).join(' · ');
-                  return (
-                    <li key={game.slug} className="border-b border-border py-space-sm">
-                      <div className="grid grid-cols-4 items-baseline gap-space-md">
-                        <span className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
-                          <GameLogo slug={game.slug} />
-                          {game.name}
-                        </span>
-                        <span className="text-right font-mono text-body-md text-primary">{formatBest(game)}</span>
-                        <span className="inline-flex items-center justify-end gap-space-xs text-right font-mono text-body-md text-primary">
-                          <span>{formatAverage(game)}</span>
-                          {detail ? <WeightTip text={detail} label="Score details" /> : null}
-                        </span>
-                        <span className="text-right font-mono text-body-md text-primary">{game.played}</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
-        </>
-      ) : null}
-
-      {tab === 'archive' ? <GameArchive timeZone={user?.timezone} /> : null}
-
-      {tab === 'profile' && guest ? (
+      {guest ? (
         <div className="mt-space-lg flex flex-col items-center gap-space-sm">
           <Link to="/login" className={`${inkButtonClass} w-44 justify-center`}>Log In</Link>
           <Link to="/register" className={`${ruleButtonClass} w-44 justify-center`}>Create account</Link>
-          <button
-            type="button"
-            onClick={() => {
-              closeOverlays();
-              setSettingsOpen(true);
-            }}
-            className={`${ruleButtonClass} w-44 justify-center`}
-          >
-            Settings
-          </button>
-          <LegalLinks />
         </div>
-      ) : null}
-
-      {tab === 'profile' && !guest ? (
+      ) : (
         <>
-          <form onSubmit={handleSave} className="mt-space-lg space-y-space-md">
-            <div className="flex items-center gap-space-md">
-              {portraitUrl ? (
-                <img src={portraitUrl} alt="" className="portrait h-16 w-16 border border-primary object-cover" />
-              ) : (
-                <div
-                  aria-hidden="true"
-                  className="portrait flex h-16 w-16 items-center justify-center border border-primary bg-background font-masthead text-headline-md text-primary"
-                >
-                  {initial}
-                </div>
-              )}
-              <div>
-                <label htmlFor="portrait" className={`${ruleButtonClass} cursor-pointer`}>
-                  Choose file
-                </label>
-                <input
-                  id="portrait"
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    handlePortrait(file);
-                  }}
-                />
+          <div className="mt-space-lg flex flex-col items-center gap-space-sm">
+            {portraitUrl ? (
+              <img src={portraitUrl} alt="" className="portrait h-20 w-20 border border-primary object-cover" />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="portrait flex h-20 w-20 items-center justify-center border border-primary bg-background font-masthead text-headline-md text-primary"
+              >
+                {initial}
               </div>
-            </div>
-            {uploadProgress !== null ? <UploadMeter value={uploadProgress} /> : null}
-            <div>
-              <label htmlFor="display-name" className={labelClass}>
-                Display name
-              </label>
-              <input
-                id="display-name"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                className={fieldClass}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="handle" className={labelClass}>
-                Handle
-              </label>
-              <input
-                id="handle"
-                value={handle}
-                onChange={(event) => setHandle(event.target.value)}
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                className={fieldClass}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="email" className={labelClass}>
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoCapitalize="off"
-                className={fieldClass}
-                required
-              />
-            </div>
-            {displayName !== (user?.display_name || '')
-              || handle !== (user?.handle || '')
-              || email !== (user?.email || '')
-              || (portraitUrl || '') !== (user?.portrait_url || '') ? (
-                <button type="submit" disabled={saving || uploading} className={inkButtonClass}>
-                  Save
-                </button>
-              ) : null}
-          </form>
+            )}
+            <button type="button" onClick={() => setEditOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
+              Edit Profile
+            </button>
+            <button type="button" onClick={() => setFriendsOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
+              {`Friends (${friendCount})`}
+            </button>
+          </div>
 
           {archived.length ? (
-            <Section kicker="Archived">
+            <div className="mt-space-lg">
+              <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Archived</p>
               <ul className="mt-space-sm">
                 {archived.map((group) => (
                   <li
@@ -416,29 +191,80 @@ const ProfileDesk = () => {
                   {archiveError}
                 </p>
               ) : null}
-            </Section>
+            </div>
           ) : null}
-
-          <div className="mt-space-lg flex flex-col items-center gap-space-sm">
-            <button
-              type="button"
-              onClick={() => {
-                closeOverlays();
-                setSettingsOpen(true);
-              }}
-              className={`${ruleButtonClass} w-44 justify-center`}
-            >
-              Settings
-            </button>
-            <button type="button" onClick={handleLogout} className={`${ruleButtonClass} w-44 justify-center`}>
-              Sign Out
-            </button>
-            <LegalLinks />
-          </div>
         </>
-      ) : null}
+      )}
 
-      <SettingsMenu open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <div className="mt-space-lg">
+        <ScoreChart />
+        <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
+          {[
+            { id: 'today', label: 'Today' },
+            { id: 'week', label: 'Weekly' },
+            { id: 'month', label: 'Monthly' },
+            { id: 'all', label: 'All time' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={span === item.id}
+              onClick={() => setSpan(item.id)}
+              className={tabClass(span === item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        {stats.length ? (
+          <div className="mt-space-md">
+            <div className="grid grid-cols-4 gap-space-md border-b border-border py-space-sm">
+              <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Game</span>
+              <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Best Score</span>
+              <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Average Score</span>
+              <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Games Played</span>
+            </div>
+            <ul>
+              {stats.map((game) => {
+                const metrics = formatMetrics(game.average_duration_seconds, game.average_hints);
+                const detail = [
+                  metrics,
+                  game.slug === 'redactle' && game.gave_up
+                    ? `${game.gave_up} ${game.gave_up === 1 ? 'give-up' : 'give-ups'}`
+                    : '',
+                ].filter(Boolean).join(' · ');
+                return (
+                  <li key={game.slug} className="border-b border-border py-space-sm">
+                    <div className="grid grid-cols-4 items-baseline gap-space-md">
+                      <span className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
+                        <GameLogo slug={game.slug} />
+                        {game.name}
+                      </span>
+                      <span className="text-right font-mono text-body-md text-primary">{formatBest(game)}</span>
+                      <span className="inline-flex items-center justify-end gap-space-xs text-right font-mono text-body-md text-primary">
+                        <span>{formatAverage(game)}</span>
+                        {detail ? <WeightTip text={detail} label="Score details" /> : null}
+                      </span>
+                      <span className="text-right font-mono text-body-md text-primary">{game.played}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="mt-space-lg">
+        <LegalLinks />
+      </div>
+
+      <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />
+      <FriendsModal
+        open={friendsOpen}
+        onClose={() => setFriendsOpen(false)}
+        onChanged={(data) => setFriendCount((data?.friends || []).length)}
+      />
     </section>
   );
 };

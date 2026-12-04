@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import Profile from '../routes/Profile';
+import SettingsMenu from '../components/Profile/SettingsMenu';
 import rootReducer from '../store/rootReducer';
 import { SCORE_POSTED } from '../helpers/scoreHelpers';
 
@@ -25,22 +26,24 @@ jest.mock('@capacitor/push-notifications', () => ({
   },
 }));
 
-const renderProfile = () => {
+const signedInState = {
+  auth: {
+    user: {
+      user_id: 4,
+      display_name: 'Will',
+      handle: 'will',
+      email: 'will@example.com',
+      timezone: 'America/New_York',
+    },
+    isAuthenticated: true,
+    isLoading: false,
+  },
+};
+
+const renderProfile = (preloadedState = signedInState) => {
   const store = configureStore({
     reducer: rootReducer,
-    preloadedState: {
-      auth: {
-        user: {
-          user_id: 4,
-          display_name: 'Will',
-          handle: 'will',
-          email: 'will@example.com',
-          timezone: 'America/New_York',
-        },
-        isAuthenticated: true,
-        isLoading: false,
-      },
-    },
+    preloadedState,
   });
   return render(
     <Provider store={store}>
@@ -51,10 +54,27 @@ const renderProfile = () => {
   );
 };
 
+const renderSettings = (preloadedState = signedInState) => {
+  const store = configureStore({
+    reducer: rootReducer,
+    preloadedState,
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <SettingsMenu open onClose={() => {}} />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
 describe('Profile bests', () => {
   beforeEach(() => {
     Capacitor.isNativePlatform.mockReturnValue(false);
     global.fetch = jest.fn(async (url) => {
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      }
       if (String(url).includes('/api/profile')) {
         return {
           ok: true,
@@ -179,7 +199,6 @@ describe('Profile bests', () => {
     });
 
     renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
     expect(await screen.findByText('Closed desk')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Unarchive' }));
     await waitFor(() => {
@@ -245,7 +264,7 @@ describe('Profile bests', () => {
     expect(screen.queryByLabelText('Timezone')).not.toBeInTheDocument();
     expect(screen.queryByText('Notices')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Profile' }));
+    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
     expect(screen.getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/support');
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     const handle = screen.getByLabelText('Handle');
@@ -305,7 +324,7 @@ describe('Profile bests', () => {
     });
 
     renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Profile' }));
     const file = new File(['img'], 'face.png', { type: 'image/png' });
     await user.upload(screen.getByLabelText('Choose file'), file);
 
@@ -371,7 +390,7 @@ describe('Profile bests', () => {
     });
 
     renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Profile' }));
     await user.upload(screen.getByLabelText('Choose file'), new File(['img'], 'face.png', { type: 'image/png' }));
     expect(await screen.findByRole('progressbar', { name: 'Uploading' })).toBeInTheDocument();
     releaseUpload();
@@ -386,6 +405,9 @@ describe('Profile bests', () => {
     global.fetch = jest.fn(async (url, options = {}) => {
       if (String(url).includes('/api/uploads') && options.method === 'POST') {
         return { ok: false, status: 500, json: async () => ({ error: 'Could not upload portrait' }) };
+      }
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
       }
       if (String(url).includes('/api/profile')) {
         return {
@@ -405,7 +427,7 @@ describe('Profile bests', () => {
     });
 
     renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Profile' }));
     await user.upload(screen.getByLabelText('Choose file'), new File(['img'], 'face.png', { type: 'image/png' }));
 
     await waitFor(() => {
@@ -418,10 +440,12 @@ describe('Profile bests', () => {
   test('asks before deleting the account', async () => {
     const user = userEvent.setup();
     renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
-    expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit Profile' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign Out' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    renderSettings();
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete Profile' }));
     expect(screen.getByRole('dialog', { name: 'Delete account' })).toHaveTextContent('permanent and cannot be reversed');
     expect(screen.getByText('The Daily Score')).toBeInTheDocument();
@@ -462,8 +486,8 @@ describe('Profile bests', () => {
       return { ok: true, json: async () => ({}) };
     });
 
-    renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Game Archive' }));
+    renderSettings();
+    await user.click(screen.getByRole('button', { name: 'Game Archive' }));
     expect(await screen.findByText('Krillion')).toBeInTheDocument();
     expect(screen.getByText('210')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Monday desk' })).not.toBeInTheDocument();
@@ -474,9 +498,8 @@ describe('Profile bests', () => {
   });
 
   test('keeps notification toggles off the profile', async () => {
-    const user = userEvent.setup();
     renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
+    expect(await screen.findByRole('button', { name: 'Edit Profile' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Daily reminder' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Crown' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New member' })).not.toBeInTheDocument();
@@ -496,9 +519,7 @@ describe('Profile bests', () => {
     global.URL.createObjectURL = jest.fn(() => 'blob:scores');
     global.URL.revokeObjectURL = jest.fn();
 
-    renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    renderSettings();
     await user.click(screen.getByRole('button', { name: 'Export CSV' }));
     await waitFor(() => {
       expect(global.fetch.mock.calls.some((entry) => String(entry[0]) === '/api/profile/export')).toBe(true);
@@ -523,9 +544,13 @@ describe('Profile bests', () => {
         }),
       };
     });
-    renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    renderSettings({
+      auth: {
+        user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: false },
+        isAuthenticated: true,
+        isLoading: false,
+      },
+    });
     const toggle = await screen.findByRole('switch', { name: 'Notifications' });
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
     await user.click(toggle);
@@ -556,9 +581,13 @@ describe('Profile bests', () => {
         }),
       };
     });
-    renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    renderSettings({
+      auth: {
+        user: { user_id: 4, display_name: 'Will', handle: 'will', night_mode: false },
+        isAuthenticated: true,
+        isLoading: false,
+      },
+    });
     const toggle = await screen.findByRole('switch', { name: 'Night mode' });
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
     await user.click(toggle);
@@ -583,9 +612,13 @@ describe('Profile bests', () => {
         }),
       };
     });
-    renderProfile();
-    await user.click(await screen.findByRole('button', { name: 'Profile' }));
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    renderSettings({
+      auth: {
+        user: { user_id: 4, display_name: 'Will', handle: 'will', night_mode: false },
+        isAuthenticated: true,
+        isLoading: false,
+      },
+    });
     const toggle = await screen.findByRole('switch', { name: 'Night mode' });
     await user.click(toggle);
     await waitFor(() => {
@@ -596,25 +629,17 @@ describe('Profile bests', () => {
 
   test('keeps a guest profile on this device', async () => {
     const user = userEvent.setup();
-    const store = configureStore({
-      reducer: rootReducer,
-      preloadedState: { auth: { user: null, isAuthenticated: false, isLoading: false } },
-    });
-    render(
-      <Provider store={store}>
-        <MemoryRouter>
-          <Profile />
-        </MemoryRouter>
-      </Provider>
-    );
+    const guestState = { auth: { user: null, isAuthenticated: false, isLoading: false } };
+    renderProfile(guestState);
     expect(await screen.findByRole('heading', { name: 'Guest' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Profile' }));
     expect(screen.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register');
     expect(screen.queryByRole('button', { name: 'Sign Out' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+    renderSettings(guestState);
     expect(screen.queryByRole('switch', { name: 'Notifications' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Game Archive' })).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Night mode' }));
     expect(screen.getByRole('switch', { name: 'Night mode' })).toHaveAttribute('aria-checked', 'true');
     expect(global.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')).toBe(false);

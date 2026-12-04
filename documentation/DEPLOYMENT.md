@@ -139,6 +139,17 @@ The server applies pending files in `server/db/migrations` on startup, using `DB
 
 Cloud `qa` and `prod` schemas live on `shared-pg`.
 
+## Copy prod data into QA
+
+With Cloud SQL Auth Proxy on `127.0.0.1:5433`:
+
+```bash
+export PGPASSWORD="$(gcloud secrets versions access latest --secret=DB_PASSWORD --project=thedailyscore-528401)"
+node scripts/copy-prod-to-qa.js
+```
+
+That script truncates QA, copies tables from `prod`, and **leaves `qa.device_tokens` and `qa.session` empty** so QA pushes do not reuse prod device tokens. Sign in again on QA after a copy; the iOS QA build registers a fresh token.
+
 ## Health check
 
 `GET /api/health` reports database connectivity, `db_schema`, and whether key secrets are present (boolean flags only).

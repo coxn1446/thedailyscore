@@ -96,8 +96,15 @@ const request = async (userId, handle) => {
   if (!row) httpError(409, 'Request already sent');
   const actor = await actorOf(userId);
   try {
-    if (becameFriends) await pushService.notifyFriendAccept({ requesterId: target.user_id, actor });
-    else {
+    if (becameFriends) {
+      await pushService.notifyFriendAccept({ requesterId: target.user_id, actor });
+      await notificationService.record({
+        userId: target.user_id,
+        actorId: userId,
+        kind: 'friend_accept',
+        friendshipId: row.friendship_id,
+      });
+    } else {
       await pushService.notifyFriendRequest({ addresseeId: target.user_id, actor });
       await notificationService.record({
         userId: target.user_id,
@@ -122,6 +129,12 @@ const respond = async (userId, friendshipId, status) => {
     const actor = await actorOf(userId);
     try {
       await pushService.notifyFriendAccept({ requesterId: row.requester_id, actor });
+      await notificationService.record({
+        userId: row.requester_id,
+        actorId: userId,
+        kind: 'friend_accept',
+        friendshipId: row.friendship_id,
+      });
     } catch (err) {
       console.error('Friend push failed:', err.message);
     }

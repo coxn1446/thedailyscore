@@ -112,8 +112,7 @@ const ScoreChart = () => {
 
   return (
     <section aria-label="Scores over time" className="mt-space-lg">
-      <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">Scores</p>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mt-space-md w-full border border-border bg-inset" role="img">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full border border-border bg-inset" role="img">
         <line x1={PAD_X} y1={PAD_TOP + plotHeight} x2={WIDTH - PAD_X} y2={PAD_TOP + plotHeight} className="stroke-border" />
         {visible.map((series) => {
           const look = styleOf(series.slug);
