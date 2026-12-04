@@ -196,10 +196,40 @@ export const GlanceCard = ({ row, period, scope }) => {
         ))}
       </ol>
       {showYou ? (
-        <div className="mt-auto border-t border-primary bg-inset px-space-md py-space-sm">
-          <p className="font-mono text-body-md text-primary">
-            {mine.rank}. You
-          </p>
+        <div className="mt-auto border-t border-primary bg-inset px-space-md">
+          {mine.score_id && mine.layout !== 'summary' ? (
+            <Link
+              to={`/post/${mine.score_id}`}
+              className="flex items-center gap-space-sm py-space-sm text-primary"
+            >
+              <span className="w-8 shrink-0 font-mono text-body-md">{mine.rank}.</span>
+              <Portrait entry={mine} />
+              <span className="min-w-0 flex-1 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
+                You
+              </span>
+              <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
+                {entryMark(mine, row)}
+              </span>
+            </Link>
+          ) : (
+            <div className="flex items-center gap-space-sm py-space-sm">
+              <span className="w-8 shrink-0 font-mono text-body-md text-primary">{mine.rank}.</span>
+              <Portrait entry={mine} />
+              {mine.handle ? (
+                <Link
+                  to={mine.mine ? '/profile' : `/profile/${mine.handle}`}
+                  className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+                >
+                  You
+                </Link>
+              ) : (
+                <span className="min-w-0 flex-1 truncate font-sans text-body-md text-primary">You</span>
+              )}
+              <span className="shrink-0 text-right font-mono text-caption text-muted">
+                {entryMark(mine, row)}
+              </span>
+            </div>
+          )}
         </div>
       ) : null}
     </article>

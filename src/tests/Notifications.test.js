@@ -70,4 +70,43 @@ describe('Notifications', () => {
     expect(secondSub.compareDocumentPosition(secondSub.parentElement.children[0])
       & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
+
+  test('highlights unread rows while marking the list read', async () => {
+    const { markNotificationsRead, notifyNotificationsChanged } = require('../helpers/notificationHelpers');
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 3,
+          kind: 'comment',
+          score_id: 12,
+          created_at: new Date().toISOString(),
+          read: false,
+          game: { name: 'Wordle', puzzle_number: 1927 },
+          actor: { user_id: 8, handle: 'bea', display_name: 'Bea', portrait_url: null },
+        },
+        {
+          notification_id: 4,
+          kind: 'like',
+          score_id: 13,
+          created_at: new Date().toISOString(),
+          read: true,
+          others_count: 0,
+          game: { name: 'Krillion', puzzle_number: 140 },
+          actors: [{ user_id: 9, handle: 'cee', display_name: 'Cee', portrait_url: null }],
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter>
+        <Notifications />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByLabelText('Unread')).toBeInTheDocument();
+    expect(screen.getByText(/commented on your Wordle #1927/).closest('div.flex.flex-col')).toHaveClass('bg-inset');
+    expect(screen.getByText(/liked your Krillion #140/).closest('div.flex.flex-col')).not.toHaveClass('bg-inset');
+    expect(markNotificationsRead).toHaveBeenCalled();
+    expect(notifyNotificationsChanged).toHaveBeenCalled();
+  });
 });

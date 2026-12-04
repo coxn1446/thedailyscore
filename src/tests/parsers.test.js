@@ -5,7 +5,7 @@ const { fixtures, now } = require('../../server/parsers/fixtures');
 describe('score parsers', () => {
   test('registers one parser per catalog slug', () => {
     expect(parsers).toBeInstanceOf(Map);
-    expect([...parsers.keys()]).toEqual(['map-tap', 'krillion', 'size-it-up', 'wordle', 'redactle', 'time-guesser', 'semantle', 'farflung', 'eraly', 'fermi', 'hivemind', 'noillirk', 'world-warp', 'medrare', 'blird']);
+    expect([...parsers.keys()]).toEqual(['map-tap', 'krillion', 'size-it-up', 'wordle', 'redactle', 'time-guesser', 'semantle', 'farflung', 'eraly', 'fermi', 'hivemind', 'noillirk', 'world-warp', 'medrare', 'blird', 'krillion-nyc']);
   });
 
   test.each(fixtures)('reads $slug puzzle $puzzle_number', (fixture) => {
@@ -438,6 +438,29 @@ describe('score parsers', () => {
       solved: false,
     });
     expect(parsePaste("I got today's Blird Game in 🐦🐦🐦🐦🐦🐦!", { now })).toBeNull();
+  });
+
+  test('reads a Newyorkcillion share and maps the puzzle day', () => {
+    const parsed = parsePaste([
+      'Newyorkcillion #3',
+      '275 pts · top 34% · niche 57/100',
+      '🚇🚇🥯🗽🥯📸🧳',
+      'https://www.nykrillion.io/r/3-3345410-66-d1a4c1a64a2e',
+    ].join('\n'), { now });
+    expect(parsed).toMatchObject({
+      slug: 'krillion-nyc',
+      puzzle_number: 3,
+      score: 275,
+      guesses: null,
+      solved: true,
+    });
+    expect(parsed.snippet).toContain('🚇🚇🥯🗽🥯📸🧳');
+    expect(parsed.snippet).toContain('top 34% · niche 57/100');
+    expect(parsed.snippet).not.toContain('nykrillion');
+    expect(puzzleDate('krillion-nyc', 1)).toBe('2026-12-02');
+    expect(puzzleDate('krillion-nyc', 3)).toBe('2026-12-04');
+    expect(parsePaste('Newyorkcillion #0\n100 pts', { now })).toBeNull();
+    expect(parsePaste('Krillion #3 🦐\n275', { now })).toMatchObject({ slug: 'krillion' });
   });
 
   test('rejects a nonsense string', () => {

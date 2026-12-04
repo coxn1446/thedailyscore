@@ -18,6 +18,7 @@ describe('gameCatalog', () => {
       ['world-warp', '🗺️', 'https://geographido.com/world-warp'],
       ['medrare', '🩹', 'https://medrare.io/'],
       ['blird', '🐦', 'https://app.academy.allaboutbirds.org/blird'],
+      ['krillion-nyc', '🗽', 'https://www.newyorkcillion.com/'],
     ]);
     expect(gameMark('krillion')).toBe('🦐');
     expect(gameMark('missing')).toBe('');

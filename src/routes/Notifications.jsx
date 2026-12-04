@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { inkButtonClass, ruleButtonClass } from '../components/Auth/AuthPageLayout';
+import { UnreadMark } from '../components/Brand/Marks';
 import { Portrait } from '../components/Home/ScoreFeed';
 import { acceptFriend, declineFriend, notifyFriendsChanged } from '../helpers/friendHelpers';
 import {
@@ -68,15 +69,19 @@ const likeCopy = (item) => {
 const Notifications = () => {
   const navigate = useNavigate();
   const [items, setItems] = useState(null);
+  const [freshIds, setFreshIds] = useState(() => new Set());
   const [error, setError] = useState('');
   const [pendingId, setPendingId] = useState(null);
 
   const load = () => {
     fetchNotifications()
       .then(async (data) => {
-        setItems(data.notifications || []);
+        const list = data.notifications || [];
+        const unread = new Set(list.filter((item) => !item.read).map((item) => item.notification_id));
+        setFreshIds(unread);
+        setItems(list);
         setError('');
-        if ((data.notifications || []).some((item) => !item.read)) {
+        if (unread.size) {
           await markNotificationsRead().catch(() => {});
           notifyNotificationsChanged();
         }
@@ -133,6 +138,7 @@ const Notifications = () => {
           const pending = item.kind === 'friend_request' && item.friendship_status === 'pending' && item.friendship_id;
           const target = item.score_id || (item.kind === 'friend_request' && item.actor?.handle);
           const faces = portraits(item);
+          const unread = freshIds.has(item.notification_id);
           return (
             <li key={item.notification_id} className="border-b border-border">
               <div
@@ -146,7 +152,7 @@ const Notifications = () => {
                     openItem(item);
                   }
                 }}
-                className={`flex flex-col py-space-sm ${target ? 'cursor-pointer hover:bg-surface' : ''}`}
+                className={`flex flex-col py-space-sm ${unread ? 'bg-inset' : ''} ${target ? 'cursor-pointer hover:bg-surface' : ''}`}
               >
                 <div className="flex gap-space-sm">
                   <div className="flex shrink-0 -space-x-2">
@@ -157,7 +163,9 @@ const Notifications = () => {
                     )) : <Portrait user={null} />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-sans text-body-md text-primary">
+                    <p className={`flex items-start gap-space-xs font-sans text-body-md ${unread ? 'text-secondary' : 'text-primary'}`}>
+                      {unread ? <UnreadMark className="mt-space-xs h-3 w-3 shrink-0" /> : null}
+                      <span className="min-w-0">
                       {item.kind === 'like' ? likeCopy(item) : null}
                       {item.kind === 'comment' ? <>
                         <ActorLink actor={item.actor} />
@@ -175,6 +183,7 @@ const Notifications = () => {
                         <ActorLink actor={item.actor} />
                         {' sent a friend request.'}
                       </> : null}
+                      </span>
                     </p>
                     {pending ? (
                       <div className="mt-space-sm flex gap-space-sm" onClick={(event) => event.stopPropagation()}>

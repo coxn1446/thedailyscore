@@ -86,6 +86,7 @@ describe('Post', () => {
     renderPost();
     expect(screen.getByRole('button', { name: '← Back' })).toBeInTheDocument();
     expect(await screen.findByText('355')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Bea/ })).toHaveAttribute('href', '/profile/bea');
     expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Krillion/ })).toHaveAttribute('href', '/board?game=krillion&period=today');
     expect(screen.getByLabelText('Comment')).toBeInTheDocument();
@@ -187,9 +188,9 @@ describe('Post', () => {
     });
     renderPost();
     expect(await screen.findByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/profile/bea');
-    expect(screen.getByRole('link', { name: 'ada' })).toHaveAttribute('href', '/profile');
-    expect(screen.queryByText('Bea')).not.toBeInTheDocument();
-    expect(screen.queryByText('ada')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'You' })).toHaveAttribute('href', '/profile');
+    expect(screen.getByText('Bea')).toBeInTheDocument();
+    expect(screen.getByText('You')).toBeInTheDocument();
     const mark = screen.getByRole('img', { name: 'The Daily Score' });
     expect(mark).toBeInTheDocument();
     expect(mark.parentElement).toHaveClass('wordmark-plate');

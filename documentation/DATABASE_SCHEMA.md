@@ -96,7 +96,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - World Warp — `higher`, `score`, `daily`, resets `00:00`. The score is maps correct out of five. Higher wins. No shared puzzle number; files on the upload day.
   - MedRare — `higher`, `score`, `daily`, resets `00:00`. The depth total is the score. Higher wins. #1 is 28 October 2026.
   - Blird — `lower`, `guesses`, `daily`, `guess_cap` 5, resets `00:00`. Fewer guesses rank higher. A miss counts as 6 in a longer-range average. No shared puzzle number; files on the upload day.
-- **Last Modified**: 2026-12-01
+  - Krillion (NYC) — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. #1 is 2 December 2026.
+- **Last Modified**: 2026-12-04
 
 ### groups
 
@@ -174,7 +175,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - solved (BOOLEAN NOT NULL DEFAULT TRUE)
   - duration_seconds (INTEGER) — seconds spent. Null when the share does not report a time.
   - hints (INTEGER) — hints used. Null when the share does not report hints. Redactle sums every hint count on the line. `Hints: none` is 0.
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. A Classic Noillirk climb uses the upload date, and that date as YYYYMMDD is the puzzle number. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. A Classic Noillirk climb uses the upload date, and that date as YYYYMMDD is the puzzle number. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
@@ -193,7 +194,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - user_id → users(user_id)
   - game_id → games(game_id)
 - **Triggers**: `scores_set_updated_at` via `set_updated_at()`
-- **Last Modified**: 2026-12-01
+- **Last Modified**: 2026-12-04
 
 ### score_publications
 
@@ -552,6 +553,12 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 - Recomputed `played_on` for numbered Size It Up scores. #1 is 10 August 2026, so #100 is 17 November 2026. A puzzle number stored as YYYYMMDD keeps its printed day
 - **Last Modified**: 2026-11-17
+
+### 036_krillion_nyc.sql
+
+- Added Krillion (NYC) to `games`. It is a daily score board, and higher wins. The printed points total is the score. #1 is 2 December 2026
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-04
 
 ### 035_blird.sql
 

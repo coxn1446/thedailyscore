@@ -355,7 +355,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
           onClick={() => setGifOpen(true)}
           className="inline-flex text-primary hover:text-secondary"
         >
-          <GifMark className="h-5 w-5" />
+          <GifMark className="h-5 w-8" />
         </button>
         <button
           type="submit"
@@ -428,10 +428,10 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
   ];
   if (viewerScore) rows.push({ key: 'you', user: viewer, result: viewerScore });
   rows.push({ key: 'average', result: dayAverage });
-  const portrait = (row) => {
+  const who = (row) => {
     if (row.key === 'average') {
       return (
-        <span className="inline-flex items-center gap-space-sm">
+        <span className="inline-flex min-w-0 items-center gap-space-sm">
           <span className="wordmark-plate px-space-sm py-space-xs">
             <img src={wordmark} alt="The Daily Score" className="h-12 w-auto object-contain" />
           </span>
@@ -439,26 +439,33 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
         </span>
       );
     }
+    const label = row.key === 'you' ? 'You' : nameOf(row.user);
+    const face = <Portrait user={row.user} />;
     if (row.user?.handle) {
       return (
         <Link
           to={row.key === 'you' ? '/profile' : `/profile/${row.user.handle}`}
-          aria-label={nameOf(row.user)}
-          className="inline-flex"
+          className="inline-flex min-w-0 items-center gap-space-sm text-primary"
         >
-          <Portrait user={row.user} />
+          {face}
+          <span className={`min-w-0 truncate ${linkClass}`}>{label}</span>
         </Link>
       );
     }
-    return <Portrait user={row.user} />;
+    return (
+      <span className="inline-flex min-w-0 items-center gap-space-sm">
+        {face}
+        <span className="min-w-0 truncate font-sans text-body-md text-primary">{label}</span>
+      </span>
+    );
   };
   return (
     <ul className="mt-space-md space-y-space-md">
       {rows.map((row) => (
         <li key={row.key} className="border-b border-border pb-space-md">
           <div className="flex items-center justify-between gap-space-md">
-            {portrait(row)}
-            <p className="font-mono text-body-md text-primary">{scoreOf(row.result)}</p>
+            {who(row)}
+            <p className="shrink-0 font-mono text-body-md text-primary">{scoreOf(row.result)}</p>
           </div>
           {row.result?.snippet ? (
             <pre className="mt-space-sm overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>

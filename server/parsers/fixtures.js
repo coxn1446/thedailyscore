@@ -223,6 +223,20 @@ const fixtures = [
       'https://app.academy.allaboutbirds.org/blird',
     ].join('\n'),
   },
+  {
+    slug: 'krillion-nyc',
+    puzzle_number: 3,
+    score: 275,
+    guesses: null,
+    solved: true,
+    now,
+    paste: [
+      'Newyorkcillion #3',
+      '275 pts · top 34% · niche 57/100',
+      '🚇🚇🥯🗽🥯📸🧳',
+      'https://www.nykrillion.io/r/3-3345410-66-d1a4c1a64a2e',
+    ].join('\n'),
+  },
 ];
 
 module.exports = { now, fixtures };

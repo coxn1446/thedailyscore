@@ -313,6 +313,7 @@ describe('Home paste desk', () => {
         ['World Warp', 'https://geographido.com/world-warp'],
         ['MedRare', 'https://medrare.io/'],
         ['Blird', 'https://app.academy.allaboutbirds.org/blird'],
+        ['Krillion (NYC)', 'https://www.newyorkcillion.com/'],
       ]);
     });
   });

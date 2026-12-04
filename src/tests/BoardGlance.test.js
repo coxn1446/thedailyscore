@@ -247,7 +247,9 @@ describe('BoardGlance', () => {
     expect(scope.parentElement).toHaveClass('justify-center');
     expect(within(carousel).getByRole('link', { name: /Ace/ })).toHaveAttribute('href', '/post/10');
     expect(within(carousel).getByText('2/6')).toBeInTheDocument();
-    expect(within(carousel).getByText(/7\.\s*You/)).toBeInTheDocument();
+    expect(within(carousel).getByText('7.')).toBeInTheDocument();
+    expect(within(carousel).getByRole('link', { name: /You/ })).toBeInTheDocument();
+    expect(within(carousel).getByText('5/6')).toBeInTheDocument();
     const cards = within(carousel).getAllByRole('article');
     expect(cards[0]).toHaveTextContent('Wordle');
     expect(cards[1]).toHaveTextContent('Krillion');
@@ -285,7 +287,9 @@ describe('BoardGlance', () => {
     expect(within(cards).queryByText('🦐')).not.toBeInTheDocument();
     expect(within(cards).getByText('2.')).toBeInTheDocument();
     expect(within(cards).queryByText('1.')).not.toBeInTheDocument();
-    expect(within(cards).getByText(/7\.\s*You/)).toBeInTheDocument();
+    expect(within(cards).getByText('7.')).toBeInTheDocument();
+    expect(within(cards).getByRole('link', { name: /You/ })).toHaveAttribute('href', '/post/10');
+    expect(within(cards).getByText('5/6')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(within(cards).getByRole('link', { name: 'Wordle' })).toHaveAttribute(

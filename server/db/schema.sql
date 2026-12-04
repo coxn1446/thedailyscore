@@ -112,7 +112,8 @@ VALUES
   ('noillirk', 'Noillirk', 'higher', 'score', 'daily', NULL, NULL, '00:00', 12),
   ('world-warp', 'World Warp', 'higher', 'score', 'daily', NULL, NULL, '00:00', 13),
   ('medrare', 'MedRare', 'higher', 'score', 'daily', NULL, NULL, '00:00', 14),
-  ('blird', 'Blird', 'lower', 'guesses', 'daily', NULL, 5, '00:00', 15)
+  ('blird', 'Blird', 'lower', 'guesses', 'daily', NULL, 5, '00:00', 15),
+  ('krillion-nyc', 'Krillion (NYC)', 'higher', 'score', 'daily', NULL, NULL, '00:00', 16)
 ON CONFLICT (slug) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS groups (

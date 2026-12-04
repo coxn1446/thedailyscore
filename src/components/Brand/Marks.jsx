@@ -88,10 +88,10 @@ export const MediaMark = ({ className = 'h-5 w-5' }) => (
   </svg>
 );
 
-export const GifMark = ({ className = 'h-5 w-5' }) => (
+export const GifMark = ({ className = 'h-5 w-8' }) => (
   <span
     aria-hidden="true"
-    className={`inline-flex shrink-0 items-center justify-center border border-current font-mono text-kicker uppercase leading-none ${frame(className)}`}
+    className={`inline-flex shrink-0 items-center justify-center border border-current px-space-xs font-mono text-caption uppercase leading-none tracking-normal ${frame(className)}`}
   >
     GIF
   </span>

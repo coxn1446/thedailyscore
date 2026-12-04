@@ -98,7 +98,7 @@ const shareLine = (row) => {
     const altitude = mark ? `${mark}m` : '';
     return snippet && altitude ? `${snippet}\n${altitude}` : altitude || snippet;
   }
-  if ((row?.slug === 'krillion' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind' || row?.slug === 'world-warp' || row?.slug === 'medrare') && snippet) {
+  if ((row?.slug === 'krillion' || row?.slug === 'krillion-nyc' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind' || row?.slug === 'world-warp' || row?.slug === 'medrare') && snippet) {
     return `${snippet}\n${mark}`;
   }
   return mark;
