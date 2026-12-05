@@ -31,13 +31,13 @@ Metaphor language: printer’s marks, colophons, newspaper seals, metal edition 
 | `first_filing` | Global | First Edition |
 | `daily_sweep` | Global | Full Desk |
 | `week_streak_7` | Global | Seven Straight |
-| `polyglot_5` | Global | Five Games |
+| `polyglot_5` | Per puzzle day | 5 Games Played Today |
 | `new_high_{gold\|silver\|bronze}` | Per game | `{Metal} New High · {Game}` |
 | `podium_{gold\|silver\|bronze}` | Per game | `{Metal} Podium · {Game}` |
 
 New High metal = personal place among the reader’s scores in that game (1 / 2 / 3).
 Podium metal = global daily rank for that game on one `played_on` (1 / 2 / 3); same-day posts demote or clear that day’s place. Songless podium is Top Hits only.
-Five Games is awarded when the reader’s distinct filed games reaches five (or more, if the exact fifth moment was missed).
+5 Games Played Today is awarded on the fifth score filed for one puzzle day and stays on that post. A later day can earn it again.
 Case listings aggregate podium day-rows into `award_count` per `(trophy_id, game)`.
 
 ## Imagery
@@ -56,7 +56,7 @@ Global glyphs (silhouette-separated):
 - First Edition — edition `1` + carmine registration square
 - Full Desk — 2×2 filled desk grid, one carmine cell
 - Seven Straight — seven equal day ticks on a baseline; last tick carmine
-- Five Games — quincunx (dice-five) of squares; center carmine
+- 5 Games Played Today — quincunx (dice-five) of squares; center carmine
 
 Metal seals: metal double rule + kind band under the logo + `GameLogo`. Kind marks must stay distinct under a squint at feed size: solid peak ≠ solid steps.
 

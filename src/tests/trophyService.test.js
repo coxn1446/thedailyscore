@@ -27,7 +27,7 @@ const aggregateForUser = (userId) => {
   const podium = new Map();
   const other = [];
   for (const row of mine) {
-    if (String(row.trophy_id).startsWith('podium_')) {
+    if (String(row.trophy_id).startsWith('podium_') || row.trophy_id === 'polyglot_5') {
       const key = `${row.trophy_id}:${row.game_id}`;
       const existing = podium.get(key);
       if (!existing) {
@@ -193,9 +193,33 @@ const install = () => {
     if (sql === trophyQueries.countScores) {
       return { rows: [{ count: scores.filter((row) => row.user_id === Number(params[0])).length }] };
     }
-    if (sql === trophyQueries.countDistinctGames) {
-      const set = new Set(scores.filter((row) => row.user_id === Number(params[0])).map((row) => row.game_id));
-      return { rows: [{ count: set.size }] };
+    if (sql === trophyQueries.countScoresOnDay) {
+      const [userId, day] = params;
+      return {
+        rows: [{
+          count: scores.filter((row) => row.user_id === Number(userId) && row.played_on === day).length,
+        }],
+      };
+    }
+    if (sql === trophyQueries.insertPolyglotDay) {
+      const [userId, scoreId, awardedAt, day] = params;
+      const existing = trophies.find((row) => (
+        row.user_id === userId
+        && row.trophy_id === 'polyglot_5'
+        && row.played_on === day
+      ));
+      if (existing) return { rows: [] };
+      const row = {
+        user_id: userId,
+        trophy_id: 'polyglot_5',
+        source_score_id: scoreId,
+        awarded_at: awardedAt || '2026-12-05T12:00:00.000Z',
+        award_count: 1,
+        game_id: null,
+        played_on: day,
+      };
+      trophies.push(row);
+      return { rows: [row] };
     }
     if (sql === trophyQueries.listPlayedDays) {
       const days = [...new Set(
@@ -464,20 +488,28 @@ describe('trophyService.evaluateAfterScore', () => {
     expect(trophies.find((row) => row.user_id === 7)?.trophy_id).toBe('podium_bronze');
   });
 
-  test('awards five games only on the fifth distinct game', async () => {
+  test('awards 5 Games Played Today on the fifth post of that day', async () => {
+    const day = '2026-12-05';
+    const gameFor = (id, slug, name) => ({
+      game_id: id,
+      slug,
+      name,
+      rank_basis: 'score',
+      sort_direction: 'higher',
+    });
     scores = [
-      { user_id: 4, game_id: 1, slug: 'map-tap', played_on: '2026-12-01' },
-      { user_id: 4, game_id: 2, slug: 'krillion', played_on: '2026-12-02' },
-      { user_id: 4, game_id: 4, slug: 'wordle', played_on: '2026-12-03' },
-      { user_id: 4, game_id: 5, slug: 'fermi', played_on: '2026-12-04' },
+      { user_id: 4, score_id: 41, game_id: 1, slug: 'map-tap', played_on: day },
+      { user_id: 4, score_id: 42, game_id: 2, slug: 'krillion', played_on: day },
+      { user_id: 4, score_id: 43, game_id: 4, slug: 'wordle', played_on: day },
+      { user_id: 4, score_id: 44, game_id: 5, slug: 'fermi', played_on: day },
     ];
     games[5] = { slug: 'fermi', name: 'Fermi' };
     const fourth = await trophyService.evaluateAfterScore({
       userId: 4,
-      scoreId: 40,
-      playedOn: '2026-12-04',
-      game: { game_id: 5, slug: 'fermi', name: 'Fermi', rank_basis: 'score', sort_direction: 'higher' },
-      saved: { score: 10, guesses: null, solved: true, score_id: 40 },
+      scoreId: 44,
+      playedOn: day,
+      game: gameFor(5, 'fermi', 'Fermi'),
+      saved: { score: 10, guesses: null, solved: true, score_id: 44 },
       historySansCurrent: [],
     });
     expect(fourth.map((row) => row.trophy_id)).not.toContain('polyglot_5');
@@ -487,75 +519,103 @@ describe('trophyService.evaluateAfterScore', () => {
       score_id: 50,
       game_id: 6,
       slug: 'blird',
-      played_on: '2026-12-05',
+      played_on: day,
       score: 3,
       solved: true,
-      rank_basis: 'guesses',
-      sort_direction: 'lower',
     });
     games[6] = { slug: 'blird', name: 'Blird' };
     const fifth = await trophyService.evaluateAfterScore({
       userId: 4,
       scoreId: 50,
-      playedOn: '2026-12-05',
-      game: { game_id: 6, slug: 'blird', name: 'Blird', rank_basis: 'guesses', sort_direction: 'lower' },
-      saved: { score: null, guesses: 3, solved: true, score_id: 50 },
+      playedOn: day,
+      game: gameFor(6, 'blird', 'Blird'),
+      saved: { score: 3, guesses: null, solved: true, score_id: 50 },
       historySansCurrent: [],
     });
-    expect(fifth.map((row) => row.trophy_id)).toContain('polyglot_5');
+    const seal = fifth.find((row) => row.trophy_id === 'polyglot_5');
+    expect(seal?.title).toBe('5 Games Played Today');
+    expect(seal?.source_score_id).toBe(50);
+    expect(trophies.find((row) => row.trophy_id === 'polyglot_5')?.played_on).toBe(day);
 
     scores.push({
       user_id: 4,
       score_id: 51,
-      game_id: 6,
-      slug: 'blird',
-      played_on: '2026-12-06',
-      score: 2,
+      game_id: 7,
+      slug: 'songless',
+      played_on: day,
+      score: 1,
       solved: true,
-      rank_basis: 'guesses',
-      sort_direction: 'lower',
     });
     const sixth = await trophyService.evaluateAfterScore({
       userId: 4,
       scoreId: 51,
-      playedOn: '2026-12-06',
-      game: { game_id: 6, slug: 'blird', name: 'Blird', rank_basis: 'guesses', sort_direction: 'lower' },
-      saved: { score: null, guesses: 2, solved: true, score_id: 51 },
-      historySansCurrent: [{ score_id: 50, score: null, guesses: 3, solved: true }],
+      playedOn: day,
+      game: gameFor(7, 'songless', 'Songless'),
+      saved: { score: 1, guesses: null, solved: true, score_id: 51 },
+      historySansCurrent: [],
     });
     expect(sixth.map((row) => row.trophy_id)).not.toContain('polyglot_5');
+    expect(trophies.filter((row) => row.trophy_id === 'polyglot_5')).toHaveLength(1);
+    expect(trophies.find((row) => row.trophy_id === 'polyglot_5')?.source_score_id).toBe(50);
   });
 
-  test('awards five games when distinct count is already past five', async () => {
-    trophies = [];
-    scores = [
-      { user_id: 4, game_id: 1, slug: 'map-tap', played_on: '2026-12-01' },
-      { user_id: 4, game_id: 2, slug: 'krillion', played_on: '2026-12-02' },
-      { user_id: 4, game_id: 3, slug: 'wordle', played_on: '2026-12-03' },
-      { user_id: 4, game_id: 4, slug: 'fermi', played_on: '2026-12-04' },
-      { user_id: 4, game_id: 5, slug: 'blird', played_on: '2026-12-05' },
-      {
+  test('awards 5 Games Played Today again on a later day', async () => {
+    const firstDay = '2026-12-05';
+    const secondDay = '2026-12-06';
+    scores = [1, 2, 3, 4, 5].map((id) => ({
+      user_id: 4,
+      score_id: id,
+      game_id: id,
+      slug: `game-${id}`,
+      played_on: firstDay,
+    }));
+    trophies.push({
+      user_id: 4,
+      trophy_id: 'polyglot_5',
+      source_score_id: 5,
+      awarded_at: '2026-12-05T12:00:00.000Z',
+      award_count: 1,
+      game_id: null,
+      played_on: firstDay,
+    });
+    scores.push(
+      ...[6, 7, 8, 9, 10].map((id) => ({
         user_id: 4,
-        score_id: 60,
-        game_id: 6,
-        slug: 'songless',
-        played_on: '2026-12-06',
-        score: 0.1,
-        solved: true,
-        rank_basis: 'score',
-        sort_direction: 'lower',
-      },
-    ];
-    games[6] = { slug: 'songless', name: 'Songless' };
+        score_id: id,
+        game_id: id,
+        slug: `game-${id}`,
+        played_on: secondDay,
+      }))
+    );
     const awarded = await trophyService.evaluateAfterScore({
       userId: 4,
-      scoreId: 60,
-      playedOn: '2026-12-06',
-      game: { game_id: 6, slug: 'songless', name: 'Songless', rank_basis: 'score', sort_direction: 'lower' },
-      saved: { score: 0.1, guesses: null, solved: true, score_id: 60 },
+      scoreId: 10,
+      playedOn: secondDay,
+      game: { game_id: 10, slug: 'game-10', name: 'Game 10', rank_basis: 'score', sort_direction: 'higher' },
+      saved: { score: 1, guesses: null, solved: true, score_id: 10 },
       historySansCurrent: [],
     });
     expect(awarded.map((row) => row.trophy_id)).toContain('polyglot_5');
+    const days = trophies.filter((row) => row.trophy_id === 'polyglot_5').map((row) => row.played_on);
+    expect(days).toEqual(expect.arrayContaining([firstDay, secondDay]));
+    expect(trophies.find((row) => row.played_on === firstDay)?.source_score_id).toBe(5);
+    expect(trophies.find((row) => row.played_on === secondDay)?.source_score_id).toBe(10);
+  });
+});
+
+describe('trophyService.featureTrophies', () => {
+  test('keeps 5 Games Played Today in the three seals on that post', () => {
+    const featured = trophyService.featureTrophies([
+      { trophy_id: 'new_high_gold' },
+      { trophy_id: 'podium_gold' },
+      { trophy_id: 'daily_sweep' },
+      { trophy_id: 'polyglot_5' },
+    ]);
+    expect(featured.map((row) => row.trophy_id)).toEqual([
+      'polyglot_5',
+      'new_high_gold',
+      'podium_gold',
+    ]);
   });
 });
 
@@ -632,5 +692,6 @@ describe('trophyService.backfillHistorical', () => {
     expect(trophies.some((row) => row.trophy_id === 'new_high_gold' && row.game_id === 2)).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'daily_sweep')).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'podium_gold' && row.game_id === 1)).toBe(true);
+    expect(trophies.some((row) => row.trophy_id === 'polyglot_5')).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-04
+Last Updated: 2026-12-05
 
 Local database name: `thedailyscore`.
 
@@ -449,28 +449,29 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### user_trophies
 
-- **Purpose**: Permanent trophy awards for a signed-in reader. Global trophies (`first_filing`, `daily_sweep`, `week_streak_7`, `polyglot_5`) use `game_id` null and `played_on` null. New High is per game and metal. Podium is one place per reader per game per day (`played_on`); same-day posts demote or clear that day’s row. Case listings aggregate podium rows by metal. Repeatable non-podium awards refresh `awarded_at` / `source_score_id` and increment `award_count`.
+- **Purpose**: Permanent trophy awards for a signed-in reader. Global trophies (`first_filing`, `daily_sweep`, `week_streak_7`) use `game_id` null and `played_on` null. `polyglot_5` is one row per reader per puzzle day, on the fifth score of that day, with `game_id` null and `played_on` set. New High is per game and metal. Podium is one place per reader per game per day (`played_on`); same-day posts demote or clear that day’s row. Case listings aggregate podium rows by metal and `polyglot_5` rows into one win count. Repeatable non-podium awards refresh `awarded_at` / `source_score_id` and increment `award_count`.
 - **Columns**:
   - user_id (INTEGER NOT NULL)
   - trophy_id (VARCHAR(32) NOT NULL)
   - awarded_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - source_score_id (INTEGER) — the score that earned or last refreshed the trophy
-  - award_count (INTEGER NOT NULL DEFAULT 1) — how many times this trophy was won (1 per podium day row)
+  - award_count (INTEGER NOT NULL DEFAULT 1) — how many times this trophy was won (1 per podium day or five-game day)
   - game_id (INTEGER) — catalog game for New High / Podium; null for global trophies
-  - played_on (DATE) — podium day; null for non-podium trophies
+  - played_on (DATE) — podium day, or the puzzle day for `polyglot_5`; null for other trophies
 - **Indexes**:
-  - user_trophies_user_trophy_game_uidx — unique (user_id, trophy_id, COALESCE(game_id, 0)) for non-podium
+  - user_trophies_user_trophy_game_uidx — unique (user_id, trophy_id, COALESCE(game_id, 0)) for trophies other than podium and `polyglot_5`
   - user_trophies_podium_day_uidx — unique (user_id, game_id, played_on) for podium
+  - user_trophies_polyglot_day_uidx — unique (user_id, played_on) for `polyglot_5`
   - user_trophies_user_awarded_idx — a reader’s case, newest first
   - user_trophies_score_idx — trophies earned on one score
   - user_trophies_game_idx — awards for one game
-- **Checks**: trophy id allow-list; game scope matches global vs metal ids; podium requires `played_on`; `award_count >= 1`
+- **Checks**: trophy id allow-list; game scope matches global vs metal ids; podium requires `played_on` and `game_id`; `polyglot_5` requires `played_on` and a null `game_id`; `award_count >= 1`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - source_score_id → scores(score_id) ON DELETE SET NULL
   - game_id → games(game_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-12-04
+- **Last Modified**: 2026-12-05
 
 ### bug_reports
 
@@ -520,6 +521,11 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 045_polyglot_day.sql
+
+- `polyglot_5` is the fifth score of a puzzle day. Replaced the one-shot lifetime rows with one row per reader per day, sourced from that fifth post
+- **Last Modified**: 2026-12-05
 
 ### 044_feature_requests.sql
 

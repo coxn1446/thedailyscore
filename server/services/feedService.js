@@ -117,7 +117,7 @@ const decoratePosts = async (rows) => {
   return rows.map((row) => {
     const earned = earnedByScore.get(Number(row.score_id)) || [];
     return presentPost(row, {
-      featured_trophies: earned.slice(0, trophyService.FEATURED_LIMIT),
+      featured_trophies: trophyService.featureTrophies(earned),
       earned_trophies: earned,
     });
   });
@@ -144,7 +144,7 @@ const get = async (userId, scoreId) => {
   const trophiesFor = (id) => {
     const earned = earnedByScore.get(Number(id)) || [];
     return {
-      featured_trophies: earned.slice(0, trophyService.FEATURED_LIMIT),
+      featured_trophies: trophyService.featureTrophies(earned),
       earned_trophies: earned,
     };
   };

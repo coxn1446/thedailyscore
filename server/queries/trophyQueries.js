@@ -24,6 +24,20 @@ const listForUser = `
       AND ut.trophy_id IN ('podium_gold', 'podium_silver', 'podium_bronze')
     GROUP BY ut.user_id, ut.trophy_id, ut.game_id
   ),
+  polyglot AS (
+    SELECT
+      ut.user_id,
+      ut.trophy_id,
+      ut.game_id,
+      COUNT(*)::int AS award_count,
+      MAX(ut.awarded_at) AS awarded_at,
+      (ARRAY_AGG(ut.source_score_id ORDER BY ut.awarded_at DESC))[1] AS source_score_id,
+      MAX(ut.played_on) AS played_on
+    FROM user_trophies ut
+    WHERE ut.user_id = $1
+      AND ut.trophy_id = 'polyglot_5'
+    GROUP BY ut.user_id, ut.trophy_id, ut.game_id
+  ),
   other AS (
     SELECT
       ut.user_id,
@@ -35,10 +49,17 @@ const listForUser = `
       ut.played_on
     FROM user_trophies ut
     WHERE ut.user_id = $1
-      AND ut.trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+      AND ut.trophy_id NOT IN (
+        'podium_gold',
+        'podium_silver',
+        'podium_bronze',
+        'polyglot_5'
+      )
   ),
   combined AS (
     SELECT * FROM podium
+    UNION ALL
+    SELECT * FROM polyglot
     UNION ALL
     SELECT * FROM other
   )
@@ -63,6 +84,20 @@ const listForUsers = `
       AND ut.trophy_id IN ('podium_gold', 'podium_silver', 'podium_bronze')
     GROUP BY ut.user_id, ut.trophy_id, ut.game_id
   ),
+  polyglot AS (
+    SELECT
+      ut.user_id,
+      ut.trophy_id,
+      ut.game_id,
+      COUNT(*)::int AS award_count,
+      MAX(ut.awarded_at) AS awarded_at,
+      (ARRAY_AGG(ut.source_score_id ORDER BY ut.awarded_at DESC))[1] AS source_score_id,
+      MAX(ut.played_on) AS played_on
+    FROM user_trophies ut
+    WHERE ut.user_id = ANY($1::int[])
+      AND ut.trophy_id = 'polyglot_5'
+    GROUP BY ut.user_id, ut.trophy_id, ut.game_id
+  ),
   other AS (
     SELECT
       ut.user_id,
@@ -74,10 +109,17 @@ const listForUsers = `
       ut.played_on
     FROM user_trophies ut
     WHERE ut.user_id = ANY($1::int[])
-      AND ut.trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+      AND ut.trophy_id NOT IN (
+        'podium_gold',
+        'podium_silver',
+        'podium_bronze',
+        'polyglot_5'
+      )
   ),
   combined AS (
     SELECT * FROM podium
+    UNION ALL
+    SELECT * FROM polyglot
     UNION ALL
     SELECT * FROM other
   )
@@ -190,10 +232,21 @@ const countScores = `
   WHERE user_id = $1
 `;
 
-const countDistinctGames = `
-  SELECT COUNT(DISTINCT game_id)::int AS count
+const countScoresOnDay = `
+  SELECT COUNT(*)::int AS count
   FROM scores
   WHERE user_id = $1
+    AND played_on = $2::date
+`;
+
+const insertPolyglotDay = `
+  INSERT INTO user_trophies (
+    user_id, trophy_id, source_score_id, awarded_at, award_count, game_id, played_on
+  )
+  VALUES ($1, 'polyglot_5', $2, COALESCE($3::timestamptz, NOW()), 1, NULL, $4::date)
+  ON CONFLICT (user_id, played_on) WHERE trophy_id = 'polyglot_5'
+  DO NOTHING
+  RETURNING trophy_id, awarded_at, source_score_id, award_count, game_id, played_on
 `;
 
 const listPlayedDays = `
@@ -265,7 +318,8 @@ module.exports = {
   deletePodiumForDay,
   insertPodiumDay,
   countScores,
-  countDistinctGames,
+  countScoresOnDay,
+  insertPolyglotDay,
   listPlayedDays,
   listSlugsOnDay,
   listEnabledSlugs,

@@ -6,7 +6,7 @@ const KIND_TITLES = {
   first_filing: 'First Edition',
   daily_sweep: 'Full Desk',
   week_streak_7: 'Seven Straight',
-  polyglot_5: 'Five Games',
+  polyglot_5: '5 Games Played Today',
   new_high: 'New High',
   podium: 'Podium',
 };
@@ -15,7 +15,7 @@ const KIND_DESCRIPTIONS = {
   first_filing: 'First score filed.',
   daily_sweep: 'Filed every game you play in one day.',
   week_streak_7: 'Filed on seven days in a row.',
-  polyglot_5: 'Filed five different games.',
+  polyglot_5: 'Filed five scores in one day.',
   new_high_gold: 'Your best score in this game.',
   new_high_silver: 'Your second-best score in this game.',
   new_high_bronze: 'Your third-best score in this game.',

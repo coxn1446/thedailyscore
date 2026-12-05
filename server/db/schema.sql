@@ -430,6 +430,7 @@ CREATE INDEX IF NOT EXISTS feature_requests_user_idx ON feature_requests (user_i
 -- Permanent trophy awards for signed-in readers.
 -- Global trophies keep game_id null. New High is per game + metal.
 -- Podium is one place per reader per game per day (played_on) and can demote.
+-- polyglot_5 is the fifth score of a puzzle day and stays on that score.
 CREATE TABLE IF NOT EXISTS user_trophies (
   user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
   trophy_id VARCHAR(32) NOT NULL,
@@ -476,7 +477,17 @@ CREATE TABLE IF NOT EXISTS user_trophies (
       AND game_id IS NOT NULL
     )
     OR (
-      trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+      trophy_id = 'polyglot_5'
+      AND played_on IS NOT NULL
+      AND game_id IS NULL
+    )
+    OR (
+      trophy_id NOT IN (
+        'podium_gold',
+        'podium_silver',
+        'podium_bronze',
+        'polyglot_5'
+      )
       AND played_on IS NULL
     )
   ),
@@ -485,11 +496,20 @@ CREATE TABLE IF NOT EXISTS user_trophies (
 
 CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_user_trophy_game_uidx
   ON user_trophies (user_id, trophy_id, (COALESCE(game_id, 0)))
-  WHERE trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze');
+  WHERE trophy_id NOT IN (
+    'podium_gold',
+    'podium_silver',
+    'podium_bronze',
+    'polyglot_5'
+  );
 
 CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_podium_day_uidx
   ON user_trophies (user_id, game_id, played_on)
   WHERE trophy_id IN ('podium_gold', 'podium_silver', 'podium_bronze');
+
+CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_polyglot_day_uidx
+  ON user_trophies (user_id, played_on)
+  WHERE trophy_id = 'polyglot_5';
 
 CREATE INDEX IF NOT EXISTS user_trophies_user_awarded_idx
   ON user_trophies (user_id, awarded_at DESC);

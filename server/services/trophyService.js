@@ -3,6 +3,13 @@ const trophyQueries = require('../queries/trophyQueries');
 const { present, REPEATABLE, metalTrophyId } = require('./trophyCatalog');
 
 const FEATURED_LIMIT = 3;
+
+const featureTrophies = (earned) => {
+  const list = Array.isArray(earned) ? earned : [];
+  const lead = list.filter((row) => row.trophy_id === 'polyglot_5');
+  const rest = list.filter((row) => row.trophy_id !== 'polyglot_5');
+  return [...lead, ...rest].slice(0, FEATURED_LIMIT);
+};
 const SWEEP_MIN_ENABLED = 3;
 const STREAK_DAYS = 7;
 const POLYGLOT_GAMES = 5;
@@ -250,8 +257,14 @@ const evaluateAfterScore = async ({
     await tryAward('week_streak_7', hasStreak(days.rows.map((row) => row.played_on), day, STREAK_DAYS));
   }
 
-  const games = await query(trophyQueries.countDistinctGames, [userId]);
-  await tryAward('polyglot_5', Number(games.rows[0]?.count) >= POLYGLOT_GAMES);
+  if (day) {
+    const counted = await query(trophyQueries.countScoresOnDay, [userId, day]);
+    if (Number(counted.rows[0]?.count) === POLYGLOT_GAMES) {
+      const { rows } = await query(trophyQueries.insertPolyglotDay, [userId, scoreId, null, day]);
+      const row = rows[0];
+      if (row) awarded.push(await enrichGame(row));
+    }
+  }
 
   return awarded;
 };
@@ -285,7 +298,7 @@ const backfillHistorical = async ({ clear = true } = {}) => {
     const enabled = await enabledSlugs(userId);
     const priorByGame = new Map();
     const days = new Set();
-    const games = new Set();
+    const postsByDay = new Map();
     const slugsByDay = new Map();
 
     for (const row of scores) {
@@ -333,8 +346,19 @@ const backfillHistorical = async ({ clear = true } = {}) => {
         await tryAward('week_streak_7', hasStreak([...days], day, STREAK_DAYS));
       }
 
-      games.add(gameId);
-      await tryAward('polyglot_5', games.size >= POLYGLOT_GAMES);
+      if (day) {
+        const filedToday = (postsByDay.get(day) || 0) + 1;
+        postsByDay.set(day, filedToday);
+        if (filedToday === POLYGLOT_GAMES) {
+          const { rows } = await query(trophyQueries.insertPolyglotDay, [
+            userId,
+            scoreId,
+            awardedAt,
+            day,
+          ]);
+          if (rows[0]) awards += 1;
+        }
+      }
     }
   }
 
@@ -365,4 +389,5 @@ module.exports = {
   backfillHistorical,
   syncPodiumForDay,
   FEATURED_LIMIT,
+  featureTrophies,
 };
