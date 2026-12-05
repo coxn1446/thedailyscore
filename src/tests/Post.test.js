@@ -170,7 +170,15 @@ describe('Post', () => {
           ok: true,
           status: 200,
           json: async () => ({
-            post,
+            post: {
+              ...post,
+              featured_trophies: [{
+                trophy_id: 'podium_bronze',
+                title: 'Bronze Podium · Krillion',
+                description: 'Finished third globally for a day.',
+                game_slug: 'krillion',
+              }],
+            },
             viewer_score: {
               score_id: 9,
               score: 400,
@@ -178,6 +186,12 @@ describe('Post', () => {
               solved: true,
               snippet: '🦑',
               game: post.game,
+              featured_trophies: [{
+                trophy_id: 'new_high_gold',
+                title: 'Gold New High · Krillion',
+                description: 'Your best score in this game.',
+                game_slug: 'krillion',
+              }],
             },
           }),
         };
@@ -199,6 +213,8 @@ describe('Post', () => {
     expect(screen.getByText('400')).toBeInTheDocument();
     expect(screen.getByText('🐟')).toBeInTheDocument();
     expect(screen.getByText('🦑')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bronze Podium · Krillion' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gold New High · Krillion' })).toBeInTheDocument();
   });
 
   test('reports a missing score', async () => {

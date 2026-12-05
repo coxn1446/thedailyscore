@@ -16,6 +16,9 @@ Visual source of truth for The Daily Score. Corners are square. There are no dro
 | Rule | `border` | `#E5E2DC` |
 | Strong rule | `border-strong` | `#D8D4CC` |
 | Error | `error` | `#BA1A1A` |
+| Trophy gold | `trophy-gold` | `#A4842A` — New High / Podium 1st border |
+| Trophy silver | `trophy-silver` | `#7A7A7A` — 2nd border |
+| Trophy bronze | `trophy-bronze` | `#8A5A32` — 3rd border |
 
 Night mode uses the same tokens. `html.night` swaps the values below. Carmine is lifted so kickers and the primary-button hover stay readable on ink.
 
@@ -31,8 +34,11 @@ Night mode uses the same tokens. `html.night` swaps the values below. Carmine is
 | Rule | `border` | `#2C2A26` |
 | Strong rule | `border-strong` | `#322F2B` |
 | Error | `error` | `#E07070` |
+| Trophy gold | `trophy-gold` | `#D4B45A` |
+| Trophy silver | `trophy-silver` | `#C0C0C0` |
+| Trophy bronze | `trophy-bronze` | `#C48A5A` |
 
-Carmine is for kickers, the active desk, the live dateline, and the hover state of a primary button. It does not fill large surfaces.
+Carmine is for kickers, the active desk, the live dateline, and the hover state of a primary button. It does not fill large surfaces. Metal trophy borders are for New High and Podium seals only.
 
 ## Type
 

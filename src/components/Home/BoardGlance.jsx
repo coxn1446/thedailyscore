@@ -84,6 +84,17 @@ const entryMark = (entry, game) => {
   }) || '—';
 };
 
+const PODIUM_MINE = {
+  1: 'bg-trophy-gold/20',
+  2: 'bg-trophy-silver/20',
+  3: 'bg-trophy-bronze/20',
+};
+
+const podiumMineClass = (entry) => {
+  if (!entry?.mine) return '';
+  return PODIUM_MINE[Number(entry.rank)] || '';
+};
+
 const scopeBundle = (row, scope) => {
   if (scope === 'friends') return row.friends || null;
   return row.global || {
@@ -103,7 +114,7 @@ export const GlanceCard = ({ row, period, scope }) => {
   const showYou = Boolean(mine) && !leaders.some((entry) => entry.mine || entry.user_id === mine.user_id);
   const boardHref = `/board?game=${encodeURIComponent(row.slug)}&period=${period}${
     scope === 'friends' ? '&scope=friends' : ''
-  }${row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''}`;
+  }${row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''}${row.slug === 'songless' ? '&category=top-hits' : ''}`;
 
   return (
     <article className="flex h-full flex-col border border-border-strong bg-background">
@@ -118,7 +129,7 @@ export const GlanceCard = ({ row, period, scope }) => {
         best.score_id && best.layout !== 'summary' ? (
           <Link
             to={`/post/${best.score_id}`}
-            className="flex items-center gap-space-sm border-b border-border px-space-md py-space-md text-primary"
+            className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-md text-primary ${podiumMineClass({ ...best, rank: 1 })}`}
           >
             <span className="shrink-0 font-mono text-caption uppercase tracking-kicker text-secondary">
               1st
@@ -132,7 +143,7 @@ export const GlanceCard = ({ row, period, scope }) => {
             </pre>
           </Link>
         ) : (
-          <div className="flex items-center gap-space-sm border-b border-border px-space-md py-space-md">
+          <div className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-md ${podiumMineClass({ ...best, rank: 1 })}`}>
             <span className="shrink-0 font-mono text-caption uppercase tracking-kicker text-secondary">
               1st
             </span>
@@ -153,16 +164,16 @@ export const GlanceCard = ({ row, period, scope }) => {
           Nothing filed.
         </p>
       )}
-      <ol className="flex-1 px-space-md">
+      <ol className="flex-1">
         {rest.map((entry) => (
           <li
             key={`${entry.user_id}-${entry.score_id ?? entry.rank}`}
-            className={`border-b border-border ${entry.mine ? 'bg-inset' : ''}`}
+            className={`border-b border-border ${podiumMineClass(entry)}`}
           >
             {entry.score_id && entry.layout !== 'summary' ? (
               <Link
                 to={`/post/${entry.score_id}`}
-                className="flex items-center gap-space-sm py-space-sm text-primary"
+                className="flex items-center gap-space-sm px-space-md py-space-sm text-primary"
               >
                 <span className="w-8 shrink-0 font-mono text-body-md">{entry.rank}.</span>
                 <Portrait entry={entry} />
@@ -174,7 +185,7 @@ export const GlanceCard = ({ row, period, scope }) => {
                 </span>
               </Link>
             ) : (
-              <div className="flex items-center gap-space-sm py-space-sm">
+              <div className="flex items-center gap-space-sm px-space-md py-space-sm">
                 <span className="w-8 shrink-0 font-mono text-body-md text-primary">{entry.rank}.</span>
                 <Portrait entry={entry} />
                 {entry.handle ? (
@@ -196,7 +207,7 @@ export const GlanceCard = ({ row, period, scope }) => {
         ))}
       </ol>
       {showYou ? (
-        <div className="mt-auto border-t border-primary bg-inset px-space-md">
+        <div className="mt-auto border-t border-border px-space-md">
           {mine.score_id && mine.layout !== 'summary' ? (
             <Link
               to={`/post/${mine.score_id}`}

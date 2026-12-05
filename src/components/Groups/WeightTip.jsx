@@ -1,41 +1,44 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const TIP_WIDTH = 256;
+const MARGIN = 8;
 
-const roomFor = (button) => {
+const placeTip = (button, tip) => {
+  if (!button || !tip) return;
   const rect = button.getBoundingClientRect();
-  let clipLeft = 0;
-  let clipRight = window.innerWidth;
-  let node = button.parentElement;
-  while (node && node !== document.body) {
-    const style = window.getComputedStyle(node);
-    const overflow = `${style.overflow} ${style.overflowX}`;
-    if (overflow.includes('hidden') || overflow.includes('auto') || overflow.includes('scroll')) {
-      const box = node.getBoundingClientRect();
-      clipLeft = Math.max(clipLeft, box.left);
-      clipRight = Math.min(clipRight, box.right);
-    }
-    node = node.parentElement;
-  }
-  return {
-    right: clipRight - rect.left,
-    left: rect.right - clipLeft,
-  };
+  const tipRect = tip.getBoundingClientRect();
+  const width = tipRect.width || TIP_WIDTH;
+  const height = tipRect.height || 64;
+  const spaceBelow = window.innerHeight - rect.bottom - MARGIN;
+  const spaceAbove = rect.top - MARGIN;
+  const openBelow = spaceBelow >= height || spaceBelow >= spaceAbove;
+  let top = openBelow ? rect.bottom + MARGIN : rect.top - height - MARGIN;
+  top = Math.min(Math.max(MARGIN, top), window.innerHeight - height - MARGIN);
+  const openRight = rect.left + width + MARGIN <= window.innerWidth;
+  let left = openRight ? rect.left : rect.right - width;
+  left = Math.min(Math.max(MARGIN, left), window.innerWidth - width - MARGIN);
+  tip.style.top = `${top}px`;
+  tip.style.left = `${left}px`;
 };
 
 const WeightTip = ({ text, label = 'How this average is calculated' }) => {
   const [open, setOpen] = useState(false);
-  const [side, setSide] = useState('end');
   const fromMouse = useRef(false);
   const buttonRef = useRef(null);
+  const tipRef = useRef(null);
 
-  const place = () => {
-    const button = buttonRef.current;
-    if (!button) return;
-    const room = roomFor(button);
-    const opensRight = room.right >= TIP_WIDTH || room.right >= room.left;
-    setSide(opensRight ? 'start' : 'end');
-  };
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const sync = () => placeTip(buttonRef.current, tipRef.current);
+    sync();
+    window.addEventListener('resize', sync);
+    window.addEventListener('scroll', sync, true);
+    return () => {
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('scroll', sync, true);
+    };
+  }, [open, text]);
 
   return (
     <span
@@ -43,7 +46,6 @@ const WeightTip = ({ text, label = 'How this average is calculated' }) => {
       onPointerEnter={(event) => {
         if (event.pointerType !== 'mouse') return;
         fromMouse.current = true;
-        place();
         setOpen(true);
       }}
       onPointerLeave={(event) => {
@@ -59,7 +61,6 @@ const WeightTip = ({ text, label = 'How this average is calculated' }) => {
         aria-expanded={open}
         onClick={() => {
           if (fromMouse.current) return;
-          place();
           setOpen((value) => !value);
         }}
         onBlur={() => setOpen(false)}
@@ -67,14 +68,18 @@ const WeightTip = ({ text, label = 'How this average is calculated' }) => {
       >
         ?
       </button>
-      {open ? (
-        <span
-          role="tooltip"
-          className={`absolute top-full z-10 mt-space-xs w-64 border border-primary bg-background p-space-sm text-left font-sans text-caption normal-case tracking-normal text-primary ${side === 'start' ? 'left-0' : 'right-0'}`}
-        >
-          {text}
-        </span>
-      ) : null}
+      {open
+        ? createPortal(
+          <span
+            ref={tipRef}
+            role="tooltip"
+            className="fixed z-40 w-64 border border-primary bg-background p-space-sm text-left font-sans text-caption normal-case tracking-normal text-primary"
+          >
+            {text}
+          </span>,
+          document.body
+        )
+        : null}
     </span>
   );
 };

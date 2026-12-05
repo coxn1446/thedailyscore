@@ -237,6 +237,21 @@ const fixtures = [
       'https://www.nykrillion.io/r/3-3345410-66-d1a4c1a64a2e',
     ].join('\n'),
   },
+  {
+    slug: 'songless',
+    puzzle_number: 464,
+    score: 0.1,
+    guesses: null,
+    solved: true,
+    now,
+    paste: [
+      'I found the Top Hits song in 0.1 seconds 🤯 [Songless #464]',
+      '',
+      '🟩⬛⬛⬛⬛',
+      '',
+      "Play Today's Game: https://less.gg/songless",
+    ].join('\n'),
+  },
 ];
 
 module.exports = { now, fixtures };

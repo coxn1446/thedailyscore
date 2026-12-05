@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import GameLogo from '../Brand/GameLogo';
+import TrophyTip from '../Brand/TrophyTip';
 import wordmark from '../../assets/the-daily-score-wordmark.png';
 import { CommentMark, CopyMark, GifMark, LikeMark, MediaMark } from '../Brand/Marks';
 import { inkButtonClass } from '../Auth/AuthPageLayout';
@@ -422,6 +423,25 @@ const scoreOf = (result) => {
   return text || '—';
 };
 
+const SealStrip = ({ trophies = [] }) => {
+  const seals = Array.isArray(trophies) ? trophies.slice(0, 3) : [];
+  if (!seals.length) return null;
+  return (
+    <div className="mt-space-sm flex flex-wrap items-center justify-end gap-space-sm">
+      {seals.map((row) => (
+        <TrophyTip
+          key={`${row.trophy_id}:${row.game_id || 0}:${row.source_score_id || 0}`}
+          trophyId={row.trophy_id}
+          title={row.title}
+          description={row.description}
+          gameSlug={row.game_slug}
+          className="h-8 w-8"
+        />
+      ))}
+    </div>
+  );
+};
+
 const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
   const rows = [
     { key: 'author', user: post.user, result: post },
@@ -470,6 +490,7 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
           {row.result?.snippet ? (
             <pre className="mt-space-sm overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
           ) : null}
+          {row.key === 'average' ? null : <SealStrip trophies={row.result?.featured_trophies} />}
         </li>
       ))}
     </ul>
@@ -540,6 +561,7 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
     navigate(`/post/${post.score_id}`);
   };
 
+  const featured = Array.isArray(post.featured_trophies) ? post.featured_trophies.slice(0, 3) : [];
   const person = post.local ? (
     <span className="font-sans text-body-md text-primary">{nameOf(post.user)}</span>
   ) : (
@@ -589,7 +611,7 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
           <Link
             to={`/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today${
               post.game?.slug === 'redactle' || post.game?.slug === 'semantle' ? '&hints=none' : ''
-            }`}
+            }${post.game?.slug === 'songless' ? '&category=top-hits' : ''}`}
             onClick={(event) => event.stopPropagation()}
             className="inline-flex items-center gap-space-sm text-secondary underline decoration-secondary underline-offset-2 hover:text-primary"
           >
@@ -624,38 +646,54 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
           ) : null}
         </Link>
       )}
-      <div className="mt-space-md flex items-center gap-space-lg">
-        <button
-          type="button"
-          aria-label={likeLabel}
-          aria-pressed={post.liked}
-          onClick={toggleLike}
-          className={`inline-flex items-center gap-space-xs font-mono text-caption ${post.liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
-        >
-          <LikeMark filled={post.liked} />
-          {post.like_count}
-        </button>
-        {detail || post.local ? (
-          <span className="inline-flex items-center gap-space-xs font-mono text-caption text-muted">
-            <CommentMark />
-            {post.comment_count}
-          </span>
-        ) : (
-          <Link to={`/post/${post.score_id}`} aria-label={commentLabel} className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary">
-            <CommentMark />
-            {post.comment_count}
-          </Link>
-        )}
-        {post.local ? null : (
+      <div className="mt-space-md flex items-center justify-between gap-space-md">
+        <div className="flex items-center gap-space-lg">
           <button
             type="button"
-            aria-label="Copy score"
-            onClick={shareScore}
-            className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary"
+            aria-label={likeLabel}
+            aria-pressed={post.liked}
+            onClick={toggleLike}
+            className={`inline-flex items-center gap-space-xs font-mono text-caption ${post.liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
           >
-            <CopyMark />
+            <LikeMark filled={post.liked} />
+            {post.like_count}
           </button>
-        )}
+          {detail || post.local ? (
+            <span className="inline-flex items-center gap-space-xs font-mono text-caption text-muted">
+              <CommentMark />
+              {post.comment_count}
+            </span>
+          ) : (
+            <Link to={`/post/${post.score_id}`} aria-label={commentLabel} className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary">
+              <CommentMark />
+              {post.comment_count}
+            </Link>
+          )}
+          {post.local ? null : (
+            <button
+              type="button"
+              aria-label="Copy score"
+              onClick={shareScore}
+              className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary"
+            >
+              <CopyMark />
+            </button>
+          )}
+        </div>
+        {detail ? null : featured.length ? (
+          <div className="flex shrink-0 items-center gap-space-sm">
+            {featured.map((row) => (
+              <TrophyTip
+                key={`${row.trophy_id}:${row.game_id || 0}:${row.source_score_id || 0}`}
+                trophyId={row.trophy_id}
+                title={row.title}
+                description={row.description}
+                gameSlug={row.game_slug}
+                className="h-8 w-8"
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
       {thread}
     </>

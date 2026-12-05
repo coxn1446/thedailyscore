@@ -158,7 +158,7 @@ const BoardOverview = ({ period, onPeriod }) => {
                       <Link
                         to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${
                           row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''
-                        }`}
+                        }${row.slug === 'songless' ? '&category=top-hits' : ''}`}
                         className="inline-flex items-center gap-space-sm text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
                       >
                         <GameLogo slug={row.slug} className="h-6 w-6" />

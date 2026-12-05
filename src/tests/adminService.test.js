@@ -5,6 +5,8 @@ jest.mock('../../server/db', () => ({
 
 const { isDbHealthy, query } = require('../../server/db');
 const gameRequestQueries = require('../../server/queries/gameRequestQueries');
+const bugQueries = require('../../server/queries/bugQueries');
+const featureRequestQueries = require('../../server/queries/featureRequestQueries');
 const adminService = require('../../server/services/adminService');
 
 describe('adminService', () => {
@@ -37,15 +39,44 @@ describe('adminService', () => {
     });
   });
 
-  test('counts unseen requests and marks them seen', async () => {
-    query.mockResolvedValueOnce({ rows: [{ count: 2 }] });
-    const unseen = await adminService.unseenCount();
-    expect(unseen).toEqual({ count: 2 });
-    expect(query).toHaveBeenCalledWith(gameRequestQueries.countUnseen);
+  test('lists feature requests newest first with the submitter', async () => {
+    query.mockResolvedValue({
+      rows: [{
+        feature_request_id: '8',
+        body: 'Night charts',
+        seen: false,
+        created_at: '2026-12-05T15:00:00.000Z',
+        handle: 'ada',
+        display_name: 'Ada',
+      }],
+    });
+    const payload = await adminService.listFeatures();
+    expect(query).toHaveBeenCalledWith(featureRequestQueries.listRequests);
+    expect(payload.features[0]).toMatchObject({
+      feature_request_id: 8,
+      body: 'Night charts',
+      seen: false,
+      handle: 'ada',
+      display_name: 'Ada',
+    });
+  });
 
-    query.mockResolvedValueOnce({ rows: [] });
+  test('counts unseen requests and marks them seen', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [{ count: 2 }] })
+      .mockResolvedValueOnce({ rows: [{ count: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ count: 4 }] });
+    const unseen = await adminService.unseenCount();
+    expect(unseen).toEqual({ count: 7 });
+    expect(query).toHaveBeenCalledWith(gameRequestQueries.countUnseen);
+    expect(query).toHaveBeenCalledWith(bugQueries.countUnseen);
+    expect(query).toHaveBeenCalledWith(featureRequestQueries.countUnseen);
+
+    query.mockResolvedValue({ rows: [] });
     const cleared = await adminService.markSeen();
     expect(cleared).toEqual({ count: 0 });
     expect(query).toHaveBeenCalledWith(gameRequestQueries.markSeen);
+    expect(query).toHaveBeenCalledWith(bugQueries.markSeen);
+    expect(query).toHaveBeenCalledWith(featureRequestQueries.markSeen);
   });
 });

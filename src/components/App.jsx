@@ -40,6 +40,7 @@ const AccountDeletion = lazy(() =>
   import('../routes/Legal').then((mod) => ({ default: mod.AccountDeletion }))
 );
 const Support = lazy(() => import('../routes/Legal').then((mod) => ({ default: mod.Support })));
+const TrophySealsDev = lazy(() => import('../routes/TrophySealsDev'));
 
 const GuestOnlyRoute = ({ children }) => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
@@ -282,6 +283,7 @@ const App = () => {
                 </ProtectedRoute>
               }
             />
+            <Route path="/dev/trophy-seals" element={<TrophySealsDev />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

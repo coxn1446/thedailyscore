@@ -1,5 +1,6 @@
 jest.mock('../../server/services/adminService', () => ({
   listRequests: jest.fn(),
+  listFeatures: jest.fn(),
   unseenCount: jest.fn(),
   markSeen: jest.fn(),
 }));
@@ -65,5 +66,19 @@ describe('admin routes', () => {
     expect(adminService.listRequests).toHaveBeenCalled();
     expect(adminService.unseenCount).toHaveBeenCalled();
     expect(adminService.markSeen).toHaveBeenCalled();
+  });
+
+  test('lists feature requests only for an admin', async () => {
+    const reader = await invoke('GET', '/features', { authenticated: true });
+    expect(reader.status).toBe(403);
+    expect(adminService.listFeatures).not.toHaveBeenCalled();
+
+    adminService.listFeatures.mockResolvedValue({ features: [] });
+    const admin = await invoke('GET', '/features', {
+      authenticated: true,
+      user: { user_id: 1, is_admin: true },
+    });
+    expect(admin.body).toEqual({ features: [] });
+    expect(adminService.listFeatures).toHaveBeenCalled();
   });
 });

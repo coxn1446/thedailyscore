@@ -6,6 +6,7 @@ import { fetchPlayer } from '../../helpers/profileHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { ruleButtonClass } from '../Auth/AuthPageLayout';
 import GameLogo from '../Brand/GameLogo';
+import TrophyCase from './TrophyCase';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -116,6 +117,7 @@ const PublicProfile = ({ handle }) => {
           {label}
         </button>
       ) : null}
+      <TrophyCase trophies={player.trophies || []} />
       {error ? <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p> : null}
       <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
         {PERIODS.map((item) => (

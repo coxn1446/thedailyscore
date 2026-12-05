@@ -3,6 +3,10 @@ jest.mock('../../server/services/pushService', () => ({
   notifyScore: jest.fn(() => Promise.resolve({ sent: 0 })),
 }));
 
+jest.mock('../../server/services/trophyService', () => ({
+  evaluateAfterScore: jest.fn(() => Promise.resolve([])),
+}));
+
 jest.mock('../../server/db', () => {
   const query = jest.fn();
   return {
@@ -76,9 +80,15 @@ const installQuery = () => {
       return { rows };
     }
     if (sql === scoreQueries.upsertScore) {
-      const [userId, gameId, puzzleNumber, rawPaste, snippet, score, guesses, solved, playedOn, durationSeconds, hints] = params;
+      const [userId, gameId, puzzleNumber, rawPaste, snippet, score, guesses, solved, playedOn, durationSeconds, hints, category] = params;
+      const genre = category || '';
       const existing = scores.find(
-        (row) => row.user_id === userId && row.game_id === gameId && row.puzzle_number === puzzleNumber
+        (row) => (
+          row.user_id === userId
+          && row.game_id === gameId
+          && row.puzzle_number === puzzleNumber
+          && (row.category || '') === genre
+        )
       );
       if (existing) return { rows: [] };
       const created = {
@@ -94,6 +104,7 @@ const installQuery = () => {
         played_on: playedOn,
         duration_seconds: durationSeconds ?? null,
         hints: hints ?? null,
+        category: genre,
       };
       nextId += 1;
       scores.push(created);
@@ -101,10 +112,14 @@ const installQuery = () => {
     }
     if (sql === parlorQueries.todayFilings) return { rows: [] };
     if (sql === scoreQueries.listUserGameScores) {
-      const [userId, gameId] = params;
+      const [userId, gameId, category = ''] = params;
       return {
         rows: scores
-          .filter((row) => row.user_id === userId && row.game_id === gameId)
+          .filter((row) => (
+            row.user_id === userId
+            && row.game_id === gameId
+            && (row.category || '') === category
+          ))
           .map((row) => ({
             score_id: row.score_id,
             played_on: row.played_on,
@@ -112,6 +127,7 @@ const installQuery = () => {
             guesses: row.guesses,
             solved: row.solved,
             puzzle_number: row.puzzle_number,
+            category: row.category || '',
           })),
       };
     }

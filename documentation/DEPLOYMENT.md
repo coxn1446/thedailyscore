@@ -150,6 +150,18 @@ node scripts/copy-prod-to-qa.js
 
 That script truncates QA, copies tables from `prod`, and **leaves `qa.device_tokens` and `qa.session` empty** so QA pushes do not reuse prod device tokens. Sign in again on QA after a copy; the iOS QA build registers a fresh token.
 
+## Copy prod data into local
+
+Same proxy and password, then:
+
+```bash
+export PGPASSWORD="$(gcloud secrets versions access latest --secret=DB_PASSWORD --project=thedailyscore-528401)"
+node scripts/copy-prod-to-local.js
+npm run trophies:backfill
+```
+
+That truncates local `public`, copies prod tables (skipping `device_tokens` / `session` / `user_trophies`), and rebuilds trophies with current award rules.
+
 ## Health check
 
 `GET /api/health` reports database connectivity, `db_schema`, and whether key secrets are present (boolean flags only).

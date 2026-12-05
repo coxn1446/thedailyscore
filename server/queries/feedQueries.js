@@ -2,6 +2,7 @@ const listFeed = `
   SELECT
     s.score_id,
     s.user_id,
+    s.game_id,
     s.puzzle_number,
     s.snippet,
     s.score,
@@ -34,6 +35,7 @@ const listFriendsFeed = `
   SELECT
     s.score_id,
     s.user_id,
+    s.game_id,
     s.puzzle_number,
     s.snippet,
     s.score,
@@ -117,6 +119,7 @@ const findPost = `
   SELECT
     s.score_id,
     s.user_id,
+    s.game_id,
     s.puzzle_number,
     s.snippet,
     s.score,

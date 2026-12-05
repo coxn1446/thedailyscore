@@ -60,6 +60,13 @@ const hintMode = (input, slug) => {
   return input.hints === 'used' ? 'used' : 'none';
 };
 
+const categoryMode = (input, slug) => {
+  if (slug !== 'songless') return null;
+  const { songless } = require('../parsers');
+  const raw = typeof input.category === 'string' ? input.category.trim().toLowerCase() : '';
+  return songless.ids.has(raw) ? raw : songless.defaultCategory;
+};
+
 const board = async (user, input = {}) => {
   requireDb();
   const scope = input.scope === 'friends' ? 'friends' : 'global';
@@ -78,11 +85,20 @@ const board = async (user, input = {}) => {
   const order = games.map((row) => row.slug);
   const timezone = zoneName(user?.timezone) || zoneName(input.tz) || 'UTC';
   const hints = hintMode(input, slug);
-  const standings = await scoreService.globalBoard(user?.user_id || null, timezone, userIds, range, hints);
+  const category = categoryMode(input, slug);
+  const standings = await scoreService.globalBoard(
+    user?.user_id || null,
+    timezone,
+    userIds,
+    range,
+    hints,
+    category || undefined
+  );
   const game = games.find((row) => row.slug === slug) || null;
   return {
     scope,
     hints: slug === 'redactle' || slug === 'semantle' ? hints : null,
+    category: slug === 'songless' ? category : null,
     games: games.map(presentGame),
     standings: sortWith(standings.standings(0).filter((row) => allowed.has(row.slug)), order, (row) => row.slug),
     board: game

@@ -26,6 +26,7 @@ describe('group catalog sql', () => {
       "('medrare', 'MedRare', 'higher', 'score', 'daily', NULL, NULL, '00:00', 14)",
       "('blird', 'Blird', 'lower', 'guesses', 'daily', NULL, 5, '00:00', 15)",
       "('krillion-nyc', 'Krillion (NYC)', 'higher', 'score', 'daily', NULL, NULL, '00:00', 16)",
+      "('songless', 'Songless', 'lower', 'score', 'daily', NULL, NULL, '00:00', 17)",
     ];
     for (const tuple of tuples) {
       expect(schema).toContain(tuple);

@@ -139,8 +139,17 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
       setPreview(null);
       setPhase('empty');
       if (signedIn && saved?.global_rank != null) toast.success(`Rank ${saved.global_rank}`);
-      const slug = saved?.slug || saved?.game?.slug || preview?.game?.slug || '';
-      window.dispatchEvent(new CustomEvent(SCORE_POSTED, { detail: { slug } }));
+      const unlocked = Array.isArray(saved?.trophies_awarded) ? saved.trophies_awarded : [];
+      unlocked.forEach((trophy) => {
+        if (trophy?.title) toast.success(`Trophy: ${trophy.title}.`);
+      });
+      const filed = Array.isArray(saved?.results) && saved.results.length
+        ? saved.results
+        : [saved];
+      filed.forEach((row) => {
+        const slug = row?.slug || row?.game?.slug || preview?.game?.slug || '';
+        if (slug) window.dispatchEvent(new CustomEvent(SCORE_POSTED, { detail: { slug } }));
+      });
       if (onPosted) onPosted(saved);
     } catch (err) {
       setError(err.message || 'Could not post');
@@ -294,8 +303,16 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
           }}
         >
           <div className="border border-border-strong bg-background">
-            <div className="px-space-sm pt-space-sm">
-              <ResultBlock result={preview} />
+            <div className="space-y-space-md px-space-sm pt-space-sm">
+              {(Array.isArray(preview.results) && preview.results.length
+                ? preview.results
+                : [preview]
+              ).map((result) => (
+                <ResultBlock
+                  key={`${result.game?.slug || result.slug}-${result.puzzle_number}`}
+                  result={result}
+                />
+              ))}
             </div>
             <PublishForm pending={pending} error={error} onEdit={edit} />
           </div>

@@ -5,7 +5,25 @@ const { fixtures, now } = require('../../server/parsers/fixtures');
 describe('score parsers', () => {
   test('registers one parser per catalog slug', () => {
     expect(parsers).toBeInstanceOf(Map);
-    expect([...parsers.keys()]).toEqual(['map-tap', 'krillion', 'size-it-up', 'wordle', 'redactle', 'time-guesser', 'semantle', 'farflung', 'eraly', 'fermi', 'hivemind', 'noillirk', 'world-warp', 'medrare', 'blird', 'krillion-nyc']);
+    expect([...parsers.keys()]).toEqual([
+      'map-tap',
+      'krillion',
+      'size-it-up',
+      'wordle',
+      'redactle',
+      'time-guesser',
+      'semantle',
+      'farflung',
+      'eraly',
+      'fermi',
+      'hivemind',
+      'noillirk',
+      'world-warp',
+      'medrare',
+      'blird',
+      'krillion-nyc',
+      'songless',
+    ]);
   });
 
   test.each(fixtures)('reads $slug puzzle $puzzle_number', (fixture) => {
@@ -461,6 +479,52 @@ describe('score parsers', () => {
     expect(puzzleDate('krillion-nyc', 3)).toBe('2026-12-04');
     expect(parsePaste('Newyorkcillion #0\n100 pts', { now })).toBeNull();
     expect(parsePaste('Krillion #3 🦐\n275', { now })).toMatchObject({ slug: 'krillion' });
+  });
+
+  test('reads Songless single and multi-category shares', () => {
+    const { parsePasteResults } = require('../../server/parsers');
+    const single = parsePaste([
+      'I found the Top Hits song in 0.1 seconds 🤯 [Songless #464]',
+      '',
+      '🟩⬛⬛⬛⬛',
+      '',
+      "Play Today's Game: https://less.gg/songless",
+    ].join('\n'), { now });
+    expect(single).toMatchObject({
+      slug: 'songless',
+      puzzle_number: 464,
+      score: 0.1,
+      guesses: null,
+      solved: true,
+      category: 'top-hits',
+    });
+    expect(single.snippet).toContain('[Top Hits]');
+    expect(puzzleDate('songless', 1)).toBe('2025-08-29');
+    expect(puzzleDate('songless', 464)).toBe('2026-12-05');
+
+    const multiPaste = [
+      'Songless #464',
+      '',
+      '🟩⬛⬛⬛⬛ [Top Hits]',
+      '🟥🟥⬜⬜🟥 [Pop]',
+      '',
+      "Play Today's Game: https://less.gg/songless",
+    ].join('\n');
+    expect(parsePaste(multiPaste, { now })).toBeNull();
+    expect(parsePasteResults(multiPaste, { now })).toEqual([
+      expect.objectContaining({
+        slug: 'songless',
+        puzzle_number: 464,
+        score: 0.1,
+        category: 'top-hits',
+      }),
+      expect.objectContaining({
+        slug: 'songless',
+        puzzle_number: 464,
+        score: 16,
+        category: 'pop',
+      }),
+    ]);
   });
 
   test('rejects a nonsense string', () => {

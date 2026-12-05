@@ -1,5 +1,6 @@
 const { Router } = require('express');
 const pushService = require('../services/pushService');
+const trophyService = require('../services/trophyService');
 
 const cronAuthorized = (req) => {
   const expected = typeof process.env.CRON_SECRET === 'string' ? process.env.CRON_SECRET.trim() : '';
@@ -23,6 +24,19 @@ module.exports = () => {
     }
     try {
       const result = await pushService.sendReminders();
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/trophies/backfill', async (req, res, next) => {
+    if (!cronAuthorized(req)) {
+      return res.status(401).json({ error: 'Not authorized' });
+    }
+    try {
+      const keep = req.body?.keep === true || req.query?.keep === '1';
+      const result = await trophyService.backfillHistorical({ clear: !keep });
       return res.json(result);
     } catch (err) {
       return next(err);

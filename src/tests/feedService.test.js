@@ -13,6 +13,7 @@ const { isDbHealthy, query } = require('../../server/db');
 const feedQueries = require('../../server/queries/feedQueries');
 const notificationQueries = require('../../server/queries/notificationQueries');
 const scoreQueries = require('../../server/queries/scoreQueries');
+const trophyQueries = require('../../server/queries/trophyQueries');
 const pushService = require('../../server/services/pushService');
 const feedService = require('../../server/services/feedService');
 
@@ -29,6 +30,9 @@ let feedScope;
 
 const install = () => {
   query.mockImplementation(async (sql, params) => {
+    if (sql === trophyQueries.listForUsers || sql === trophyQueries.listForScores || sql === trophyQueries.listForScore) {
+      return { rows: [] };
+    }
     if (sql === feedQueries.findScope) {
       return { rows: [{ feed_scope: feedScope }] };
     }

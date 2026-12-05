@@ -45,5 +45,13 @@ module.exports = () => {
     }
   });
 
+  router.get('/features', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      return res.json(await adminService.listFeatures());
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   return router;
 };

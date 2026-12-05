@@ -16,6 +16,9 @@ module.exports = {
         border: '#E5E2DC',
         'border-strong': '#D8D4CC',
         error: '#BA1A1A',
+        'trophy-gold': '#A4842A',
+        'trophy-silver': '#7A7A7A',
+        'trophy-bronze': '#8A5A32',
       },
       fontFamily: {
         masthead: ['Newsreader', 'Iowan Old Style', 'Palatino', 'serif'],

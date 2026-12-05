@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "test": "jest",
     "db:migrate": "node scripts/db-migrate.js",
+    "trophies:backfill": "node scripts/backfill-trophies.js",
     "s:prod": "CAP_APP_ENV=prod npx cap sync ios && CAP_APP_ENV=prod node scripts/sync-ios-bundle-settings.js && CAP_APP_ENV=prod node scripts/sync-ios-google-service-info.js",
     "s:qa": "CAP_APP_ENV=qa npx cap sync ios && CAP_APP_ENV=qa node scripts/sync-ios-bundle-settings.js && CAP_APP_ENV=qa node scripts/sync-ios-google-service-info.js",
     "s:dev": "CAP_APP_ENV=dev npx cap sync ios && CAP_APP_ENV=dev node scripts/sync-ios-bundle-settings.js && CAP_APP_ENV=dev node scripts/sync-ios-google-service-info.js",

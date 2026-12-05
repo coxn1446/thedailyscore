@@ -34,6 +34,18 @@ const HINTS = [
   { id: 'used', label: 'With hints' },
 ];
 
+const SONGLESS_CATEGORIES = [
+  { id: 'top-hits', label: 'Top Hits' },
+  { id: 'pop', label: 'Pop' },
+  { id: 'rock', label: 'Rock' },
+  { id: 'hip-hop', label: 'Hip Hop' },
+  { id: 'edm', label: 'EDM' },
+];
+
+const songlessCategory = (value) => (
+  SONGLESS_CATEGORIES.some((item) => item.id === value) ? value : 'top-hits'
+);
+
 const tabClass = (active) =>
   `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
     active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
@@ -53,6 +65,7 @@ const Board = () => {
     ? searchParams.get('view')
     : '';
   const hints = HINT_GAMES.has(selectedGame) && searchParams.get('hints') === 'used' ? 'used' : 'none';
+  const category = selectedGame === 'songless' ? songlessCategory(searchParams.get('category')) : '';
   const [payload, setPayload] = useState(null);
   const [loadError, setLoadError] = useState('');
   const gameRow = useRef(null);
@@ -74,6 +87,11 @@ const Board = () => {
         if (!next.get('hints')) next.set('hints', 'none');
       } else {
         next.delete('hints');
+      }
+      if (value === 'songless') {
+        if (!next.get('category')) next.set('category', 'top-hits');
+      } else {
+        next.delete('category');
       }
     }
     setSearchParams(next, { replace: true });
@@ -101,6 +119,7 @@ const Board = () => {
         from: period === 'custom' ? from : '',
         to: period === 'custom' ? (to || from) : '',
         hints: HINT_GAMES.has(selectedGame) ? hints : undefined,
+        category: selectedGame === 'songless' ? category : undefined,
       })
         .then((data) => {
           if (cancelled || !data) return;
@@ -137,13 +156,22 @@ const Board = () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
     };
-  }, [selectedGame, scope, period, from, to, hints, user?.user_id]);
+  }, [selectedGame, scope, period, from, to, hints, category, user?.user_id]);
 
   useEffect(() => {
     if (!HINT_GAMES.has(selectedGame)) return undefined;
     if (searchParams.get('hints') === 'used' || searchParams.get('hints') === 'none') return undefined;
     const next = new URLSearchParams(searchParams);
     next.set('hints', 'none');
+    setSearchParams(next, { replace: true });
+    return undefined;
+  }, [selectedGame, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (selectedGame !== 'songless') return undefined;
+    if (SONGLESS_CATEGORIES.some((item) => item.id === searchParams.get('category'))) return undefined;
+    const next = new URLSearchParams(searchParams);
+    next.set('category', 'top-hits');
     setSearchParams(next, { replace: true });
     return undefined;
   }, [selectedGame, searchParams, setSearchParams]);
@@ -310,6 +338,21 @@ const Board = () => {
                 aria-pressed={hints === item.id}
                 onClick={() => choose('hints', item.id)}
                 className={tabClass(hints === item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        ) : null}
+        {selectedGame === 'songless' ? (
+          <nav aria-label="Songless category" className="flex flex-wrap gap-space-lg">
+            {SONGLESS_CATEGORIES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={category === item.id}
+                onClick={() => choose('category', item.id)}
+                className={tabClass(category === item.id)}
               >
                 {item.label}
               </button>

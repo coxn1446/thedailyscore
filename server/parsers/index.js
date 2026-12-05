@@ -14,6 +14,7 @@ const worldWarp = require('./worldWarp');
 const medRare = require('./medRare');
 const blird = require('./blird');
 const krillionNyc = require('./krillionNyc');
+const songless = require('./songless');
 
 // A later game is a catalog row plus one module added here.
 const parsers = new Map([
@@ -33,7 +34,16 @@ const parsers = new Map([
   [medRare.slug, medRare],
   [blird.slug, blird],
   [krillionNyc.slug, krillionNyc],
+  [songless.slug, songless],
 ]);
+
+const otherGameMatch = (text, options = {}) => {
+  for (const parser of parsers.values()) {
+    if (parser.slug === songless.slug) continue;
+    if (parser.parse(text, options)) return true;
+  }
+  return false;
+};
 
 const parsePaste = (text, options = {}) => {
   if (typeof text !== 'string') return null;
@@ -48,4 +58,18 @@ const parsePaste = (text, options = {}) => {
   return found[0];
 };
 
-module.exports = { parsers, parsePaste };
+// Songless can file several category rows from one share. Other games stay one-to-one.
+const parsePasteResults = (text, options = {}) => {
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const batch = songless.parseAll(trimmed, options);
+  if (batch?.length) {
+    if (otherGameMatch(trimmed, options)) return null;
+    return batch;
+  }
+  const one = parsePaste(trimmed, options);
+  return one ? [one] : null;
+};
+
+module.exports = { parsers, parsePaste, parsePasteResults, songless };

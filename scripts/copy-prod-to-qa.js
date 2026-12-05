@@ -19,6 +19,7 @@ const TABLES = [
   'bug_reports',
   'comment_mentions',
   'friendships',
+  'feature_requests',
   'game_requests',
   'games',
   'group_games',
@@ -47,6 +48,7 @@ TRUNCATE TABLE
   qa.comment_mentions,
   qa.device_tokens,
   qa.friendships,
+  qa.feature_requests,
   qa.game_requests,
   qa.games,
   qa.group_games,
@@ -71,6 +73,7 @@ ${TABLES.map((table) => `INSERT INTO qa.${table} SELECT * FROM prod.${table};`).
 -- Leave qa.device_tokens and qa.session empty on purpose (${SKIP.join(', ')}).
 
 SELECT setval(pg_get_serial_sequence('qa.users', 'user_id'), COALESCE((SELECT MAX(user_id) FROM qa.users), 1));
+SELECT setval(pg_get_serial_sequence('qa.feature_requests', 'feature_request_id'), COALESCE((SELECT MAX(feature_request_id) FROM qa.feature_requests), 1));
 SELECT setval(pg_get_serial_sequence('qa.scores', 'score_id'), COALESCE((SELECT MAX(score_id) FROM qa.scores), 1));
 SELECT setval(pg_get_serial_sequence('qa.games', 'game_id'), COALESCE((SELECT MAX(game_id) FROM qa.games), 1));
 SELECT setval(pg_get_serial_sequence('qa.friendships', 'friendship_id'), COALESCE((SELECT MAX(friendship_id) FROM qa.friendships), 1));

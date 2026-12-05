@@ -12,6 +12,7 @@
 // Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026.
 // MedRare #1 is 28 October 2026, so #28 is 24 November 2026.
 // Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026.
+// Songless #1 is 29 August 2025, so #464 is 5 December 2026.
 // World Warp and Blird have no shared puzzle number and file on the upload day.
 
 const addDays = (iso, days) => {
@@ -41,6 +42,7 @@ const puzzleDate = (slug, puzzleNumber) => {
   if (slug === 'noillirk') return addDays('2026-09-27', number - 1);
   if (slug === 'medrare') return addDays('2026-10-28', number - 1);
   if (slug === 'krillion-nyc') return addDays('2026-12-02', number - 1);
+  if (slug === 'songless') return addDays('2025-08-29', number - 1);
   return null;
 };
 

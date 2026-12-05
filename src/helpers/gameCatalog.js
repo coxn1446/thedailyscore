@@ -14,6 +14,7 @@ import worldWarpLogo from '../assets/gamelogos/worldwarp.png';
 import medRareLogo from '../assets/gamelogos/medrare.png';
 import blirdLogo from '../assets/gamelogos/blird.png';
 import krillionNycLogo from '../assets/gamelogos/krillion-nyc.png';
+import songlessLogo from '../assets/gamelogos/songless.png';
 
 export const GAME_LINKS = [
   { slug: 'map-tap', name: 'Map Tap', mark: '🌐', href: 'https://maptap.gg', logo: mapTapLogo },
@@ -32,6 +33,7 @@ export const GAME_LINKS = [
   { slug: 'medrare', name: 'MedRare', mark: '🩹', href: 'https://medrare.io/', logo: medRareLogo },
   { slug: 'blird', name: 'Blird', mark: '🐦', href: 'https://app.academy.allaboutbirds.org/blird', logo: blirdLogo },
   { slug: 'krillion-nyc', name: 'Krillion (NYC)', mark: '🗽', href: 'https://www.newyorkcillion.com/', logo: krillionNycLogo },
+  { slug: 'songless', name: 'Songless', mark: '🎵', href: 'https://lessgames.com/songless', logo: songlessLogo },
 ];
 
 export const gameMark = (slug) => GAME_LINKS.find((game) => game.slug === slug)?.mark || '';

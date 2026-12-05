@@ -8,7 +8,7 @@ Edition line: date and “YOUR DAILY GAMES. ONE SCORE.” No latest-sync clock. 
 
 ## Home empty
 
-Headline “What did you play today?”, monospace textarea with placeholder “copy and paste your score from any daily game here.”, Submit (⌘/Ctrl+Enter). On a phone the Submit button is a bar the width of the content. On a wide screen the paste desk is centered in the pane. No kicker and no deck under the headline. Map Tap, Krillion, Size it Up, Wordle, Redactle, Time Guesser, Semantle, Farflung, Eraly, Fermi, Hivemind, and Noillirk stay linked along the bottom of the screen.
+Headline “What did you play today?”, monospace textarea with placeholder “copy and paste your score from any daily game here.”, Submit (⌘/Ctrl+Enter). On a phone the Submit button is a bar the width of the content. On a wide screen the paste desk is centered in the pane. No kicker and no deck under the headline. Map Tap, Krillion, Size it Up, Wordle, Redactle, Time Guesser, Semantle, Farflung, Eraly, Fermi, Hivemind, Noillirk, World Warp, MedRare, Blird, Krillion (NYC), and Songless stay linked along the bottom of the screen.
 
 ## Home preview
 
@@ -20,7 +20,7 @@ A successful post clears the paste field. Today’s global rank is a toast. Shar
 
 ## Board
 
-One register for the selected game. Global and Friends are the two scopes. Directory of groups is gone. The game filter sits on a module ground and shows each game’s logo. The time period sits on an inset ground: Today, Week, All time, or Custom. On a phone those filters stack. Week and All time toggle Scores and Leaderboard. The reader’s rank sits above the list. Friends adds a handle field, incoming requests, outgoing requests, and accepted friends above the register. An empty friends list reads “No friends yet.”
+One register for the selected game. Global and Friends are the two scopes. Directory of groups is gone. The game filter sits on a module ground and shows each game’s logo. The time period sits on an inset ground: Today, Week, All time, or Custom. Redactle and Semantle add No hints / With hints. Songless adds Top Hits / Pop / Rock / Hip Hop / EDM. On a phone those filters stack. Week and All time toggle Scores and Leaderboard. The reader’s rank sits above the list. Friends adds a handle field, incoming requests, outgoing requests, and accepted friends above the register. An empty friends list reads “No friends yet.”
 
 ## Groups
 

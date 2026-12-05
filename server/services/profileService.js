@@ -134,7 +134,9 @@ const read = async (actorId, requestedId, period = 'all') => {
   const { rows } = await query(profileQueries.listStats, [actorId, span]);
   const enabled = await enabledSlugSet(actorId);
   const stats = rows.map(presentStat).filter((row) => !enabled || enabled.has(row.slug));
-  return { user, stats };
+  const trophyService = require('./trophyService');
+  const trophies = await trophyService.listForUser(actorId);
+  return { user, stats, trophies };
 };
 
 const enabledSlugSet = async (userId) => {
@@ -252,6 +254,8 @@ const readPlayer = async (viewerId, handle, period = 'all') => {
     const mine = await query(profileQueries.listStats, [viewerId, span]);
     viewerStats = mine.rows.map(presentStat);
   }
+  const trophyService = require('./trophyService');
+  const trophies = await trophyService.listForUser(row.user_id);
   return {
     user: {
       user_id: Number(row.user_id),
@@ -263,6 +267,7 @@ const readPlayer = async (viewerId, handle, period = 'all') => {
     viewer_stats: viewerStats,
     period: span,
     relation,
+    trophies,
   };
 };
 

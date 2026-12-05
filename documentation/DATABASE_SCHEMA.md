@@ -97,7 +97,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - MedRare — `higher`, `score`, `daily`, resets `00:00`. The depth total is the score. Higher wins. #1 is 28 October 2026.
   - Blird — `lower`, `guesses`, `daily`, `guess_cap` 5, resets `00:00`. Fewer guesses rank higher. A miss counts as 6 in a longer-range average. No shared puzzle number; files on the upload day.
   - Krillion (NYC) — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. #1 is 2 December 2026.
-- **Last Modified**: 2026-12-04
+  - Songless — `lower`, `score`, `daily`, resets `00:00`. Seconds of audio needed; lower wins. Genre lists (Top Hits, Pop, Rock, Hip Hop, EDM) share this slug and filter the board with `?category=` like Redactle’s `?hints=`. A multi-category share files one score per list. Give-up stores 16. #1 is 29 August 2025.
+- **Last Modified**: 2026-12-05
 
 ### groups
 
@@ -161,7 +162,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### scores
 
-- **Purpose**: One parsed result per player, game, and puzzle. A second paste of that puzzle is rejected. An older puzzle number backfills that day. `score` is the points total when the game’s `rank_basis` is `score`. `guesses` is the solve count when `rank_basis` is `guesses`. An unsolved Wordle stores neither number and `solved` is false. It still appears on a group board, as X/6 on a single day and inside the games-played count on a longer range. An unsolved Redactle stores its guess count, time, and hints.
+- **Purpose**: One parsed result per player, game, puzzle, and category. A second paste of that puzzle (and Songless genre) is rejected. An older puzzle number backfills that day. `score` is the points total when the game’s `rank_basis` is `score`. `guesses` is the solve count when `rank_basis` is `guesses`. An unsolved Wordle stores neither number and `solved` is false. It still appears on a group board, as X/6 on a single day and inside the games-played count on a longer range. An unsolved Redactle stores its guess count, time, and hints.
 - **Columns**:
   - score_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL)
@@ -175,11 +176,12 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - solved (BOOLEAN NOT NULL DEFAULT TRUE)
   - duration_seconds (INTEGER) — seconds spent. Null when the share does not report a time.
   - hints (INTEGER) — hints used. Null when the share does not report hints. Redactle sums every hint count on the line. `Hints: none` is 0.
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. A Classic Noillirk climb uses the upload date, and that date as YYYYMMDD is the puzzle number. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
+  - category (TEXT NOT NULL DEFAULT '') — empty for every game except Songless. Songless stores `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`. Board default is Top Hits (`?category=top-hits`).
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. A Classic Noillirk climb uses the upload date, and that date as YYYYMMDD is the puzzle number. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
-  - scores_user_game_puzzle_uidx — unique (user_id, game_id, puzzle_number)
+  - scores_user_game_puzzle_category_uidx — unique (user_id, game_id, puzzle_number, category)
   - scores_game_puzzle_idx — Wordle board for one puzzle
   - scores_game_updated_idx — daily board by log time
   - scores_created_idx — home feed, newest first
@@ -189,12 +191,13 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - `scores_guesses_check` requires null or 1–9999
   - `scores_duration_check` requires null or a non-negative count of seconds
   - `scores_hints_check` requires null or a non-negative count
+  - `scores_category_check` allows `''`, `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`
   - `scores_value_check` allows a score, a solved guess count, an unsolved row with both null, or an unsolved row that still has a guess count
 - **Foreign Keys**:
   - user_id → users(user_id)
   - game_id → games(game_id)
 - **Triggers**: `scores_set_updated_at` via `set_updated_at()`
-- **Last Modified**: 2026-12-04
+- **Last Modified**: 2026-12-05
 
 ### score_publications
 
@@ -444,6 +447,31 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Triggers**: None
 - **Last Modified**: 2026-12-01
 
+### user_trophies
+
+- **Purpose**: Permanent trophy awards for a signed-in reader. Global trophies (`first_filing`, `daily_sweep`, `week_streak_7`, `polyglot_5`) use `game_id` null and `played_on` null. New High is per game and metal. Podium is one place per reader per game per day (`played_on`); same-day posts demote or clear that day’s row. Case listings aggregate podium rows by metal. Repeatable non-podium awards refresh `awarded_at` / `source_score_id` and increment `award_count`.
+- **Columns**:
+  - user_id (INTEGER NOT NULL)
+  - trophy_id (VARCHAR(32) NOT NULL)
+  - awarded_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+  - source_score_id (INTEGER) — the score that earned or last refreshed the trophy
+  - award_count (INTEGER NOT NULL DEFAULT 1) — how many times this trophy was won (1 per podium day row)
+  - game_id (INTEGER) — catalog game for New High / Podium; null for global trophies
+  - played_on (DATE) — podium day; null for non-podium trophies
+- **Indexes**:
+  - user_trophies_user_trophy_game_uidx — unique (user_id, trophy_id, COALESCE(game_id, 0)) for non-podium
+  - user_trophies_podium_day_uidx — unique (user_id, game_id, played_on) for podium
+  - user_trophies_user_awarded_idx — a reader’s case, newest first
+  - user_trophies_score_idx — trophies earned on one score
+  - user_trophies_game_idx — awards for one game
+- **Checks**: trophy id allow-list; game scope matches global vs metal ids; podium requires `played_on`; `award_count >= 1`
+- **Foreign Keys**:
+  - user_id → users(user_id) ON DELETE CASCADE
+  - source_score_id → scores(score_id) ON DELETE SET NULL
+  - game_id → games(game_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-04
+
 ### bug_reports
 
 - **Purpose**: An error a reader sent from an unrecognized paste. Admins read them with game requests.
@@ -462,6 +490,23 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Triggers**: None
 - **Last Modified**: 2026-11-19
 
+### feature_requests
+
+- **Purpose**: A signed-in reader asks for a product change from Support. Admins read them with game requests and bug reports.
+- **Columns**:
+  - feature_request_id (SERIAL PRIMARY KEY)
+  - user_id (INTEGER NOT NULL)
+  - body (TEXT NOT NULL) — trimmed length up to 500
+  - seen (BOOLEAN NOT NULL DEFAULT FALSE) — false until an admin opens the request desk
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - feature_requests_user_idx — requests by reader
+- **Checks**: None
+- **Foreign Keys**:
+  - user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-05
+
 ### session
 
 Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`). Stores Express sessions.
@@ -475,6 +520,24 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 044_feature_requests.sql
+
+- Created `feature_requests`
+- **Last Modified**: 2026-12-05
+
+### 043_songless_category.sql
+
+- Collapsed any Songless genre catalog rows into one `songless` game
+- Ensured `scores.category` and the unique index on `(user_id, game_id, puzzle_number, category)`
+- **Last Modified**: 2026-12-05
+
+### 042_songless.sql
+
+- Added Songless to `games` as one daily score board; lower seconds wins. Give-up stores 16. #1 is 29 August 2025
+- Added `scores.category` and unique `(user_id, game_id, puzzle_number, category)` so Top Hits / Pop / Rock / Hip Hop / EDM share one slug
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-05
 
 ### 001_users.sql
 
@@ -553,6 +616,26 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 - Recomputed `played_on` for numbered Size It Up scores. #1 is 10 August 2026, so #100 is 17 November 2026. A puzzle number stored as YYYYMMDD keeps its printed day
 - **Last Modified**: 2026-11-17
+
+### 041_trophy_podium_day.sql
+
+- Added `played_on` on `user_trophies`; podium unique per reader/game/day; cleared podium rows for backfill
+- **Last Modified**: 2026-12-04
+
+### 040_trophy_game_metal.sql
+
+- Cleared `user_trophies`, added `game_id`, replaced ids with global + metal New High / Podium awards
+- **Last Modified**: 2026-12-04
+
+### 039_trophy_award_count.sql
+
+- Added `award_count` on `user_trophies`
+- **Last Modified**: 2026-12-04
+
+### 038_user_trophies.sql
+
+- Created `user_trophies` for permanent milestone awards
+- **Last Modified**: 2026-12-04
 
 ### 037_friend_accept.sql
 

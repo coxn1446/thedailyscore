@@ -63,7 +63,31 @@ describe('App desks and sign-in', () => {
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Log In' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Support' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
+  test('opens Support and keeps a feature request behind sign-in', async () => {
+    toast.error.mockClear();
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url) => {
+      const path = String(url);
+      if (path.includes('/api/auth/config')) {
+        return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
+      }
+      if (path.includes('/api/board/glance') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
+        return { ok: true, status: 200, json: async () => ({ posts: [], scores: [], games: [], rows: [] }) };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
+    });
+    renderApp('/');
+    expect(await screen.findByTestId('desk-home')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Support' }));
+    expect(screen.getByRole('dialog', { name: 'Support' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How to Play' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Request A Feature' }));
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+    expect(screen.queryByLabelText('Feature')).not.toBeInTheDocument();
   });
 
   test('toasts a guest who opens Notifications and returns home', async () => {

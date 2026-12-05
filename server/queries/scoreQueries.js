@@ -42,10 +42,11 @@ const upsertScore = `
     solved,
     played_on,
     duration_seconds,
-    hints
+    hints,
+    category
   )
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11)
-  ON CONFLICT (user_id, game_id, puzzle_number) DO NOTHING
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12)
+  ON CONFLICT (user_id, game_id, puzzle_number, category) DO NOTHING
   RETURNING
     score_id,
     user_id,
@@ -56,15 +57,17 @@ const upsertScore = `
     score,
     guesses,
     solved,
+    category,
     created_at,
     updated_at
 `;
 
 const listUserGameScores = `
-  SELECT score_id, played_on, score, guesses, solved, puzzle_number
+  SELECT score_id, played_on, score, guesses, solved, puzzle_number, category
   FROM scores
   WHERE user_id = $1
     AND game_id = $2
+    AND category = $3
 `;
 
 const deletePublications = `
@@ -406,6 +409,7 @@ const listGlobalRows = `
     s.solved,
     s.snippet,
     s.hints,
+    s.category,
     u.handle,
     u.display_name,
     u.portrait_url,
@@ -426,6 +430,8 @@ const listGlobalRows = `
       WHEN 'hivemind' THEN '2026-10-27'
       WHEN 'noillirk' THEN '2026-09-27'
       WHEN 'medrare' THEN '2026-10-28'
+      WHEN 'krillion-nyc' THEN '2026-12-02'
+      WHEN 'songless' THEN '2025-08-29'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS game_on,
     CASE ga.slug
@@ -442,6 +448,8 @@ const listGlobalRows = `
       WHEN 'hivemind' THEN '2026-10-27'
       WHEN 'noillirk' THEN '2026-09-27'
       WHEN 'medrare' THEN '2026-10-28'
+      WHEN 'krillion-nyc' THEN '2026-12-02'
+      WHEN 'songless' THEN '2025-08-29'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS group_on,
     (s.played_on = (NOW() AT TIME ZONE $1)::date) AS logged_today,

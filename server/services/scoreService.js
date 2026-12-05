@@ -1,6 +1,6 @@
 const { isDbHealthy, query, withTransaction } = require('../db');
 const scoreQueries = require('../queries/scoreQueries');
-const { parsePaste } = require('../parsers');
+const { parsePaste, parsePasteResults, songless } = require('../parsers');
 const { puzzleDate } = require('../parsers/puzzleDate');
 const { normalizeImageUrl } = require('../utils/imageUrl');
 
@@ -64,10 +64,7 @@ const readPaste = (paste) => {
   return trimmed;
 };
 
-const recognize = async (client, userId, paste, now, timezone = 'UTC') => {
-  const trimmed = readPaste(paste);
-  const parsed = parsePaste(trimmed, { now, timezone });
-  if (!parsed) httpError(400, 'Unrecognized result');
+const recognizeParsed = async (client, userId, trimmed, parsed) => {
   requireDb();
   const game = await one(client, scoreQueries.findGameBySlug, [parsed.slug]);
   if (!game) httpError(400, 'Unrecognized result');
@@ -108,6 +105,13 @@ const recognize = async (client, userId, paste, now, timezone = 'UTC') => {
   if (!Number.isInteger(parsed.puzzle_number) || parsed.puzzle_number < 0) {
     httpError(400, 'Unrecognized result');
   }
+  let category = '';
+  if (game.slug === 'songless') {
+    category = typeof parsed.category === 'string' ? parsed.category.trim().toLowerCase() : '';
+    if (!songless.ids.has(category)) httpError(400, 'Unrecognized result');
+  } else if (parsed.category) {
+    httpError(400, 'Unrecognized result');
+  }
   let destinations = [];
   if (userId) {
     const listed = await run(client, scoreQueries.listDestinations, [userId, parsed.slug]);
@@ -120,11 +124,37 @@ const recognize = async (client, userId, paste, now, timezone = 'UTC') => {
     trimmed,
     parsed: {
       ...parsed,
+      category,
       snippet: String(parsed.snippet || '').slice(0, 2000),
     },
     game,
     destinations,
   };
+};
+
+const recognize = async (client, userId, paste, now, timezone = 'UTC', parsedOverride = null) => {
+  const trimmed = readPaste(paste);
+  const parsed = parsedOverride || parsePaste(trimmed, { now, timezone });
+  if (!parsed) httpError(400, 'Unrecognized result');
+  return recognizeParsed(client, userId, trimmed, parsed);
+};
+
+const playedOnOf = (parsed, game, now) => (
+  (/^\d{4}-\d{2}-\d{2}$/.test(parsed.played_on) ? parsed.played_on : null)
+  || puzzleDate(game.slug, parsed.puzzle_number)
+  || now.toISOString().slice(0, 10)
+);
+
+const presentBody = (recognized, now) => {
+  const body = present(
+    recognized,
+    recognized.destinations.map((group) => ({
+      group_id: group.group_id,
+      name: group.name,
+    }))
+  );
+  body.played_on = playedOnOf(recognized.parsed, recognized.game, now);
+  return body;
 };
 
 const present = (recognized, groups) => ({
@@ -145,23 +175,25 @@ const present = (recognized, groups) => ({
   solved: recognized.parsed.solved,
   duration_seconds: recognized.parsed.duration_seconds ?? null,
   hints: recognized.parsed.hints ?? null,
+  category: recognized.parsed.category || '',
   snippet: recognized.parsed.snippet,
   groups,
 });
 
 const preview = async (userId, paste, now = new Date(), timezone = 'UTC') => {
-  const recognized = await recognize(null, userId, paste, now, timezone);
-  const body = present(
-    recognized,
-    recognized.destinations.map((group) => ({
-      group_id: group.group_id,
-      name: group.name,
-    }))
-  );
-  const played = /^\d{4}-\d{2}-\d{2}$/.test(recognized.parsed.played_on) ? recognized.parsed.played_on : '';
-  body.played_on = played
-    || puzzleDate(recognized.game.slug, recognized.parsed.puzzle_number)
-    || now.toISOString().slice(0, 10);
+  const trimmed = readPaste(paste);
+  const batch = parsePasteResults(trimmed, { now, timezone });
+  if (!batch?.length) httpError(400, 'Unrecognized result');
+  if (batch.length === 1) {
+    const recognized = await recognize(null, userId, trimmed, now, timezone, batch[0]);
+    return presentBody(recognized, now);
+  }
+  const recognized = [];
+  for (const parsed of batch) {
+    recognized.push(await recognize(null, userId, trimmed, now, timezone, parsed));
+  }
+  const body = presentBody(recognized[0], now);
+  body.results = recognized.map((row) => presentBody(row, now));
   return body;
 };
 
@@ -183,11 +215,10 @@ const pickGroups = (destinations, groupIds) => {
   return destinations.filter((group) => wanted.has(Number(group.group_id)));
 };
 
-const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UTC', imageUrl, options = {}) => {
-  const picture = normalizeImageUrl(imageUrl);
-  const recognized = await recognize(null, userId, paste, now, timezone);
+const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, options = {}) => {
   const { trimmed, parsed, game } = recognized;
   const destinations = pickGroups(recognized.destinations, groupIds);
+  const playedOn = playedOnOf(parsed, game, now);
   const saved = await withTransaction(async (client) => {
     const row = await one(client, scoreQueries.upsertScore, [
       userId,
@@ -198,11 +229,10 @@ const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UT
       parsed.score,
       parsed.guesses,
       parsed.solved,
-      (/^\d{4}-\d{2}-\d{2}$/.test(parsed.played_on) ? parsed.played_on : null)
-        || puzzleDate(game.slug, parsed.puzzle_number)
-        || now.toISOString().slice(0, 10),
+      playedOn,
       parsed.duration_seconds ?? null,
       parsed.hints ?? null,
+      parsed.category || '',
     ]);
     if (!row) httpError(409, "you've already uploaded this score");
     if (picture) {
@@ -218,13 +248,14 @@ const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UT
       parsed,
       destinations.map((group) => group.group_id)
     );
-    const history = await run(client, scoreQueries.listUserGameScores, [userId, game.game_id]);
+    const history = await run(client, scoreQueries.listUserGameScores, [
+      userId,
+      game.game_id,
+      parsed.category || '',
+    ]);
     return { row, board, history: history.rows };
   });
   const ranks = assignRanks(saved.board, game.sort_direction);
-  const playedOn = (/^\d{4}-\d{2}-\d{2}$/.test(parsed.played_on) ? parsed.played_on : null)
-    || puzzleDate(game.slug, parsed.puzzle_number)
-    || now.toISOString().slice(0, 10);
   const posted = present(
     { ...recognized, destinations },
     destinations.map((group) => ({
@@ -244,7 +275,11 @@ const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UT
   );
   try {
     const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), null]);
-    const standings = buildStandings(listed.rows, userId, null);
+    const filtered = filterCategoryRows(
+      filterHintRows(listed.rows, 'none'),
+      game.slug === 'songless' ? (parsed.category || songless.defaultCategory) : songless.defaultCategory
+    );
+    const standings = buildStandings(filtered, userId, null);
     const mine = standings.board(0, {
       slug: game.slug,
       name: game.name,
@@ -259,6 +294,29 @@ const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UT
   } catch (err) {
     console.error('Global rank failed:', err.message);
     posted.global_rank = null;
+  }
+  posted.trophies_awarded = [];
+  if (options.awardTrophies !== false) {
+    try {
+      const trophyService = require('./trophyService');
+      posted.trophies_awarded = await trophyService.evaluateAfterScore({
+        userId,
+        scoreId: posted.score_id,
+        playedOn,
+        game,
+        category: parsed.category || '',
+        saved: {
+          score: parsed.score,
+          guesses: parsed.guesses,
+          solved: parsed.solved,
+          score_id: posted.score_id,
+        },
+        historySansCurrent: saved.history.filter((row) => Number(row.score_id) !== Number(saved.row.score_id)),
+      });
+    } catch (err) {
+      console.error('Trophy award failed:', err.message);
+      posted.trophies_awarded = [];
+    }
   }
   if (options.notify !== false) {
     try {
@@ -289,6 +347,35 @@ const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UT
   return posted;
 };
 
+const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UTC', imageUrl, options = {}) => {
+  const picture = normalizeImageUrl(imageUrl);
+  const trimmed = readPaste(paste);
+  const batch = parsePasteResults(trimmed, { now, timezone });
+  if (!batch?.length) httpError(400, 'Unrecognized result');
+  if (batch.length === 1) {
+    const recognized = await recognize(null, userId, trimmed, now, timezone, batch[0]);
+    return confirmOne(userId, recognized, now, groupIds, timezone, picture, options);
+  }
+  const posted = [];
+  for (const parsed of batch) {
+    const recognized = await recognize(null, userId, trimmed, now, timezone, parsed);
+    posted.push(await confirmOne(
+      userId,
+      recognized,
+      now,
+      groupIds,
+      timezone,
+      picture,
+      { ...options, notify: options.notify !== false && posted.length === 0 }
+    ));
+  }
+  return {
+    ...posted[0],
+    results: posted,
+    trophies_awarded: posted.flatMap((row) => row.trophies_awarded || []),
+  };
+};
+
 const IMPORT_LIMIT = 200;
 
 const importPastes = async (userId, pastes, timezone = 'UTC', now = new Date()) => {
@@ -302,7 +389,7 @@ const importPastes = async (userId, pastes, timezone = 'UTC', now = new Date()) 
       continue;
     }
     try {
-      await confirm(userId, paste, now, [], timezone, null, { notify: false });
+      await confirm(userId, paste, now, [], timezone, null, { notify: false, awardTrophies: false });
       saved += 1;
     } catch (err) {
       if (err.status === 409) {
@@ -1424,13 +1511,30 @@ const filterHintRows = (rows, hints = 'none') => {
   });
 };
 
-const globalBoard = async (viewerId, timezone, userIds, range, hints = 'none') => {
+const filterCategoryRows = (rows, category = songless.defaultCategory) => {
+  const mode = songless.ids.has(category) ? category : songless.defaultCategory;
+  return rows.filter((row) => {
+    if (row.slug !== 'songless') return true;
+    const value = row.category || songless.defaultCategory;
+    return value === mode;
+  });
+};
+
+const globalBoard = async (
+  viewerId,
+  timezone,
+  userIds,
+  range,
+  hints = 'none',
+  category = songless.defaultCategory
+) => {
   requireDb();
   const ids = Array.isArray(userIds)
     ? userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
     : null;
   const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), ids]);
-  return buildStandings(filterHintRows(listed.rows, hints), viewerId, range);
+  const filtered = filterCategoryRows(filterHintRows(listed.rows, hints), category);
+  return buildStandings(filtered, viewerId, range);
 };
 
 const recap = async (userId, timezone, period) => {
@@ -1438,7 +1542,11 @@ const recap = async (userId, timezone, period) => {
   const zone = safeZone(timezone);
   const span = period === 'week' ? 'week' : 'today';
   const listed = await query(scoreQueries.listGlobalRows, [zone, null]);
-  const standings = buildStandings(listed.rows, userId, null);
+  const standings = buildStandings(
+    filterCategoryRows(filterHintRows(listed.rows, 'none'), songless.defaultCategory),
+    userId,
+    null
+  );
   const names = new Map();
   for (const row of listed.rows) names.set(row.slug, row.name);
   const games = [];
@@ -1496,5 +1604,6 @@ module.exports = {
   updateShares,
   globalBoard,
   filterHintRows,
+  filterCategoryRows,
   recap,
 };

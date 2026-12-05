@@ -16,6 +16,9 @@
   --color-border: #e5e2dc;
   --color-border-strong: #d8d4cc;
   --color-error: #ba1a1a;
+  --color-trophy-gold: #a4842a;
+  --color-trophy-silver: #7a7a7a;
+  --color-trophy-bronze: #8a5a32;
 
   --text-masthead: 56px;
   --text-masthead--line-height: 60px;
@@ -135,6 +138,9 @@ html.night {
   --color-border: #2c2a26;
   --color-border-strong: #322f2b;
   --color-error: #e07070;
+  --color-trophy-gold: #d4b45a;
+  --color-trophy-silver: #c0c0c0;
+  --color-trophy-bronze: #c48a5a;
 }
 
 *,

@@ -171,6 +171,22 @@ const personalRecord = (saved, others, zone, now) => {
   };
 };
 
+const guestRowFromPreview = (preview, trimmed, now, index, zone) => ({
+  local_id: `local-${now.getTime()}-${index}`,
+  paste: trimmed,
+  created_at: now.toISOString(),
+  played_on: playedOnOf(preview, now, zone),
+  puzzle_number: preview.puzzle_number,
+  score: preview.score ?? null,
+  guesses: preview.guesses ?? null,
+  solved: preview.solved === true,
+  duration_seconds: preview.duration_seconds ?? null,
+  hints: preview.hints ?? null,
+  snippet: preview.snippet || '',
+  game: preview.game,
+  local: true,
+});
+
 export const fileGuestScore = (paste, preview, now = new Date()) => {
   const trimmed = typeof paste === 'string' ? paste.trim() : '';
   if (!trimmed) {
@@ -178,35 +194,40 @@ export const fileGuestScore = (paste, preview, now = new Date()) => {
     throw err;
   }
   const current = readGuest();
-  const slug = preview?.game?.slug;
-  const puzzle = Number(preview?.puzzle_number);
-  if (current.scores.some((row) => row.game?.slug === slug && Number(row.puzzle_number) === puzzle)) {
-    const err = new Error(DUPLICATE);
-    throw err;
-  }
-  if (current.scores.length >= SCORE_LIMIT) {
-    const err = new Error('Too many scores');
-    throw err;
-  }
+  const previews = Array.isArray(preview?.results) && preview.results.length
+    ? preview.results
+    : [preview];
   const zone = clientTimezone();
-  const row = {
-    local_id: `local-${now.getTime()}-${current.scores.length}`,
-    paste: trimmed,
-    created_at: now.toISOString(),
-    played_on: playedOnOf(preview, now, zone),
-    puzzle_number: preview.puzzle_number,
-    score: preview.score ?? null,
-    guesses: preview.guesses ?? null,
-    solved: preview.solved === true,
-    duration_seconds: preview.duration_seconds ?? null,
-    hints: preview.hints ?? null,
-    snippet: preview.snippet || '',
-    game: preview.game,
-    local: true,
-  };
-  const others = current.scores.filter((item) => item.game?.slug === slug);
-  writeGuest({ ...current, scores: [row, ...current.scores] });
-  return { row, personal: personalRecord(row, others, zone, now) };
+  let scores = [...current.scores];
+  const filed = [];
+  for (const item of previews) {
+    const slug = item?.game?.slug;
+    const puzzle = Number(item?.puzzle_number);
+    const category = item?.category || '';
+    if (scores.some((row) => (
+      row.game?.slug === slug
+      && Number(row.puzzle_number) === puzzle
+      && (row.category || '') === category
+    ))) {
+      const err = new Error(DUPLICATE);
+      throw err;
+    }
+    if (scores.length >= SCORE_LIMIT) {
+      const err = new Error('Too many scores');
+      throw err;
+    }
+    const row = {
+      ...guestRowFromPreview(item, trimmed, now, scores.length, zone),
+      category,
+    };
+    const others = scores.filter((entry) => entry.game?.slug === slug);
+    filed.push({ row, personal: personalRecord(row, others, zone, now) });
+    scores = [row, ...scores];
+  }
+  writeGuest({ ...current, scores });
+  const first = filed[0];
+  if (filed.length === 1) return first;
+  return { ...first, results: filed.map((entry) => ({ ...entry.row, personal: entry.personal })) };
 };
 
 export const deleteGuestScore = (localId) => {

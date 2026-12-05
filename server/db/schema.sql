@@ -113,7 +113,8 @@ VALUES
   ('world-warp', 'World Warp', 'higher', 'score', 'daily', NULL, NULL, '00:00', 13),
   ('medrare', 'MedRare', 'higher', 'score', 'daily', NULL, NULL, '00:00', 14),
   ('blird', 'Blird', 'lower', 'guesses', 'daily', NULL, 5, '00:00', 15),
-  ('krillion-nyc', 'Krillion (NYC)', 'higher', 'score', 'daily', NULL, NULL, '00:00', 16)
+  ('krillion-nyc', 'Krillion (NYC)', 'higher', 'score', 'daily', NULL, NULL, '00:00', 16),
+  ('songless', 'Songless', 'lower', 'score', 'daily', NULL, NULL, '00:00', 17)
 ON CONFLICT (slug) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS groups (
@@ -163,7 +164,8 @@ CREATE TRIGGER group_games_set_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION set_updated_at();
 
--- One row per player, game, and puzzle. A second paste of that day is rejected.
+-- One row per player, game, puzzle, and category. A second paste of that day is rejected.
+-- category is empty for every game except Songless genre lists.
 -- score is the points total when rank_basis = score.
 -- Fermi stores the printed multiple, so the column is numeric. Lower wins.
 -- guesses is the solve count when rank_basis = guesses.
@@ -183,6 +185,7 @@ CREATE TABLE IF NOT EXISTS scores (
   solved BOOLEAN NOT NULL DEFAULT TRUE,
   duration_seconds INTEGER,
   hints INTEGER,
+  category TEXT NOT NULL DEFAULT '', -- Songless: top-hits|pop|rock|hip-hop|edm
   played_on DATE NOT NULL, -- puzzle post day, not the upload day
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -191,6 +194,7 @@ CREATE TABLE IF NOT EXISTS scores (
   CONSTRAINT scores_guesses_check CHECK (guesses IS NULL OR (guesses >= 1 AND guesses <= 9999)),
   CONSTRAINT scores_duration_check CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
   CONSTRAINT scores_hints_check CHECK (hints IS NULL OR hints >= 0),
+  CONSTRAINT scores_category_check CHECK (category IN ('', 'top-hits', 'pop', 'rock', 'hip-hop', 'edm')),
   CONSTRAINT scores_value_check CHECK (
     (score IS NOT NULL AND guesses IS NULL AND solved = TRUE)
     OR (score IS NULL AND guesses IS NOT NULL AND solved = TRUE)
@@ -199,8 +203,8 @@ CREATE TABLE IF NOT EXISTS scores (
   )
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS scores_user_game_puzzle_uidx
-  ON scores (user_id, game_id, puzzle_number);
+CREATE UNIQUE INDEX IF NOT EXISTS scores_user_game_puzzle_category_uidx
+  ON scores (user_id, game_id, puzzle_number, category);
 
 CREATE INDEX IF NOT EXISTS scores_game_puzzle_idx
   ON scores (game_id, puzzle_number);
@@ -411,3 +415,89 @@ CREATE TABLE IF NOT EXISTS bug_reports (
 );
 
 CREATE INDEX IF NOT EXISTS bug_reports_user_idx ON bug_reports (user_id);
+
+-- A signed-in reader asks for a product change.
+CREATE TABLE IF NOT EXISTS feature_requests (
+  feature_request_id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  seen BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS feature_requests_user_idx ON feature_requests (user_id);
+
+-- Permanent trophy awards for signed-in readers.
+-- Global trophies keep game_id null. New High is per game + metal.
+-- Podium is one place per reader per game per day (played_on) and can demote.
+CREATE TABLE IF NOT EXISTS user_trophies (
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  trophy_id VARCHAR(32) NOT NULL,
+  awarded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  source_score_id INTEGER REFERENCES scores (score_id) ON DELETE SET NULL,
+  award_count INTEGER NOT NULL DEFAULT 1,
+  game_id INTEGER REFERENCES games (game_id) ON DELETE CASCADE,
+  played_on DATE,
+  CONSTRAINT user_trophies_id_check CHECK (
+    trophy_id IN (
+      'first_filing',
+      'daily_sweep',
+      'week_streak_7',
+      'polyglot_5',
+      'new_high_gold',
+      'new_high_silver',
+      'new_high_bronze',
+      'podium_gold',
+      'podium_silver',
+      'podium_bronze'
+    )
+  ),
+  CONSTRAINT user_trophies_game_scope_check CHECK (
+    (
+      trophy_id IN ('first_filing', 'daily_sweep', 'week_streak_7', 'polyglot_5')
+      AND game_id IS NULL
+    )
+    OR (
+      trophy_id IN (
+        'new_high_gold',
+        'new_high_silver',
+        'new_high_bronze',
+        'podium_gold',
+        'podium_silver',
+        'podium_bronze'
+      )
+      AND game_id IS NOT NULL
+    )
+  ),
+  CONSTRAINT user_trophies_played_on_scope_check CHECK (
+    (
+      trophy_id IN ('podium_gold', 'podium_silver', 'podium_bronze')
+      AND played_on IS NOT NULL
+      AND game_id IS NOT NULL
+    )
+    OR (
+      trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+      AND played_on IS NULL
+    )
+  ),
+  CONSTRAINT user_trophies_award_count_check CHECK (award_count >= 1)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_user_trophy_game_uidx
+  ON user_trophies (user_id, trophy_id, (COALESCE(game_id, 0)))
+  WHERE trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze');
+
+CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_podium_day_uidx
+  ON user_trophies (user_id, game_id, played_on)
+  WHERE trophy_id IN ('podium_gold', 'podium_silver', 'podium_bronze');
+
+CREATE INDEX IF NOT EXISTS user_trophies_user_awarded_idx
+  ON user_trophies (user_id, awarded_at DESC);
+
+CREATE INDEX IF NOT EXISTS user_trophies_score_idx
+  ON user_trophies (source_score_id)
+  WHERE source_score_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS user_trophies_game_idx
+  ON user_trophies (game_id)
+  WHERE game_id IS NOT NULL;

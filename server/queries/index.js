@@ -10,6 +10,8 @@ const friendQueries = require('./friendQueries');
 const feedQueries = require('./feedQueries');
 const notificationQueries = require('./notificationQueries');
 const bugQueries = require('./bugQueries');
+const featureRequestQueries = require('./featureRequestQueries');
+const trophyQueries = require('./trophyQueries');
 
 module.exports = {
   userQueries,
@@ -24,4 +26,6 @@ module.exports = {
   feedQueries,
   notificationQueries,
   bugQueries,
+  featureRequestQueries,
+  trophyQueries,
 };

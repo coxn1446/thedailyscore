@@ -489,20 +489,6 @@ describe('Home paste desk', () => {
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
   });
 
-  test('opens full Settings from the gear', async () => {
-    const user = userEvent.setup();
-    renderHome({ user_id: 4, handle: 'ada', notifications: true, night_mode: false });
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Notifications' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Night mode' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Select Your Games' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Game Archive' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete Profile' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
-  });
-
   test('keeps a guest score on this device', async () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {

@@ -10,6 +10,7 @@ jest.mock('../../server/db', () => {
 const { isDbHealthy, query } = require('../../server/db');
 const { userQueries } = require('../../server/queries');
 const profileQueries = require('../../server/queries/profileQueries');
+const trophyQueries = require('../../server/queries/trophyQueries');
 const profileService = require('../../server/services/profileService');
 
 const games = [
@@ -82,6 +83,7 @@ const average = (rows, key) => {
 
 const installQuery = () => {
   query.mockImplementation(async (sql, params) => {
+    if (sql === trophyQueries.listForUser) return { rows: [] };
     if (sql === userQueries.findById) {
       const user = users.find((row) => row.user_id === params[0]);
       return { rows: user ? [{ ...user }] : [] };

@@ -1,15 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import PasteDesk from '../components/Home/PasteDesk';
 import BoardGlance from '../components/Home/BoardGlance';
 import ScoreFeed from '../components/Home/ScoreFeed';
-import { inkButtonClass } from '../components/Auth/AuthPageLayout';
-import { GearMark } from '../components/Brand/Marks';
-import { closeOverlays } from '../components/Home/GameMenu';
-import SettingsMenu from '../components/Profile/SettingsMenu';
 import { GAME_LINKS } from '../helpers/gameCatalog';
 import {
   guestHomeGames,
@@ -65,7 +60,6 @@ const openGame = async (event) => {
 const Home = () => {
   const user = useSelector(selectUser);
   const [games, setGames] = useState(cachedHomeGames);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [scope, setScope] = useState('global');
   const [scopePending, setScopePending] = useState(false);
   const scrollerRef = useRef(null);
@@ -181,25 +175,6 @@ const Home = () => {
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-1 flex-col">
-      <div className="hidden justify-end lg:flex">
-        {user ? (
-          <button
-            type="button"
-            aria-label="Settings"
-            onClick={() => {
-              closeOverlays();
-              setSettingsOpen(true);
-            }}
-            className="border border-primary p-space-sm text-primary hover:bg-primary hover:text-on-primary"
-          >
-            <GearMark />
-          </button>
-        ) : (
-          <Link to="/login" className={inkButtonClass}>
-            Log In
-          </Link>
-        )}
-      </div>
       <div ref={scrollerRef} data-testid="home-scroller" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="mx-auto w-full">
           <div className="mx-auto w-full lg:max-w-measure">
@@ -214,7 +189,6 @@ const Home = () => {
           </div>
         </div>
       </div>
-      <SettingsMenu open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

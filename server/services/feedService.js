@@ -39,7 +39,7 @@ const presentUser = (row) => ({
   portrait_url: row.portrait_url || null,
 });
 
-const presentPost = (row) => ({
+const presentPost = (row, extras = {}) => ({
   score_id: Number(row.score_id),
   puzzle_number: Number(row.puzzle_number),
   snippet: row.snippet || '',
@@ -59,6 +59,8 @@ const presentPost = (row) => ({
     rank_basis: row.rank_basis,
     guess_cap: row.guess_cap == null ? null : Number(row.guess_cap),
   },
+  featured_trophies: Array.isArray(extras.featured_trophies) ? extras.featured_trophies : [],
+  earned_trophies: Array.isArray(extras.earned_trophies) ? extras.earned_trophies : [],
 });
 
 const presentComment = (row) => ({
@@ -88,7 +90,7 @@ const presentDayAverage = (row, game) => ({
   game,
 });
 
-const presentViewerScore = (row) => {
+const presentViewerScore = (row, extras = {}) => {
   if (!row) return null;
   return {
     score_id: Number(row.score_id),
@@ -104,25 +106,50 @@ const presentViewerScore = (row) => {
       rank_basis: row.rank_basis,
       guess_cap: row.guess_cap == null ? null : Number(row.guess_cap),
     },
+    featured_trophies: Array.isArray(extras.featured_trophies) ? extras.featured_trophies : [],
+    earned_trophies: Array.isArray(extras.earned_trophies) ? extras.earned_trophies : [],
   };
+};
+
+const decoratePosts = async (rows) => {
+  const trophyService = require('./trophyService');
+  const earnedByScore = await trophyService.earnedForScores(rows.map((row) => row.score_id));
+  return rows.map((row) => {
+    const earned = earnedByScore.get(Number(row.score_id)) || [];
+    return presentPost(row, {
+      featured_trophies: earned.slice(0, trophyService.FEATURED_LIMIT),
+      earned_trophies: earned,
+    });
+  });
 };
 
 const list = async (userId) => {
   requireDb();
   const scope = await readScope(userId);
   const listed = await query(scope === 'friends' ? feedQueries.listFriendsFeed : feedQueries.listFeed, [userId]);
-  return { scope, posts: listed.rows.map(presentPost) };
+  return { scope, posts: await decoratePosts(listed.rows) };
 };
 
 const get = async (userId, scoreId) => {
   requireDb();
+  const trophyService = require('./trophyService');
   const row = await one(feedQueries.findPost, [userId, scoreId]);
   if (!row) httpError(404, 'Score not found');
-  let viewerScore = null;
+  let viewerRow = null;
   if (userId && Number(userId) !== Number(row.user_id)) {
-    viewerScore = presentViewerScore(await one(feedQueries.findViewerScore, [userId, scoreId]));
+    viewerRow = await one(feedQueries.findViewerScore, [userId, scoreId]);
   }
-  const post = presentPost(row);
+  const scoreIds = [row.score_id, viewerRow?.score_id].filter((id) => id != null);
+  const earnedByScore = await trophyService.earnedForScores(scoreIds);
+  const trophiesFor = (id) => {
+    const earned = earnedByScore.get(Number(id)) || [];
+    return {
+      featured_trophies: earned.slice(0, trophyService.FEATURED_LIMIT),
+      earned_trophies: earned,
+    };
+  };
+  const post = presentPost(row, trophiesFor(row.score_id));
+  const viewerScore = presentViewerScore(viewerRow, viewerRow ? trophiesFor(viewerRow.score_id) : {});
   const average = await one(feedQueries.dayAverage, [scoreId]);
   const ranked = await one(feedQueries.puzzleRank, [scoreId]);
   post.global_rank = ranked?.rank == null ? null : Number(ranked.rank);

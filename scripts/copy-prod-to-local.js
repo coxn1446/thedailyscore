@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+/**
+ * Copy prod schema data from shared Cloud SQL into local public.
+ *
+ * Skips device_tokens and session. Does not copy user_trophies — rebuild with
+ * `npm run trophies:backfill` after the copy so local awards match current rules.
+ *
+ * Requires Cloud SQL Auth Proxy on localhost:5433 (or set REMOTE_PG*).
+ *
+ *   export PGPASSWORD="$(gcloud secrets versions access latest --secret=DB_PASSWORD --project=thedailyscore-528401)"
+ *   node scripts/copy-prod-to-local.js
+ *   npm run trophies:backfill
+ */
+
+const { Client } = require('pg');
+const path = require('path');
+
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+
+const TABLES = [
+  'users',
+  'games',
+  'groups',
+  'group_members',
+  'group_games',
+  'parlors',
+  'scores',
+  'score_publications',
+  'score_likes',
+  'score_comments',
+  'comment_mentions',
+  'parlor_messages',
+  'parlor_reactions',
+  'parlor_reads',
+  'friendships',
+  'user_games',
+  'notifications',
+  'game_requests',
+  'feature_requests',
+  'bug_reports',
+];
+
+const TRUNCATE = [
+  'bug_reports',
+  'comment_mentions',
+  'device_tokens',
+  'friendships',
+  'feature_requests',
+  'game_requests',
+  'games',
+  'group_games',
+  'group_members',
+  'groups',
+  'notifications',
+  'parlor_messages',
+  'parlor_reactions',
+  'parlor_reads',
+  'parlors',
+  'score_comments',
+  'score_likes',
+  'score_publications',
+  'scores',
+  'session',
+  'user_games',
+  'user_trophies',
+  'users',
+];
+
+const remoteConfig = {
+  user: process.env.REMOTE_PGUSER || process.env.PGUSER || process.env.DB_USER || 'postgres',
+  password: process.env.PGPASSWORD || process.env.DB_PASSWORD,
+  database: process.env.REMOTE_PGDATABASE || process.env.PGDATABASE || process.env.DB_DATABASE || 'thedailyscore',
+  host: process.env.REMOTE_PGHOST || '127.0.0.1',
+  port: Number(process.env.REMOTE_PGPORT || 5433),
+};
+
+const localConfig = {
+  user: process.env.DB_USER || 'postgres',
+  password: process.env.DB_PASSWORD || 'postgres',
+  database: process.env.DB_DATABASE || 'thedailyscore',
+  host: process.env.DB_HOST || 'localhost',
+  port: Number(process.env.DB_PORT || 5432),
+};
+
+if (!remoteConfig.password) {
+  console.error('Set PGPASSWORD (Cloud SQL) via Secret Manager, or DB_PASSWORD for both ends.');
+  process.exit(1);
+}
+
+const quoteIdent = (name) => `"${String(name).replace(/"/g, '""')}"`;
+
+const resetSerial = async (client, table, column) => {
+  const sequence = await client.query('SELECT pg_get_serial_sequence($1, $2) AS seq', [`public.${table}`, column]);
+  const seq = sequence.rows[0]?.seq;
+  if (!seq) return;
+  await client.query(
+    `SELECT setval($1::regclass, COALESCE((SELECT MAX(${quoteIdent(column)}) FROM ${quoteIdent(table)}), 1))`,
+    [seq]
+  );
+};
+
+const copyTable = async (remote, local, table) => {
+  const selected = await remote.query(`SELECT * FROM prod.${quoteIdent(table)}`);
+  if (!selected.rows.length) {
+    console.log(`  ${table}: 0`);
+    return 0;
+  }
+  const columns = Object.keys(selected.rows[0]);
+  const colSql = columns.map(quoteIdent).join(', ');
+  const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
+  const insert = `INSERT INTO ${quoteIdent(table)} (${colSql}) VALUES (${placeholders})`;
+  for (const row of selected.rows) {
+    await local.query(insert, columns.map((column) => row[column]));
+  }
+  console.log(`  ${table}: ${selected.rows.length}`);
+  return selected.rows.length;
+};
+
+const main = async () => {
+  const remote = new Client(remoteConfig);
+  const local = new Client(localConfig);
+  await remote.connect();
+  await local.connect();
+  try {
+    await remote.query('SET search_path TO prod, public');
+    await local.query('SET search_path TO public');
+    await local.query('BEGIN');
+    await local.query(`TRUNCATE TABLE ${TRUNCATE.map((table) => `public.${quoteIdent(table)}`).join(', ')} RESTART IDENTITY CASCADE`);
+    console.log('Copying prod → local public');
+    for (const table of TABLES) {
+      await copyTable(remote, local, table);
+    }
+    await resetSerial(local, 'users', 'user_id');
+    await resetSerial(local, 'scores', 'score_id');
+    await resetSerial(local, 'games', 'game_id');
+    await resetSerial(local, 'friendships', 'friendship_id');
+    await resetSerial(local, 'notifications', 'notification_id');
+    await resetSerial(local, 'score_comments', 'comment_id');
+    await resetSerial(local, 'bug_reports', 'bug_report_id');
+    await resetSerial(local, 'game_requests', 'request_id');
+    await resetSerial(local, 'feature_requests', 'feature_request_id');
+    await local.query('COMMIT');
+    const counts = await local.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM users) AS users,
+        (SELECT COUNT(*)::int FROM scores) AS scores,
+        (SELECT COUNT(*)::int FROM user_trophies) AS trophies
+    `);
+    console.log(counts.rows[0]);
+    console.log('Copied prod → local. user_trophies left empty — run npm run trophies:backfill');
+  } catch (err) {
+    try { await local.query('ROLLBACK'); } catch (_) { /* ignore */ }
+    throw err;
+  } finally {
+    await remote.end().catch(() => {});
+    await local.end().catch(() => {});
+  }
+};
+
+main().catch((err) => {
+  console.error(err.message || err);
+  process.exit(1);
+});

@@ -307,6 +307,22 @@ describe('BoardGlance', () => {
     expect(onScopeChange).toHaveBeenCalledWith('friends');
   });
 
+  test('highlights your podium row in metal and leaves off-podium You plain', async () => {
+    const user = userEvent.setup();
+    setDesktop(true);
+    renderGlance();
+    const cards = await screen.findByTestId('board-glance-cards');
+    const wordle = within(cards).getAllByRole('article').find((node) => node.textContent.includes('Wordle'));
+    const offPodiumYou = within(wordle).getByText('7.').closest('div.mt-auto');
+    expect(offPodiumYou).not.toHaveClass('bg-inset');
+    expect(offPodiumYou?.className || '').not.toMatch(/bg-trophy-/);
+
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    const friendsWordle = within(cards).getAllByRole('article').find((node) => node.textContent.includes('Wordle'));
+    const first = within(friendsWordle).getByRole('link', { name: /You/ });
+    expect(first.className).toMatch(/bg-trophy-gold/);
+  });
+
   test('shows a guest You row on this device without a public post link', async () => {
     setDesktop(true);
     fileGuestScore('Wordle 1,926 3/6', {

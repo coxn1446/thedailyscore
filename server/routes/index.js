@@ -7,6 +7,7 @@ const scoresRoutes = require('./scores');
 const feedRoutes = require('./feed');
 const profileRoutes = require('./profile');
 const gameRequestRoutes = require('./gameRequests');
+const featureRequestRoutes = require('./featureRequests');
 const deviceRoutes = require('./devices');
 const internalRoutes = require('./internal');
 const friendRoutes = require('./friends');
@@ -51,6 +52,7 @@ module.exports = () => {
   router.use('/feed', feedRoutes());
   router.use('/profile', profileRoutes());
   router.use('/game-requests', gameRequestRoutes());
+  router.use('/feature-requests', featureRequestRoutes());
   router.use('/devices', deviceRoutes());
   router.use('/internal', internalRoutes());
   router.use('/friends', friendRoutes());

@@ -14,6 +14,7 @@ import PublicProfile from './PublicProfile';
 import ScoreChart from './ScoreChart';
 import EditProfileModal from './EditProfileModal';
 import FriendsModal from './FriendsModal';
+import TrophyCase from './TrophyCase';
 import { guestStats } from '../../helpers/guestCache';
 import { selectUser, setUser } from '../../store/auth.reducer';
 
@@ -40,6 +41,7 @@ const ProfileDesk = () => {
   const user = useSelector(selectUser);
   const [span, setSpan] = useState('all');
   const [stats, setStats] = useState([]);
+  const [trophies, setTrophies] = useState([]);
   const [archived, setArchived] = useState([]);
   const [pendingId, setPendingId] = useState(null);
   const [archiveError, setArchiveError] = useState('');
@@ -54,7 +56,11 @@ const ProfileDesk = () => {
   useEffect(() => {
     if (guest) {
       setStats(guestStats(span));
-      const refresh = () => setStats(guestStats(span));
+      setTrophies([]);
+      const refresh = () => {
+        setStats(guestStats(span));
+        setTrophies([]);
+      };
       window.addEventListener(SCORE_POSTED, refresh);
       return () => window.removeEventListener(SCORE_POSTED, refresh);
     }
@@ -65,9 +71,13 @@ const ProfileDesk = () => {
           if (cancelled || !data?.user) return;
           dispatch(setUser(data.user));
           setStats(data.stats || []);
+          setTrophies(data.trophies || []);
         })
         .catch(() => {
-          if (!cancelled) setStats([]);
+          if (!cancelled) {
+            setStats([]);
+            setTrophies([]);
+          }
         });
     };
     load();
@@ -163,6 +173,7 @@ const ProfileDesk = () => {
             <button type="button" onClick={() => setFriendsOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
               {`Friends (${friendCount})`}
             </button>
+            <TrophyCase trophies={trophies} empty />
           </div>
 
           {archived.length ? (
