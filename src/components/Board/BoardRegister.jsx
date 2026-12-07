@@ -1,6 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import GameLogo from '../Brand/GameLogo';
+import { PlusMark } from '../Brand/Marks';
+import { gameHref } from '../../helpers/gameCatalog';
+import openGame from '../../helpers/openGame';
 import { formatBestGuesses, formatGuesses, formatScore, weightExplanation } from '../../helpers/scoreHelpers';
 import WeightTip from '../Groups/WeightTip';
 import { formatPuzzleDay } from '../../utils/relativeTime';
@@ -249,6 +252,9 @@ const AllTimeBoard = ({ entries, game, mark = 'All time' }) => {
   );
 };
 
+const playClass =
+  'ml-auto inline-flex shrink-0 items-center justify-center gap-space-xs bg-primary px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-on-primary hover:bg-secondary';
+
 const tabClass = (active) =>
   `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
     active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
@@ -265,12 +271,19 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
   const pointsWeek = showBoard && period === 'week' && board?.rank_basis !== 'guesses' && !fermiWeek;
   const allTimeBoard = showBoard && period === 'all';
   const mine = rankOf(standing, period);
+  const href = gameHref(board?.slug);
 
   return (
     <section data-testid="board-register" className="mt-space-lg max-w-measure">
       <div className="flex items-center gap-space-sm">
         <GameLogo slug={board?.slug} className="h-8 w-8" />
-        <h1 className="font-masthead text-headline-lg text-primary text-balance">{board?.name || 'Board'}</h1>
+        <h1 className="min-w-0 font-masthead text-headline-lg text-primary text-balance">{board?.name || 'Board'}</h1>
+        {href ? (
+          <a href={href} target="_blank" rel="noreferrer" onClick={openGame} className={playClass}>
+            Play Game
+            <PlusMark className="h-4 w-4" />
+          </a>
+        ) : null}
       </div>
       {mine != null ? (
         <p className="mt-space-sm font-mono text-body-md text-primary">{ordinal(mine)}</p>

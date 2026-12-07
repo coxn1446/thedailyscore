@@ -163,6 +163,8 @@ describe('Board', () => {
     expect(screen.queryByRole('button', { name: 'Add Friend' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Bea/ })[0]).toHaveAttribute('href', '/post/2');
     expect(screen.getByRole('link', { name: /400/ })).toHaveAttribute('href', '/post/2');
+    expect(screen.getByRole('link', { name: 'Play Game' })).toHaveAttribute('href', 'https://krillion.io');
+    expect(screen.getByRole('link', { name: 'Play Game' })).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('button', { name: 'Graphs' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
@@ -249,5 +251,18 @@ describe('Board', () => {
     expect(document.querySelector('img.portrait')).toHaveClass('shrink-0');
     await user.click(screen.getByRole('button', { name: 'How this average is calculated' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent('Multiplier 40%');
+  });
+
+  test('opens Play Game in the in-app browser on iOS', async () => {
+    const { Capacitor } = require('@capacitor/core');
+    const { Browser } = require('@capacitor/browser');
+    Capacitor.isNativePlatform.mockReturnValue(true);
+    Browser.open.mockClear();
+    fetchBoard.mockResolvedValue(payload);
+    const user = userEvent.setup();
+    renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=krillion');
+    await user.click(await screen.findByRole('link', { name: 'Play Game' }));
+    expect(Browser.open).toHaveBeenCalledWith({ url: 'https://krillion.io/' });
+    Capacitor.isNativePlatform.mockReturnValue(false);
   });
 });

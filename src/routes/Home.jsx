@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import PasteDesk from '../components/Home/PasteDesk';
 import BoardGlance from '../components/Home/BoardGlance';
 import ScoreFeed from '../components/Home/ScoreFeed';
 import { GAME_LINKS } from '../helpers/gameCatalog';
+import openGame from '../helpers/openGame';
 import {
   guestHomeGames,
   guestImportUserId,
@@ -47,14 +47,6 @@ const gamesFromPayload = (data) => {
   const games = listed.filter((game) => game.enabled).map((game) => bySlug.get(game.slug)).filter(Boolean);
   rememberHomeGames(games);
   return games;
-};
-
-const openGame = async (event) => {
-  if (!Capacitor.isNativePlatform()) return;
-  event.preventDefault();
-  const url = event.currentTarget.href;
-  const { Browser } = await import('@capacitor/browser');
-  await Browser.open({ url });
 };
 
 const Home = () => {
