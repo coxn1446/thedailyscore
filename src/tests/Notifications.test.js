@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Notifications from '../routes/Notifications';
 
 jest.mock('../helpers/notificationHelpers', () => ({
@@ -133,5 +134,33 @@ describe('Notifications', () => {
     expect(screen.getByText(/liked your Krillion #140/).closest('div.flex.flex-col')).not.toHaveClass('bg-inset');
     expect(markNotificationsRead).toHaveBeenCalled();
     expect(notifyNotificationsChanged).toHaveBeenCalled();
+  });
+
+  test('opens admin from a game request', async () => {
+    const user = userEvent.setup();
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 9,
+          kind: 'game_request',
+          created_at: new Date().toISOString(),
+          read: true,
+          actor: { user_id: 8, handle: 'bea', display_name: 'Bea', portrait_url: null },
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <Routes>
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/admin" element={<h1>Admin desk</h1>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/requested a game/)).toBeInTheDocument();
+    await user.click(screen.getByText(/requested a game/));
+    expect(await screen.findByRole('heading', { name: 'Admin desk' })).toBeInTheDocument();
   });
 });

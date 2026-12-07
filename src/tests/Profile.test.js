@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -456,45 +456,127 @@ describe('Profile bests', () => {
 
   test('lists a filed score in the game archive and can delete it', async () => {
     const user = userEvent.setup();
+    let archived = [
+      {
+        score_id: 9,
+        puzzle_number: 80,
+        score: 210,
+        guesses: null,
+        solved: true,
+        logged_at: '2026-09-27T15:00:00.000Z',
+        game: { slug: 'krillion', name: 'Krillion', rank_basis: 'score' },
+        groups: [{ group_id: 4, name: 'Monday desk' }],
+        options: [{ group_id: 4, name: 'Monday desk' }],
+      },
+    ];
     global.fetch = jest.fn(async (url, options = {}) => {
       if (String(url).includes('/api/scores/archive')) {
         return {
           ok: true,
-          json: async () => ({
-            scores: [
-              {
-                score_id: 9,
-                puzzle_number: 80,
-                score: 210,
-                guesses: null,
-                solved: true,
-                logged_at: '2026-09-27T15:00:00.000Z',
-                game: { slug: 'krillion', name: 'Krillion', rank_basis: 'score' },
-                groups: [{ group_id: 4, name: 'Monday desk' }],
-                options: [{ group_id: 4, name: 'Monday desk' }],
-              },
-            ],
-          }),
+          json: async () => ({ scores: archived }),
         };
       }
       if (String(url) === '/api/scores/9/groups' && options.method === 'PATCH') {
         return { ok: true, json: async () => ({ score_id: 9, groups: [] }) };
       }
       if (String(url) === '/api/scores/9' && options.method === 'DELETE') {
+        archived = [];
         return { ok: true, json: async () => ({ ok: true }) };
       }
       return { ok: true, json: async () => ({}) };
     });
 
-    renderSettings();
-    await user.click(screen.getByRole('button', { name: 'Game Archive' }));
-    expect(await screen.findByText('Krillion')).toBeInTheDocument();
-    expect(screen.getByText('210')).toBeInTheDocument();
+    renderProfile();
+    expect(await screen.findByText('Games')).toBeInTheDocument();
+    expect(await screen.findByText('210')).toBeInTheDocument();
+    expect(screen.getAllByText('Krillion').length).toBeGreaterThan(0);
     expect(screen.queryByRole('checkbox', { name: 'Monday desk' })).not.toBeInTheDocument();
+    const archiveSort = screen.getByRole('navigation', { name: 'Archive sort' });
+    const archiveGames = screen.getByRole('navigation', { name: 'Archive game' });
+    await user.click(within(archiveSort).getByRole('button', { name: 'Oldest' }));
+    expect(within(archiveSort).getByRole('button', { name: 'Oldest' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(archiveSort).getByRole('button', { name: 'Best' }));
+    expect(within(archiveSort).getByRole('button', { name: 'Best' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(archiveSort).getByRole('button', { name: 'Worst' })).toBeInTheDocument();
+    expect(within(archiveSort).queryByRole('button', { name: 'Result' })).not.toBeInTheDocument();
+    await user.click(within(archiveGames).getByRole('button', { name: 'Krillion' }));
+    expect(within(archiveGames).getByRole('button', { name: 'Krillion' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog', { name: 'Delete score' })).toHaveTextContent('The Daily Score');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('210')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete score' }));
     await waitFor(() => {
       expect(screen.queryByText('210')).not.toBeInTheDocument();
     });
+  });
+
+  test('shows featured trophies on the case and groups the rest', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url) => {
+      if (String(url).includes('/api/profile/games') || String(url).includes('/api/friends') || String(url).includes('/api/scores')) {
+        return { ok: true, json: async () => ({ games: [], friends: [], incoming: [], outgoing: [], scores: [] }) };
+      }
+      if (String(url).includes('/api/profile')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { user_id: 4, display_name: 'Will', handle: 'will' },
+            stats: [],
+            trophies: [
+              { trophy_id: 'day_games_bronze', title: 'Bronze Games in a Day', award_count: 2 },
+              { trophy_id: 'podium_gold', title: 'Gold Podium · Wordle', game_name: 'Wordle', game_slug: 'wordle', game_id: 1, award_count: 3 },
+              { trophy_id: 'week_streak_7', title: 'Seven Straight', award_count: 1 },
+              { trophy_id: 'filed_1', title: '1 Game Played', award_count: 1 },
+              { trophy_id: 'filed_10', title: '10 Games Played', award_count: 1 },
+              { trophy_id: 'game_filed_1', title: '1 Game · Krillion', game_name: 'Krillion', game_slug: 'krillion', game_id: 2, award_count: 1 },
+              { trophy_id: 'game_filed_10', title: '10 Games · Krillion', game_name: 'Krillion', game_slug: 'krillion', game_id: 2, award_count: 1 },
+              { trophy_id: 'new_high_gold', title: 'Gold New High · Krillion', game_name: 'Krillion', game_slug: 'krillion', game_id: 2, award_count: 1, awarded_at: '2026-12-06T00:00:00.000Z' },
+              { trophy_id: 'new_high_bronze', title: 'Bronze New High · Krillion', game_name: 'Krillion', game_slug: 'krillion', game_id: 2, award_count: 1 },
+              { trophy_id: 'first_filing', title: 'First Edition', award_count: 1 },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    renderProfile();
+    const marks = await screen.findByRole('navigation', { name: 'Marks' });
+    expect(marks.firstElementChild).toHaveClass('items-start');
+    expect(within(marks).getByRole('button', { name: 'Bronze Games in a Day' }).closest('div')).toHaveTextContent('2 wins');
+    expect(within(marks).getByRole('button', { name: 'Seven Straight' }).closest('.w-16')).toHaveTextContent('1 win');
+    expect(within(marks).getByRole('button', { name: '10 Games Played' }).closest('div')).not.toHaveTextContent('win');
+    expect(within(marks).getByRole('button', { name: '10 Games Played' })).toBeInTheDocument();
+    expect(within(marks).queryByRole('button', { name: '1 Game Played' })).not.toBeInTheDocument();
+    expect(within(marks).getByRole('button', { name: '10 Games · Krillion' })).toBeInTheDocument();
+    expect(within(marks).queryByRole('button', { name: '1 Game · Krillion' })).not.toBeInTheDocument();
+    const podium = screen.getByRole('navigation', { name: 'Podium' });
+    expect(podium.firstElementChild).toHaveClass('items-start');
+    expect(within(podium).getByRole('button', { name: 'Gold Podium · Wordle' }).closest('div')).toHaveTextContent('3 wins');
+    expect(screen.queryByRole('heading', { name: 'Games in a Day' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Gold Podium' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'All Trophies' }));
+    const dialog = screen.getByRole('dialog', { name: 'Trophies' });
+    expect(within(dialog).queryByRole('heading', { name: 'First Edition' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('heading', { name: 'Gold New High' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Krillion' })).toBeInTheDocument();
+    const gold = within(dialog).getByRole('button', { name: 'Gold New High · Krillion' });
+    const bronze = within(dialog).getByRole('button', { name: 'Bronze New High · Krillion' });
+    expect(gold.closest('div')).toHaveTextContent('1 win');
+    expect(within(dialog).getByRole('button', { name: '1 Game Played' }).closest('div')).not.toHaveTextContent('win');
+    expect(within(dialog).getByRole('button', { name: 'First Edition' }).closest('div')).not.toHaveTextContent('win');
+    expect(gold.closest('.overflow-x-auto')).toBe(bronze.closest('.overflow-x-auto'));
+    expect(gold.closest('.overflow-x-auto').querySelector('.flex')).toHaveClass('items-start');
+    const playedOnce = within(dialog).getByRole('button', { name: '1 Game Played' });
+    const playedTen = within(dialog).getByRole('button', { name: '10 Games Played' });
+    expect(playedOnce.closest('.overflow-x-auto')).toBe(playedTen.closest('.overflow-x-auto'));
+    const gameOnce = within(dialog).getByRole('button', { name: '1 Game · Krillion' });
+    const gameTen = within(dialog).getByRole('button', { name: '10 Games · Krillion' });
+    expect(gameOnce.closest('.overflow-x-auto')).toBe(gameTen.closest('.overflow-x-auto'));
+    expect(within(dialog).getByRole('heading', { name: 'Krillion' }).compareDocumentPosition(gameOnce) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(dialog).queryByText('2026-12-06')).not.toBeInTheDocument();
   });
 
   test('keeps notification toggles off the profile', async () => {
@@ -639,7 +721,7 @@ describe('Profile bests', () => {
     renderSettings(guestState);
     expect(screen.queryByRole('switch', { name: 'Notifications' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Game Archive' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Game Archive' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Night mode' }));
     expect(screen.getByRole('switch', { name: 'Night mode' })).toHaveAttribute('aria-checked', 'true');
     expect(global.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')).toBe(false);

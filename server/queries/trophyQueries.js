@@ -35,7 +35,21 @@ const listForUser = `
       MAX(ut.played_on) AS played_on
     FROM user_trophies ut
     WHERE ut.user_id = $1
-      AND ut.trophy_id = 'polyglot_5'
+      AND ut.trophy_id IN ('day_games_bronze', 'day_games_silver', 'day_games_gold')
+    GROUP BY ut.user_id, ut.trophy_id, ut.game_id
+  ),
+  weeks AS (
+    SELECT
+      ut.user_id,
+      ut.trophy_id,
+      ut.game_id,
+      COUNT(*)::int AS award_count,
+      MAX(ut.awarded_at) AS awarded_at,
+      (ARRAY_AGG(ut.source_score_id ORDER BY ut.awarded_at DESC))[1] AS source_score_id,
+      MAX(ut.played_on) AS played_on
+    FROM user_trophies ut
+    WHERE ut.user_id = $1
+      AND ut.trophy_id = 'week_streak_7'
     GROUP BY ut.user_id, ut.trophy_id, ut.game_id
   ),
   other AS (
@@ -53,13 +67,18 @@ const listForUser = `
         'podium_gold',
         'podium_silver',
         'podium_bronze',
-        'polyglot_5'
+        'day_games_bronze',
+        'day_games_silver',
+        'day_games_gold',
+        'week_streak_7'
       )
   ),
   combined AS (
     SELECT * FROM podium
     UNION ALL
     SELECT * FROM polyglot
+    UNION ALL
+    SELECT * FROM weeks
     UNION ALL
     SELECT * FROM other
   )
@@ -95,7 +114,21 @@ const listForUsers = `
       MAX(ut.played_on) AS played_on
     FROM user_trophies ut
     WHERE ut.user_id = ANY($1::int[])
-      AND ut.trophy_id = 'polyglot_5'
+      AND ut.trophy_id IN ('day_games_bronze', 'day_games_silver', 'day_games_gold')
+    GROUP BY ut.user_id, ut.trophy_id, ut.game_id
+  ),
+  weeks AS (
+    SELECT
+      ut.user_id,
+      ut.trophy_id,
+      ut.game_id,
+      COUNT(*)::int AS award_count,
+      MAX(ut.awarded_at) AS awarded_at,
+      (ARRAY_AGG(ut.source_score_id ORDER BY ut.awarded_at DESC))[1] AS source_score_id,
+      MAX(ut.played_on) AS played_on
+    FROM user_trophies ut
+    WHERE ut.user_id = ANY($1::int[])
+      AND ut.trophy_id = 'week_streak_7'
     GROUP BY ut.user_id, ut.trophy_id, ut.game_id
   ),
   other AS (
@@ -113,13 +146,18 @@ const listForUsers = `
         'podium_gold',
         'podium_silver',
         'podium_bronze',
-        'polyglot_5'
+        'day_games_bronze',
+        'day_games_silver',
+        'day_games_gold',
+        'week_streak_7'
       )
   ),
   combined AS (
     SELECT * FROM podium
     UNION ALL
     SELECT * FROM polyglot
+    UNION ALL
+    SELECT * FROM weeks
     UNION ALL
     SELECT * FROM other
   )
@@ -149,7 +187,15 @@ const insertOneShot = `
   INSERT INTO user_trophies (user_id, trophy_id, source_score_id, award_count, game_id)
   VALUES ($1, $2, $3, 1, $4)
   ON CONFLICT (user_id, trophy_id, (COALESCE(game_id, 0)))
-    WHERE trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+    WHERE trophy_id NOT IN (
+      'podium_gold',
+      'podium_silver',
+      'podium_bronze',
+      'day_games_bronze',
+      'day_games_silver',
+      'day_games_gold',
+      'week_streak_7'
+    )
   DO NOTHING
   RETURNING trophy_id, awarded_at, source_score_id, award_count, game_id, played_on
 `;
@@ -158,7 +204,15 @@ const upsertRepeatable = `
   INSERT INTO user_trophies (user_id, trophy_id, source_score_id, awarded_at, award_count, game_id)
   VALUES ($1, $2, $3, NOW(), 1, $4)
   ON CONFLICT (user_id, trophy_id, (COALESCE(game_id, 0)))
-    WHERE trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+    WHERE trophy_id NOT IN (
+      'podium_gold',
+      'podium_silver',
+      'podium_bronze',
+      'day_games_bronze',
+      'day_games_silver',
+      'day_games_gold',
+      'week_streak_7'
+    )
   DO UPDATE
   SET source_score_id = EXCLUDED.source_score_id,
       awarded_at = EXCLUDED.awarded_at,
@@ -170,7 +224,15 @@ const insertHistorical = `
   INSERT INTO user_trophies (user_id, trophy_id, source_score_id, awarded_at, award_count, game_id)
   VALUES ($1, $2, $3, $4, 1, $5)
   ON CONFLICT (user_id, trophy_id, (COALESCE(game_id, 0)))
-    WHERE trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+    WHERE trophy_id NOT IN (
+      'podium_gold',
+      'podium_silver',
+      'podium_bronze',
+      'day_games_bronze',
+      'day_games_silver',
+      'day_games_gold',
+      'week_streak_7'
+    )
   DO NOTHING
   RETURNING trophy_id, awarded_at, source_score_id, award_count, game_id, played_on
 `;
@@ -179,7 +241,15 @@ const upsertHistorical = `
   INSERT INTO user_trophies (user_id, trophy_id, source_score_id, awarded_at, award_count, game_id)
   VALUES ($1, $2, $3, $4, 1, $5)
   ON CONFLICT (user_id, trophy_id, (COALESCE(game_id, 0)))
-    WHERE trophy_id NOT IN ('podium_gold', 'podium_silver', 'podium_bronze')
+    WHERE trophy_id NOT IN (
+      'podium_gold',
+      'podium_silver',
+      'podium_bronze',
+      'day_games_bronze',
+      'day_games_silver',
+      'day_games_gold',
+      'week_streak_7'
+    )
   DO UPDATE
   SET source_score_id = EXCLUDED.source_score_id,
       awarded_at = EXCLUDED.awarded_at,
@@ -194,8 +264,10 @@ const listDayPeers = `
     s.score,
     s.guesses,
     s.solved,
+    s.hints,
     s.played_on::text AS played_on,
     s.category,
+    ga.slug,
     ga.rank_basis,
     ga.sort_direction,
     ga.guess_cap
@@ -206,16 +278,32 @@ const listDayPeers = `
     AND s.played_on = $2::date
     AND s.category = $3
     AND u.suspended = FALSE
+    AND (
+      $4::text IS NULL
+      OR ($4 = 'used' AND COALESCE(s.hints, 0) > 0)
+      OR ($4 = 'none' AND COALESCE(s.hints, 0) = 0)
+    )
 `;
 
 const deletePodiumForDay = `
   DELETE FROM user_trophies ut
-  USING scores s
-  WHERE ut.source_score_id = s.score_id
-    AND ut.game_id = $1
+  WHERE ut.game_id = $1
     AND ut.played_on = $2::date
-    AND s.category = $3
     AND ut.trophy_id IN ('podium_gold', 'podium_silver', 'podium_bronze')
+    AND (
+      ut.source_score_id IS NULL
+      OR EXISTS (
+        SELECT 1
+        FROM scores s
+        WHERE s.score_id = ut.source_score_id
+          AND s.category = $3
+          AND (
+            $4::text IS NULL
+            OR ($4 = 'used' AND COALESCE(s.hints, 0) > 0)
+            OR ($4 = 'none' AND COALESCE(s.hints, 0) = 0)
+          )
+      )
+    )
 `;
 
 const insertPodiumDay = `
@@ -232,21 +320,66 @@ const countScores = `
   WHERE user_id = $1
 `;
 
-const countScoresOnDay = `
+const countScoresForGame = `
   SELECT COUNT(*)::int AS count
   FROM scores
   WHERE user_id = $1
-    AND played_on = $2::date
+    AND game_id = $2
 `;
 
-const insertPolyglotDay = `
+const countScoresOnLocalDay = `
+  SELECT COUNT(*)::int AS count
+  FROM scores s
+  JOIN users u ON u.user_id = s.user_id
+  WHERE s.user_id = $1
+    AND (s.created_at AT TIME ZONE u.timezone)::date = $2::date
+`;
+
+const listFiledDays = `
+  SELECT DISTINCT (s.created_at AT TIME ZONE u.timezone)::date::text AS filed_on
+  FROM scores s
+  JOIN users u ON u.user_id = s.user_id
+  WHERE s.user_id = $1
+`;
+
+const insertWeekStreak = `
   INSERT INTO user_trophies (
     user_id, trophy_id, source_score_id, awarded_at, award_count, game_id, played_on
   )
-  VALUES ($1, 'polyglot_5', $2, COALESCE($3::timestamptz, NOW()), 1, NULL, $4::date)
-  ON CONFLICT (user_id, played_on) WHERE trophy_id = 'polyglot_5'
+  VALUES ($1, 'week_streak_7', $2, COALESCE($3::timestamptz, NOW()), 1, NULL, $4::date)
+  ON CONFLICT (user_id, trophy_id, played_on)
+    WHERE trophy_id = 'week_streak_7'
   DO NOTHING
   RETURNING trophy_id, awarded_at, source_score_id, award_count, game_id, played_on
+`;
+
+const deleteWeekStreak = `
+  DELETE FROM user_trophies
+  WHERE trophy_id = 'week_streak_7'
+`;
+
+const insertDayGame = `
+  INSERT INTO user_trophies (
+    user_id, trophy_id, source_score_id, awarded_at, award_count, game_id, played_on
+  )
+  VALUES ($1, $2, $3, COALESCE($4::timestamptz, NOW()), 1, NULL, $5::date)
+  ON CONFLICT (user_id, trophy_id, played_on)
+    WHERE trophy_id IN ('day_games_bronze', 'day_games_silver', 'day_games_gold')
+  DO NOTHING
+  RETURNING trophy_id, awarded_at, source_score_id, award_count, game_id, played_on
+`;
+
+const deleteDayGames = `
+  DELETE FROM user_trophies
+  WHERE trophy_id IN ('day_games_bronze', 'day_games_silver', 'day_games_gold', 'polyglot_5')
+`;
+
+const deleteVolume = `
+  DELETE FROM user_trophies
+  WHERE trophy_id IN (
+    'filed_1', 'filed_10', 'filed_100', 'filed_250', 'filed_1000',
+    'game_filed_1', 'game_filed_10', 'game_filed_100', 'game_filed_250', 'game_filed_1000'
+  )
 `;
 
 const listPlayedDays = `
@@ -285,8 +418,10 @@ const listBackfillScores = `
     s.guesses,
     s.solved,
     s.category,
+    s.hints,
     s.played_on::text AS played_on,
     s.created_at,
+    u.timezone,
     ga.slug,
     ga.name AS game_name,
     ga.rank_basis,
@@ -318,8 +453,14 @@ module.exports = {
   deletePodiumForDay,
   insertPodiumDay,
   countScores,
-  countScoresOnDay,
-  insertPolyglotDay,
+  countScoresForGame,
+  countScoresOnLocalDay,
+  listFiledDays,
+  insertWeekStreak,
+  deleteWeekStreak,
+  insertDayGame,
+  deleteDayGames,
+  deleteVolume,
   listPlayedDays,
   listSlugsOnDay,
   listEnabledSlugs,

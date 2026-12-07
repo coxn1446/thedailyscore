@@ -6,7 +6,6 @@ import toast from 'react-hot-toast';
 import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import GamePicker from '../Games/GamePicker';
-import GameArchive from './GameArchive';
 import { markAccountDeleted } from '../../helpers/accountDeleted';
 import { logout } from '../../helpers/authHelpers';
 import { ensurePushRegistration } from '../../helpers/pushRegistration';
@@ -44,7 +43,6 @@ export const SettingsDialog = ({
   onDelete,
   onSignOut,
   onGames,
-  onArchive,
   onClose,
 }) => {
   useEffect(() => {
@@ -90,9 +88,6 @@ export const SettingsDialog = ({
           <button type="button" onClick={onGames} className={`${ruleButtonClass} w-44 justify-center`}>
             Select Your Games
           </button>
-          <button type="button" onClick={onArchive} className={`${ruleButtonClass} w-44 justify-center`}>
-            Game Archive
-          </button>
           {account ? (
             <>
               <button type="button" onClick={onExport} className={`${ruleButtonClass} w-44 justify-center`}>
@@ -107,36 +102,6 @@ export const SettingsDialog = ({
             </>
           ) : null}
         </div>
-      </div>
-    </div>
-  );
-};
-
-export const GameArchiveDialog = ({ timeZone, onClose }) => {
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="game-archive-title"
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto border border-primary bg-background p-space-lg"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-space-md">
-          <h2 id="game-archive-title" className="font-masthead text-headline-md text-primary">Game Archive</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
-            <CloseMark />
-          </button>
-        </div>
-        <GameArchive timeZone={timeZone} />
       </div>
     </div>
   );
@@ -187,7 +152,6 @@ const SettingsMenu = ({ open, onClose }) => {
   const guest = !user?.user_id;
   const native = Capacitor.isNativePlatform();
   const [gamesOpen, setGamesOpen] = useState(false);
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notifyPending, setNotifyPending] = useState(false);
@@ -276,7 +240,7 @@ const SettingsMenu = ({ open, onClose }) => {
     if (!deleting) setConfirmingDelete(false);
   };
 
-  if (!open && !gamesOpen && !archiveOpen && !confirmingDelete) return null;
+  if (!open && !gamesOpen && !confirmingDelete) return null;
 
   return (
     <>
@@ -296,17 +260,10 @@ const SettingsMenu = ({ open, onClose }) => {
             setGamesOpen(true);
             onClose();
           }}
-          onArchive={() => {
-            setArchiveOpen(true);
-            onClose();
-          }}
           onClose={onClose}
         />
       ) : null}
       {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}
-      {archiveOpen ? (
-        <GameArchiveDialog timeZone={user?.timezone} onClose={() => setArchiveOpen(false)} />
-      ) : null}
       {confirmingDelete ? (
         <DeleteAccountDialog pending={deleting} onCancel={closeDelete} onConfirm={handleDelete} />
       ) : null}

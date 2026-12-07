@@ -31,7 +31,15 @@ module.exports = () => {
 
   router.get('/bugs', requireAuth, requireAdmin, async (req, res, next) => {
     try {
-      return res.json(await bugService.list());
+      return res.json(await bugService.list({ hidden: req.query?.hidden === '1' }));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/bugs/:bugReportId/hidden', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      return res.json(await adminService.setHidden('bug', req.params.bugReportId, req.body?.hidden));
     } catch (err) {
       return next(err);
     }
@@ -39,7 +47,15 @@ module.exports = () => {
 
   router.get('/requests', requireAuth, requireAdmin, async (req, res, next) => {
     try {
-      return res.json(await adminService.listRequests());
+      return res.json(await adminService.listRequests({ hidden: req.query?.hidden === '1' }));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/requests/:requestId/hidden', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      return res.json(await adminService.setHidden('game', req.params.requestId, req.body?.hidden));
     } catch (err) {
       return next(err);
     }
@@ -47,7 +63,15 @@ module.exports = () => {
 
   router.get('/features', requireAuth, requireAdmin, async (req, res, next) => {
     try {
-      return res.json(await adminService.listFeatures());
+      return res.json(await adminService.listFeatures({ hidden: req.query?.hidden === '1' }));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/features/:featureRequestId/hidden', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      return res.json(await adminService.setHidden('feature', req.params.featureRequestId, req.body?.hidden));
     } catch (err) {
       return next(err);
     }

@@ -30,6 +30,18 @@ module.exports = () => {
     }
   });
 
+  router.post('/trophies/week', async (req, res, next) => {
+    if (!cronAuthorized(req)) {
+      return res.status(401).json({ error: 'Not authorized' });
+    }
+    try {
+      const result = await trophyService.backfillWeekStreak();
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.post('/trophies/backfill', async (req, res, next) => {
     if (!cronAuthorized(req)) {
       return res.status(401).json({ error: 'Not authorized' });

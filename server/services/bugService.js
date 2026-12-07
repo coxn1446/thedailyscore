@@ -19,6 +19,11 @@ const file = async (userId, body = {}) => {
   if (!detail) detail = null;
   if (detail && detail.length > DETAIL_LIMIT) detail = detail.slice(0, DETAIL_LIMIT);
   const { rows } = await query(bugQueries.insertReport, [userId, message, detail]);
+  try {
+    await require('./notificationService').notifyStaff({ actorId: userId, kind: 'bug_report' });
+  } catch (err) {
+    console.error('Admin notice failed:', err.message);
+  }
   return {
     report: {
       bug_report_id: Number(rows[0].bug_report_id),
@@ -28,15 +33,16 @@ const file = async (userId, body = {}) => {
   };
 };
 
-const list = async () => {
+const list = async ({ hidden = false } = {}) => {
   if (!isDbHealthy()) httpError(503, DB_REQUIRED);
-  const listed = await query(bugQueries.listReports);
+  const listed = await query(bugQueries.listReports, [hidden === true]);
   return {
     reports: listed.rows.map((row) => ({
       bug_report_id: Number(row.bug_report_id),
       message: row.message,
       detail: row.detail || '',
       seen: row.seen === true || row.seen === 't',
+      hidden: row.hidden === true || row.hidden === 't',
       created_at: row.created_at ? new Date(row.created_at).toISOString() : null,
       handle: row.handle,
       display_name: row.display_name,

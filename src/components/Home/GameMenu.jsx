@@ -8,7 +8,7 @@ const CLOSE_OVERLAYS = 'ds:close-overlays';
 const linkClass =
   'inline-flex items-center gap-space-sm whitespace-nowrap font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
 
-const GameMenu = ({ games, filedSlugs = [], onOpen }) => {
+const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
@@ -49,16 +49,16 @@ const GameMenu = ({ games, filedSlugs = [], onOpen }) => {
   }, [open]);
 
   return (
-    <div>
+    <div className="min-w-0 flex-1">
       <button
         ref={buttonRef}
         type="button"
-        aria-label="Games"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex items-center border border-primary p-space-xs text-primary hover:bg-primary hover:text-on-primary"
+        className={buttonClassName}
       >
-        <PlusMark />
+        Play
+        <PlusMark className="h-4 w-4" />
       </button>
       {open ? createPortal(
         <nav

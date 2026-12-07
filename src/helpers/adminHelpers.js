@@ -2,11 +2,28 @@ import { apiJson } from './sessionClient';
 
 const request = (url, options = {}) => apiJson(url, options);
 
-export const fetchGameRequests = () => request('/api/admin/requests');
+const hiddenQuery = (hidden) => (hidden ? '?hidden=1' : '');
 
-export const fetchFeatureRequests = () => request('/api/admin/features');
+export const fetchGameRequests = (hidden = false) => request(`/api/admin/requests${hiddenQuery(hidden)}`);
 
-export const fetchBugReports = () => request('/api/admin/bugs');
+export const fetchFeatureRequests = (hidden = false) => request(`/api/admin/features${hiddenQuery(hidden)}`);
+
+export const fetchBugReports = (hidden = false) => request(`/api/admin/bugs${hiddenQuery(hidden)}`);
+
+export const setGameRequestHidden = (id, hidden) => request(`/api/admin/requests/${id}/hidden`, {
+  method: 'POST',
+  body: JSON.stringify({ hidden }),
+});
+
+export const setFeatureHidden = (id, hidden) => request(`/api/admin/features/${id}/hidden`, {
+  method: 'POST',
+  body: JSON.stringify({ hidden }),
+});
+
+export const setBugHidden = (id, hidden) => request(`/api/admin/bugs/${id}/hidden`, {
+  method: 'POST',
+  body: JSON.stringify({ hidden }),
+});
 
 export const fetchUnseenRequests = () => request('/api/admin/requests/unseen');
 

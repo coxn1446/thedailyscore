@@ -109,6 +109,10 @@ const Notifications = () => {
   };
 
   const openItem = (item) => {
+    if (item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report') {
+      navigate('/admin');
+      return;
+    }
     if (item.score_id) {
       navigate(`/post/${item.score_id}`);
       return;
@@ -136,7 +140,9 @@ const Notifications = () => {
         {(items || []).map((item) => {
           const when = relativeTime(item.created_at);
           const pending = item.kind === 'friend_request' && item.friendship_status === 'pending' && item.friendship_id;
+          const staff = item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report';
           const target = item.score_id
+            || staff
             || ((item.kind === 'friend_request' || item.kind === 'friend_accept') && item.actor?.handle);
           const faces = portraits(item);
           const unread = freshIds.has(item.notification_id);
@@ -187,6 +193,18 @@ const Notifications = () => {
                       {item.kind === 'friend_request' && item.friendship_status !== 'accepted' ? <>
                         <ActorLink actor={item.actor} />
                         {' sent a friend request.'}
+                      </> : null}
+                      {item.kind === 'game_request' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' requested a game.'}
+                      </> : null}
+                      {item.kind === 'feature_request' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' requested a feature.'}
+                      </> : null}
+                      {item.kind === 'bug_report' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' reported a bug.'}
                       </> : null}
                       </span>
                     </p>

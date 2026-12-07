@@ -31,14 +31,17 @@ Metaphor language: printer’s marks, colophons, newspaper seals, metal edition 
 | `first_filing` | Global | First Edition |
 | `daily_sweep` | Global | Full Desk |
 | `week_streak_7` | Global | Seven Straight |
-| `polyglot_5` | Per puzzle day | 5 Games Played Today |
+| `day_games_{bronze\|silver\|gold}` | Per local filing day | `{Metal} Games in a Day` |
+| `filed_{1\|10\|100\|250\|1000}` | Global, one-shot | `{n} Games Played` |
+| `game_filed_{1\|10\|100\|250\|1000}` | Per game, one-shot | `{n} Games · {Game}` |
 | `new_high_{gold\|silver\|bronze}` | Per game | `{Metal} New High · {Game}` |
 | `podium_{gold\|silver\|bronze}` | Per game | `{Metal} Podium · {Game}` |
 
 New High metal = personal place among the reader’s scores in that game (1 / 2 / 3).
-Podium metal = global daily rank for that game on one `played_on` (1 / 2 / 3); same-day posts demote or clear that day’s place. Songless podium is Top Hits only.
-5 Games Played Today is awarded on the fifth score filed for one puzzle day and stays on that post. A later day can earn it again.
-Case listings aggregate podium day-rows into `award_count` per `(trophy_id, game)`.
+Podium metal = global daily rank for that game on one `played_on` (1 / 2 / 3); same-day posts demote or clear that day’s place. Songless podium is Top Hits only. Redactle and Semantle podium uses that score’s hint board.
+Games in a Day is bronze at 3, silver at 5, and gold at 10 scores filed on the reader’s local day. Each metal stays on the post that crossed it.
+Games Played is a one-shot total, and the same thresholds exist per game. Each threshold stays on the post that crossed it.
+Case listings aggregate podium and day-game rows into `award_count` per `(trophy_id, game)`.
 
 ## Imagery
 
@@ -55,8 +58,9 @@ Global glyphs (silhouette-separated):
 
 - First Edition — edition `1` + carmine registration square
 - Full Desk — 2×2 filled desk grid, one carmine cell
-- Seven Straight — seven equal day ticks on a baseline; last tick carmine
-- 5 Games Played Today — quincunx (dice-five) of squares; center carmine
+- Seven Straight — seven equal day ticks on a baseline; last tick carmine. One seal per Monday week, on the post that filed the seventh day
+- Games in a Day — metal double rule and the numeral 3, 5, or 10
+- Games Played — ink numeral; per-game seals add the game logo above it
 
 Metal seals: metal double rule + kind band under the logo + `GameLogo`. Kind marks must stay distinct under a squint at feed size: solid peak ≠ solid steps.
 

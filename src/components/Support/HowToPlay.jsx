@@ -1,7 +1,6 @@
 import React from 'react';
-import { inkButtonClass } from '../Auth/AuthPageLayout';
-import { CopyMark, PlusMark } from '../Brand/Marks';
 import instagramLogo from '../../assets/instagram.png';
+import { CheckMark, CopyMark, PlusMark } from '../Brand/Marks';
 
 const calloutClass = 'border border-secondary bg-background px-space-sm py-space-xs font-sans text-caption text-primary';
 
@@ -13,6 +12,12 @@ const Note = ({ mark, children }) => (
     <span>{children}</span>
   </li>
 );
+
+const sampleButton =
+  'inline-flex items-center justify-center gap-space-xs bg-primary px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-on-primary';
+
+const quietButton =
+  'inline-flex items-center justify-center gap-space-xs bg-module px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-muted';
 
 const HowToPlay = () => (
   <figure className="mt-space-lg">
@@ -27,25 +32,20 @@ const HowToPlay = () => (
         <p className="px-space-sm py-space-md font-mono text-caption text-muted">
           copy and paste your score from any daily game here.
         </p>
-        <div className="flex items-center gap-space-md border-t border-border px-space-sm py-space-sm text-primary">
-          <span aria-hidden="true" className="inline-flex border border-primary p-space-xs">
-            <PlusMark className="h-4 w-4" />
-          </span>
-          <span aria-hidden="true">
-            <CopyMark className="h-4 w-4" />
-          </span>
-          <img src={instagramLogo} alt="" className="h-4 w-4 object-contain" />
-          <span className={`${inkButtonClass} ml-auto`}>Submit</span>
+        <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm text-primary">
+          <span className={`${sampleButton} min-w-0 flex-1`}>Play<PlusMark className="h-4 w-4" /></span>
+          <span className={`${quietButton} min-w-0 flex-1`}>Copy<CopyMark className="h-4 w-4" /></span>
+          <span className={`${sampleButton} min-w-0 flex-1`}>Submit<CheckMark className="h-4 w-4" /></span>
         </div>
       </div>
     </div>
     <ul className="mt-space-sm grid gap-space-sm">
-      <Note mark={<PlusMark className="h-4 w-4" />}>Opens a modal with links to games</Note>
-      <Note mark={<CopyMark className="h-4 w-4" />}>Copies your Daily Score to the Clipboard</Note>
+      <Note mark={<span className={sampleButton}>Play</span>}>Opens a modal with links to games</Note>
+      <Note mark={<span className={sampleButton}>Copy</span>}>Copies the scores you select</Note>
       <Note mark={<img src={instagramLogo} alt="" className="h-4 w-4 object-contain" />}>
         Shares your Daily Score to Instagram
       </Note>
-      <Note mark={<span className="bg-primary px-space-xs font-sans text-kicker font-bold uppercase tracking-kicker text-on-primary">Submit</span>}>
+      <Note mark={<span className={sampleButton}>Submit</span>}>
         Submit your score after pasting it from a daily game
       </Note>
     </ul>

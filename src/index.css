@@ -233,6 +233,11 @@ html.night [data-story='ink'] .semantle-logo {
   color: #fbf9f5;
 }
 
+html.capacitor-native,
+html.capacitor-native body {
+  touch-action: manipulation;
+}
+
 html,
 body,
 #root {

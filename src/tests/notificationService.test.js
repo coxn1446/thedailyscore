@@ -3,8 +3,14 @@ jest.mock('../../server/db', () => ({
   query: jest.fn(),
 }));
 
+jest.mock('../../server/services/pushService', () => ({
+  notifyAdminRequest: jest.fn().mockResolvedValue({ sent: 0 }),
+}));
+
 const { isDbHealthy, query } = require('../../server/db');
 const notificationQueries = require('../../server/queries/notificationQueries');
+const userQueries = require('../../server/queries/userQueries');
+const pushService = require('../../server/services/pushService');
 const notificationService = require('../../server/services/notificationService');
 
 describe('notification service', () => {
@@ -143,5 +149,25 @@ describe('notification service', () => {
     });
     expect(listed.notifications[1].kind).toBe('comment');
     expect(notificationService.unreadGroups(rows)).toBe(2);
+  });
+
+  test('notifies other admins about a game request', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [{ user_id: 4, handle: 'ada', display_name: 'Ada' }] })
+      .mockResolvedValueOnce({ rows: [{ user_id: 4 }, { user_id: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ notification_id: 9 }] });
+    const saved = await notificationService.notifyStaff({ actorId: 4, kind: 'game_request' });
+    expect(saved).toEqual({ notified: 1 });
+    expect(query).toHaveBeenCalledWith(userQueries.findById, [4]);
+    expect(query).toHaveBeenCalledWith(userQueries.listAdminIds);
+    expect(query).toHaveBeenCalledWith(
+      notificationQueries.insertNotification,
+      [1, 4, 'game_request', null, null, null]
+    );
+    expect(pushService.notifyAdminRequest).toHaveBeenCalledWith({
+      adminIds: [1],
+      actor: expect.objectContaining({ handle: 'ada' }),
+      kind: 'game_request',
+    });
   });
 });

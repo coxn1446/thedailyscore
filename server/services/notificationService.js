@@ -1,8 +1,19 @@
 const { isDbHealthy, query } = require('../db');
 const notificationQueries = require('../queries/notificationQueries');
+const userQueries = require('../queries/userQueries');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
-const KINDS = new Set(['like', 'comment', 'friend_request', 'mention', 'friend_accept']);
+const KINDS = new Set([
+  'like',
+  'comment',
+  'friend_request',
+  'mention',
+  'friend_accept',
+  'game_request',
+  'feature_request',
+  'bug_report',
+]);
+const STAFF_KINDS = new Set(['game_request', 'feature_request', 'bug_report']);
 const LIST_LIMIT = 50;
 const NAMED_ACTORS = 2;
 
@@ -168,8 +179,29 @@ const markRead = async (userId) => {
   return { count: 0 };
 };
 
+const notifyStaff = async ({ actorId, kind }) => {
+  requireDb();
+  if (!STAFF_KINDS.has(kind) || !actorId) return { notified: 0 };
+  const actor = await query(userQueries.findById, [actorId]);
+  const admins = await query(userQueries.listAdminIds);
+  const recipients = admins.rows
+    .map((row) => Number(row.user_id))
+    .filter((id) => Number.isInteger(id) && id > 0 && id !== Number(actorId));
+  for (const userId of recipients) {
+    await record({ userId, actorId, kind });
+  }
+  const pushService = require('./pushService');
+  await pushService.notifyAdminRequest({
+    adminIds: recipients,
+    actor: actor.rows[0] || null,
+    kind,
+  });
+  return { notified: recipients.length };
+};
+
 module.exports = {
   record,
+  notifyStaff,
   list,
   unreadCount,
   markRead,

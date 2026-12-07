@@ -15,15 +15,18 @@ const requireDb = () => {
   if (!isDbHealthy()) httpError(503, DB_REQUIRED);
 };
 
-const listRequests = async () => {
+const flagged = (value) => value === true || value === 't';
+
+const listRequests = async ({ hidden = false } = {}) => {
   requireDb();
-  const listed = await query(gameRequestQueries.listRequests);
+  const listed = await query(gameRequestQueries.listRequests, [hidden === true]);
   return {
     requests: listed.rows.map((row) => ({
       request_id: Number(row.request_id),
       game_name: row.game_name,
       note: row.note || '',
-      seen: row.seen === true || row.seen === 't',
+      seen: flagged(row.seen),
+      hidden: flagged(row.hidden),
       created_at: row.created_at ? new Date(row.created_at).toISOString() : null,
       handle: row.handle,
       display_name: row.display_name,
@@ -31,19 +34,34 @@ const listRequests = async () => {
   };
 };
 
-const listFeatures = async () => {
+const listFeatures = async ({ hidden = false } = {}) => {
   requireDb();
-  const listed = await query(featureRequestQueries.listRequests);
+  const listed = await query(featureRequestQueries.listRequests, [hidden === true]);
   return {
     features: listed.rows.map((row) => ({
       feature_request_id: Number(row.feature_request_id),
       body: row.body,
-      seen: row.seen === true || row.seen === 't',
+      seen: flagged(row.seen),
+      hidden: flagged(row.hidden),
       created_at: row.created_at ? new Date(row.created_at).toISOString() : null,
       handle: row.handle,
       display_name: row.display_name,
     })),
   };
+};
+
+const setHidden = async (kind, id, hidden) => {
+  requireDb();
+  const requestId = Number(id);
+  if (!Number.isInteger(requestId) || requestId <= 0) httpError(400, 'Request not found');
+  const sql = kind === 'feature'
+    ? featureRequestQueries.setHidden
+    : kind === 'bug'
+      ? bugQueries.setHidden
+      : gameRequestQueries.setHidden;
+  const { rows } = await query(sql, [requestId, hidden === true]);
+  if (!rows[0]) httpError(404, 'Request not found');
+  return { hidden: flagged(rows[0].hidden) };
 };
 
 const unseenCount = async () => {
@@ -68,4 +86,4 @@ const markSeen = async () => {
   return { count: 0 };
 };
 
-module.exports = { listRequests, listFeatures, unseenCount, markSeen };
+module.exports = { listRequests, listFeatures, unseenCount, markSeen, setHidden };

@@ -11,9 +11,9 @@ import { completeNativeOAuthSessionHandoff, fetchCurrentUser } from '../helpers/
 import { onSessionLost } from '../helpers/sessionClient';
 import { needsHandle, needsPolicy } from '../helpers/identity';
 import { pathFromIncomingAppUrl, stripOAuthHandoffFromInternalPath } from '../utils/dailyScoreAppUrl';
+import { safeInternalPath } from '../utils/internalPath';
 import { signedOutLoginTarget } from '../helpers/accountDeleted';
 import { notifyLoginRequired } from '../helpers/loginRequired';
-import { safeInternalPath } from '../utils/internalPath';
 import PolicyAcceptanceDialog from './Auth/PolicyAcceptanceDialog';
 import ContentArea from './Layout/ContentArea';
 import Loading from './Loading/Loading';
@@ -183,6 +183,32 @@ const App = () => {
       handle?.remove?.();
     };
   }, [dispatch, navigate]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+    let removed = false;
+    let handle = null;
+
+    (async () => {
+      try {
+        const { PushNotifications } = await import('@capacitor/push-notifications');
+        const listener = await PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
+          const path = safeInternalPath(event?.notification?.data?.path);
+          if (!path) return;
+          navigate(path);
+        });
+        if (removed) listener.remove();
+        else handle = listener;
+      } catch {
+        /* push plugin unavailable outside native builds */
+      }
+    })();
+
+    return () => {
+      removed = true;
+      handle?.remove?.();
+    };
+  }, [navigate]);
 
   return (
     <>

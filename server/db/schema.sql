@@ -264,6 +264,7 @@ CREATE TABLE IF NOT EXISTS game_requests (
   game_name VARCHAR(80) NOT NULL,
   note TEXT,
   seen BOOLEAN NOT NULL DEFAULT FALSE,
+  hidden BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -379,13 +380,22 @@ CREATE TABLE IF NOT EXISTS notifications (
   notification_id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
   actor_id INTEGER REFERENCES users (user_id) ON DELETE SET NULL,
-  kind VARCHAR(16) NOT NULL,
+  kind VARCHAR(32) NOT NULL,
   score_id INTEGER REFERENCES scores (score_id) ON DELETE CASCADE,
   friendship_id INTEGER REFERENCES friendships (friendship_id) ON DELETE CASCADE,
   comment_id INTEGER REFERENCES score_comments (comment_id) ON DELETE CASCADE,
   read_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT notifications_kind_check CHECK (kind IN ('like', 'comment', 'friend_request', 'mention', 'friend_accept'))
+  CONSTRAINT notifications_kind_check CHECK (kind IN (
+    'like',
+    'comment',
+    'friend_request',
+    'mention',
+    'friend_accept',
+    'game_request',
+    'feature_request',
+    'bug_report'
+  ))
 );
 
 CREATE INDEX IF NOT EXISTS notifications_user_created_idx
@@ -411,6 +421,7 @@ CREATE TABLE IF NOT EXISTS bug_reports (
   message TEXT NOT NULL,
   detail TEXT,
   seen BOOLEAN NOT NULL DEFAULT FALSE,
+  hidden BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -422,15 +433,16 @@ CREATE TABLE IF NOT EXISTS feature_requests (
   user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
   body TEXT NOT NULL,
   seen BOOLEAN NOT NULL DEFAULT FALSE,
+  hidden BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS feature_requests_user_idx ON feature_requests (user_id);
 
 -- Permanent trophy awards for signed-in readers.
--- Global trophies keep game_id null. New High is per game + metal.
+-- Global trophies keep game_id null. New High and per-game volume set game_id.
 -- Podium is one place per reader per game per day (played_on) and can demote.
--- polyglot_5 is the fifth score of a puzzle day and stays on that score.
+-- Day-game metals are one row per reader per local filing day.
 CREATE TABLE IF NOT EXISTS user_trophies (
   user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
   trophy_id VARCHAR(32) NOT NULL,
@@ -444,7 +456,19 @@ CREATE TABLE IF NOT EXISTS user_trophies (
       'first_filing',
       'daily_sweep',
       'week_streak_7',
-      'polyglot_5',
+      'day_games_bronze',
+      'day_games_silver',
+      'day_games_gold',
+      'filed_1',
+      'filed_10',
+      'filed_100',
+      'filed_250',
+      'filed_1000',
+      'game_filed_1',
+      'game_filed_10',
+      'game_filed_100',
+      'game_filed_250',
+      'game_filed_1000',
       'new_high_gold',
       'new_high_silver',
       'new_high_bronze',
@@ -455,7 +479,19 @@ CREATE TABLE IF NOT EXISTS user_trophies (
   ),
   CONSTRAINT user_trophies_game_scope_check CHECK (
     (
-      trophy_id IN ('first_filing', 'daily_sweep', 'week_streak_7', 'polyglot_5')
+      trophy_id IN (
+        'first_filing',
+        'daily_sweep',
+        'week_streak_7',
+        'day_games_bronze',
+        'day_games_silver',
+        'day_games_gold',
+        'filed_1',
+        'filed_10',
+        'filed_100',
+        'filed_250',
+        'filed_1000'
+      )
       AND game_id IS NULL
     )
     OR (
@@ -465,7 +501,12 @@ CREATE TABLE IF NOT EXISTS user_trophies (
         'new_high_bronze',
         'podium_gold',
         'podium_silver',
-        'podium_bronze'
+        'podium_bronze',
+        'game_filed_1',
+        'game_filed_10',
+        'game_filed_100',
+        'game_filed_250',
+        'game_filed_1000'
       )
       AND game_id IS NOT NULL
     )
@@ -477,7 +518,12 @@ CREATE TABLE IF NOT EXISTS user_trophies (
       AND game_id IS NOT NULL
     )
     OR (
-      trophy_id = 'polyglot_5'
+      trophy_id IN ('day_games_bronze', 'day_games_silver', 'day_games_gold')
+      AND played_on IS NOT NULL
+      AND game_id IS NULL
+    )
+    OR (
+      trophy_id = 'week_streak_7'
       AND played_on IS NOT NULL
       AND game_id IS NULL
     )
@@ -486,7 +532,10 @@ CREATE TABLE IF NOT EXISTS user_trophies (
         'podium_gold',
         'podium_silver',
         'podium_bronze',
-        'polyglot_5'
+        'day_games_bronze',
+        'day_games_silver',
+        'day_games_gold',
+        'week_streak_7'
       )
       AND played_on IS NULL
     )
@@ -500,16 +549,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_user_trophy_game_uidx
     'podium_gold',
     'podium_silver',
     'podium_bronze',
-    'polyglot_5'
+    'day_games_bronze',
+    'day_games_silver',
+    'day_games_gold',
+    'week_streak_7'
   );
+
+CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_week_streak_uidx
+  ON user_trophies (user_id, trophy_id, played_on)
+  WHERE trophy_id = 'week_streak_7';
 
 CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_podium_day_uidx
   ON user_trophies (user_id, game_id, played_on)
   WHERE trophy_id IN ('podium_gold', 'podium_silver', 'podium_bronze');
 
-CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_polyglot_day_uidx
-  ON user_trophies (user_id, played_on)
-  WHERE trophy_id = 'polyglot_5';
+CREATE UNIQUE INDEX IF NOT EXISTS user_trophies_day_games_uidx
+  ON user_trophies (user_id, trophy_id, played_on)
+  WHERE trophy_id IN ('day_games_bronze', 'day_games_silver', 'day_games_gold');
 
 CREATE INDEX IF NOT EXISTS user_trophies_user_awarded_idx
   ON user_trophies (user_id, awarded_at DESC);

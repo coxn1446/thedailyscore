@@ -28,7 +28,7 @@ describe('adminService', () => {
       }],
     });
     const payload = await adminService.listRequests();
-    expect(query).toHaveBeenCalledWith(gameRequestQueries.listRequests);
+    expect(query).toHaveBeenCalledWith(gameRequestQueries.listRequests, [false]);
     expect(payload.requests[0]).toMatchObject({
       request_id: 3,
       game_name: 'Quordle',
@@ -51,7 +51,7 @@ describe('adminService', () => {
       }],
     });
     const payload = await adminService.listFeatures();
-    expect(query).toHaveBeenCalledWith(featureRequestQueries.listRequests);
+    expect(query).toHaveBeenCalledWith(featureRequestQueries.listRequests, [false]);
     expect(payload.features[0]).toMatchObject({
       feature_request_id: 8,
       body: 'Night charts',
@@ -78,5 +78,12 @@ describe('adminService', () => {
     expect(query).toHaveBeenCalledWith(gameRequestQueries.markSeen);
     expect(query).toHaveBeenCalledWith(bugQueries.markSeen);
     expect(query).toHaveBeenCalledWith(featureRequestQueries.markSeen);
+  });
+
+  test('hides a feature request', async () => {
+    query.mockResolvedValue({ rows: [{ hidden: true }] });
+    const saved = await adminService.setHidden('feature', 8, true);
+    expect(saved).toEqual({ hidden: true });
+    expect(query).toHaveBeenCalledWith(featureRequestQueries.setHidden, [8, true]);
   });
 });

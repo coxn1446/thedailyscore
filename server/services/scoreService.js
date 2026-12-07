@@ -312,6 +312,9 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
           score_id: posted.score_id,
         },
         historySansCurrent: saved.history.filter((row) => Number(row.score_id) !== Number(saved.row.score_id)),
+        timezone,
+        hints: parsed.hints,
+        now,
       });
     } catch (err) {
       console.error('Trophy award failed:', err.message);

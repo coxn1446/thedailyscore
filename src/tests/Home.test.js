@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -79,6 +79,8 @@ describe('Home paste desk', () => {
       }
       return { ok: true, status: 200, json: async () => ({}) };
     });
+    toast.success.mockClear();
+    toast.error.mockClear();
   });
 
   test('starts empty, previews, posts, and edits back', async () => {
@@ -252,12 +254,13 @@ describe('Home paste desk', () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Rank 1');
     });
+    expect(toast.success).not.toHaveBeenCalledWith('Saved');
     expect(screen.getByLabelText('Result')).toHaveValue('');
     expect(screen.queryByText('Rank 1')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Share to Instagram' })).not.toBeInTheDocument();
   });
 
-  test('opens the Instagram story modal beside copy on iOS', async () => {
+  test('opens the Instagram story inside the copy dialog on iOS', async () => {
     const { Capacitor } = require('@capacitor/core');
     Capacitor.isNativePlatform.mockReturnValue(true);
     Capacitor.getPlatform.mockReturnValue('ios');
@@ -266,33 +269,41 @@ describe('Home paste desk', () => {
       if (String(url).includes('/api/scores/recap')) {
         return { ok: true, json: async () => ({ period: 'today', on: '2026-11-16', games: [{ slug: 'krillion', name: 'Krillion', line: '355', rank: 1 }] }) };
       }
+      if (String(url).includes('/api/scores/today')) {
+        return { ok: true, json: async () => ({ on: '2026-11-16', scores: [{ slug: 'krillion', name: 'Krillion', rank_basis: 'score', score: 355, solved: true }] }) };
+      }
       return { ok: true, json: async () => ({ scores: [] }) };
     });
-    renderHome();
-    const share = screen.getByRole('button', { name: 'Share to Instagram' });
-    expect(share).not.toHaveTextContent('Share to');
+    renderHome(reader);
+    expect(screen.queryByRole('button', { name: 'Share to Instagram' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass('bg-module'));
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Copy' });
+    const share = within(dialog).getByRole('button', { name: 'Share to Instagram' });
     expect(share.querySelector('img')).toBeTruthy();
-    await user.click(share);
-    const dialog = await screen.findByRole('dialog', { name: 'Share to Instagram' });
-    expect(dialog).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Paper' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'This week' })).toBeInTheDocument();
-    expect(screen.getByText('thedailyscore.site')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Share to Instagram' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Paper' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'This week' })).toBeInTheDocument();
+    expect(within(dialog).getByText('thedailyscore.site')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Copy' })).not.toBeInTheDocument();
   });
 
   test('shows the paste form and opens games from the action button', async () => {
     const user = userEvent.setup();
     renderHome();
     expect(screen.getByRole('heading', { name: 'What did you play today?' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Copy Today's Score" })).not.toHaveTextContent("Copy Today's Score");
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy' })).toHaveClass('bg-module');
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveClass('bg-module');
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(toast.error).toHaveBeenCalledWith('Nothing filed today.');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(toast.error).toHaveBeenCalledWith('Paste a result.');
     expect(screen.queryByRole('button', { name: 'Share to Instagram' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('gazette')).not.toBeInTheDocument();
     expect(screen.queryByText('Today on The Daily Score')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Games' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Games' }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
     const games = await screen.findByRole('navigation', { name: 'Games' });
     expect(document.body.contains(games)).toBe(true);
     expect(screen.getByTestId('desk-home').contains(games)).toBe(false);
@@ -314,6 +325,7 @@ describe('Home paste desk', () => {
         ['MedRare', 'https://medrare.io/'],
         ['Blird', 'https://app.academy.allaboutbirds.org/blird'],
         ['Krillion (NYC)', 'https://www.newyorkcillion.com/'],
+        ['Songless', 'https://lessgames.com/songless'],
       ]);
     });
   });
@@ -327,7 +339,7 @@ describe('Home paste desk', () => {
     global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ scores: [] }) });
     const user = userEvent.setup();
     renderHome({ user_id: 4, handle: 'ada' });
-    await user.click(screen.getByRole('button', { name: 'Games' }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
     await user.click(await screen.findByRole('link', { name: 'Krillion' }));
     expect(Browser.open).toHaveBeenCalledWith({ url: 'https://krillion.io/' });
   });
@@ -363,7 +375,7 @@ describe('Home paste desk', () => {
       }),
     });
 
-    await user.click(screen.getByRole('button', { name: 'Games' }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
     expect(await screen.findByRole('link', { name: 'Krillion' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Wordle' })).not.toBeInTheDocument();
     expect(JSON.parse(sessionStorage.getItem('ds:home-games'))).not.toContain('wordle');
@@ -382,7 +394,7 @@ describe('Home paste desk', () => {
 
     const user = userEvent.setup();
     renderHome({ user_id: 4, handle: 'ada' });
-    await user.click(screen.getByRole('button', { name: 'Games' }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
     expect(screen.getByRole('link', { name: 'Krillion' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Wordle' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Map Tap' })).not.toBeInTheDocument();
@@ -416,24 +428,35 @@ describe('Home paste desk', () => {
       ok: true,
       json: async () => ({
         on: '2026-09-30',
-        scores: [{ slug: 'wordle', name: 'Wordle', rank_basis: 'guesses', guesses: 3, solved: true, score: null }],
+        scores: [
+          { slug: 'wordle', name: 'Wordle', rank_basis: 'guesses', guesses: 3, solved: true, score: null },
+          { slug: 'krillion', name: 'Krillion', rank_basis: 'score', score: 355, solved: true },
+        ],
       }),
     });
 
     const view = renderHome(reader);
-    await user.click(screen.getByRole('button', { name: "Copy Today's Score" }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass('bg-module'));
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Copy' });
+    await user.click(within(dialog).getByRole('checkbox', { name: /Krillion/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Copy' }));
     await waitFor(() => {
       expect(copied).toBe(
         'The Daily Score | Sep 30, 2026\n\nWordle\n3/6\n\n.https://thedailyscore.site.'
       );
     });
     expect(toast.success).toHaveBeenCalledWith('Copied');
+    expect(screen.queryByRole('dialog', { name: 'Copy' })).not.toBeInTheDocument();
 
     document.execCommand = jest.fn(() => false);
-    await user.click(screen.getByRole('button', { name: "Copy Today's Score" }));
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    const again = await screen.findByRole('dialog', { name: 'Copy' });
+    await user.click(within(again).getByRole('button', { name: 'Copy' }));
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Could not copy');
     });
+    expect(screen.getByRole('dialog', { name: 'Copy' })).toBeInTheDocument();
 
     document.execCommand = jest.fn(() => true);
     global.fetch.mockResolvedValue({ ok: true, json: async () => ({ on: '2026-09-30', scores: [] }) });
@@ -442,10 +465,10 @@ describe('Home paste desk', () => {
     await waitFor(() => {
       expect(global.fetch.mock.calls.filter((call) => String(call[0]).includes('/api/scores/today')).length).toBeGreaterThan(1);
     });
-    await user.click(screen.getByRole('button', { name: "Copy Today's Score" }));
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Nothing filed today.');
-    });
+    const quiet = screen.getByRole('button', { name: 'Copy' });
+    expect(quiet).toHaveClass('bg-module');
+    await user.click(quiet);
+    expect(toast.error).toHaveBeenCalledWith('Nothing filed today.');
     expect(document.execCommand).not.toHaveBeenCalled();
     delete document.execCommand;
   });

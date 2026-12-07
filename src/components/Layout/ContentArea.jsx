@@ -62,7 +62,7 @@ const ContentArea = ({ children }) => {
   return (
     <div data-testid="content-pane" className="app-shell bg-background">
       <Masthead />
-      <main className={`flex min-h-0 flex-1 flex-col px-margin py-space-lg md:px-margin-desktop ${fill ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+      <main className={`flex min-h-0 w-full min-w-0 flex-1 flex-col px-margin py-space-lg md:px-margin-desktop ${fill ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}>
         <div className={fill ? 'flex h-full min-h-0 flex-col' : undefined}>{children}</div>
       </main>
       <MobileTabBar />

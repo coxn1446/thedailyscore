@@ -27,7 +27,7 @@ const tabClass = (active) =>
     active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
   }`;
 
-const StoryShare = ({ onClose }) => {
+const StoryShare = ({ onClose, embedded = false }) => {
   const signedIn = useSelector(selectIsAuthenticated);
   const [period, setPeriod] = useState('today');
   const [style, setStyle] = useState('paper');
@@ -77,22 +77,17 @@ const StoryShare = ({ onClose }) => {
     }
   };
 
-  const dialog = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-inset px-margin py-space-lg" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Share to Instagram"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
-        onClick={(event) => event.stopPropagation()}
-      >
+  const controls = (
+    <>
+      {embedded ? null : (
         <div className="flex items-start justify-between gap-space-md">
           <h2 className="font-masthead text-headline-md text-primary">Share to Instagram</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
             <CloseMark />
           </button>
         </div>
-        <nav aria-label="Score template" className="mt-space-lg flex gap-space-lg">
+      )}
+      <nav aria-label="Score template" className={`${embedded ? '' : 'mt-space-lg '}flex gap-space-lg`}>
           {PERIODS.map((item) => (
             <button
               key={item.id}
@@ -143,10 +138,27 @@ const StoryShare = ({ onClose }) => {
           )}
           <p className="mt-space-lg font-sans text-body-md">{spec.footer}</p>
         </div>
-        <button type="button" disabled={pending} onClick={share} className={`${inkButtonClass} mt-space-md`}>
-          <img src={instagramLogo} alt="" className="mr-space-sm h-4 w-4 object-contain" />
-          Share to Instagram
-        </button>
+      <button type="button" disabled={pending} onClick={share} className={`${inkButtonClass} mt-space-md`}>
+        <img src={instagramLogo} alt="" className="mr-space-sm h-4 w-4 object-contain" />
+        Share to Instagram
+      </button>
+    </>
+  );
+
+  if (embedded) {
+    return <div className="mt-space-lg border-t border-border pt-space-lg">{controls}</div>;
+  }
+
+  const dialog = (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-inset px-margin py-space-lg" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Share to Instagram"
+        className="w-full max-w-md border border-primary bg-background p-space-lg"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {controls}
       </div>
     </div>
   );

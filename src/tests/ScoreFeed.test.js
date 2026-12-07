@@ -286,6 +286,9 @@ describe('ScoreFeed', () => {
       reducer: rootReducer,
       preloadedState: { auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false } },
     });
+    const scrollTo = jest.fn();
+    const previousScrollTo = Element.prototype.scrollTo;
+    Element.prototype.scrollTo = scrollTo;
     render(
       <Provider store={store}>
         <MemoryRouter initialEntries={['/post/3']}>
@@ -298,9 +301,71 @@ describe('ScoreFeed', () => {
     const field = await screen.findByLabelText('Comment');
     await user.click(field);
     await user.type(field, 'sharp');
+    scrollTo.mockClear();
     await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('sharp')).toBeInTheDocument();
     expect(field).toHaveFocus();
+    await waitFor(() => {
+      expect(scrollTo).toHaveBeenCalled();
+    });
+    Element.prototype.scrollTo = previousScrollTo;
+  });
+
+  test('removes a chosen GIF and leaves posted pictures on the left', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      const path = String(url);
+      if (path.includes('/api/gifs')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            gifs: [{ id: '1', url: 'https://media.giphy.com/a.gif', preview_url: 'https://media.giphy.com/a.gif', title: 'Cat' }],
+          }),
+        };
+      }
+      if (path.includes('/api/uploads/gif') && options.method === 'POST') {
+        return { ok: true, status: 200, json: async () => ({ media: { media_url: '/uploads/a.gif' } }) };
+      }
+      if (path.endsWith('/comments')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            comments: [{
+              comment_id: 1,
+              body: 'sharp',
+              image_url: '/uploads/posted.gif',
+              user: { user_id: 8, display_name: 'Bea' },
+            }],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: { auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false } },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/post/3']}>
+          <div className="flex h-96 flex-col">
+            <ScoreCard post={post} viewerId={4} detail onChange={() => {}} />
+          </div>
+        </MemoryRouter>
+      </Provider>
+    );
+    const picture = await screen.findByRole('img', { name: 'Picture' });
+    expect(picture.className).toContain('object-left');
+    expect(picture.className.split(' ')).not.toContain('w-full');
+    await user.click(screen.getByRole('button', { name: 'GIF' }));
+    await user.click(await screen.findByRole('button', { name: 'Cat' }));
+    expect(await screen.findByRole('button', { name: 'Remove GIF' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Preview' }).className).toContain('object-left');
+    await user.click(screen.getByRole('button', { name: 'Remove GIF' }));
+    expect(screen.queryByRole('img', { name: 'Preview' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove GIF' })).not.toBeInTheDocument();
   });
 
   test('toasts a guest who likes and keeps the comment list', async () => {

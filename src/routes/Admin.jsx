@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { ruleButtonClass } from '../components/Auth/AuthPageLayout';
 import {
   fetchBugReports,
   fetchFeatureRequests,
   fetchGameRequests,
   markRequestsSeen,
   notifyAdminSeen,
+  setBugHidden,
+  setFeatureHidden,
+  setGameRequestHidden,
 } from '../helpers/adminHelpers';
 import { selectUser } from '../store/auth.reducer';
 
@@ -17,17 +21,54 @@ const formatWhen = (value) => {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
 };
 
+const RequestRows = ({ rows, empty, pendingId, onHide, hiddenLabel, textOf, fromOf, idOf }) => {
+  if (rows && !rows.length) {
+    return <p className="mt-space-lg font-masthead text-headline-md text-primary">{empty}</p>;
+  }
+  if (!rows?.length) return null;
+  return (
+    <ul className="mt-space-lg min-w-0">
+      {rows.map((row) => {
+        const id = idOf(row);
+        return (
+          <li key={id} className="min-w-0 border-b border-border py-space-sm">
+            <p className="min-w-0 break-words font-sans text-body-md text-primary">{textOf(row)}</p>
+            <div className="mt-space-xs flex min-w-0 items-center justify-between gap-space-md">
+              <p className="min-w-0 truncate font-sans text-body-md text-primary">{fromOf(row)}</p>
+              <p className="shrink-0 font-mono text-caption text-muted">{formatWhen(row.created_at)}</p>
+            </div>
+            <button
+              type="button"
+              className={`${ruleButtonClass} mt-space-sm`}
+              disabled={pendingId === id}
+              onClick={() => onHide(row)}
+            >
+              {hiddenLabel}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
 const Admin = () => {
   const user = useSelector(selectUser);
   const [requests, setRequests] = useState(null);
   const [features, setFeatures] = useState(null);
   const [reports, setReports] = useState(null);
   const [error, setError] = useState('');
+  const [showHidden, setShowHidden] = useState(false);
+  const [pendingId, setPendingId] = useState(null);
 
   useEffect(() => {
     if (!user?.is_admin) return undefined;
     let cancelled = false;
-    Promise.all([fetchGameRequests(), fetchFeatureRequests(), fetchBugReports()])
+    Promise.all([
+      fetchGameRequests(showHidden),
+      fetchFeatureRequests(showHidden),
+      fetchBugReports(showHidden),
+    ])
       .then(async ([games, ideas, bugs]) => {
         if (cancelled) return;
         const filed = games.requests || [];
@@ -36,7 +77,7 @@ const Admin = () => {
         setRequests(filed);
         setFeatures(asked);
         setReports(sent);
-        if (filed.some((row) => !row.seen) || asked.some((row) => !row.seen) || sent.some((row) => !row.seen)) {
+        if (!showHidden && (filed.some((row) => !row.seen) || asked.some((row) => !row.seen) || sent.some((row) => !row.seen))) {
           await markRequestsSeen().catch(() => {});
           notifyAdminSeen();
         }
@@ -47,93 +88,89 @@ const Admin = () => {
     return () => {
       cancelled = true;
     };
-  }, [user?.is_admin]);
+  }, [user?.is_admin, showHidden]);
+
+  const hide = async (kind, id) => {
+    setPendingId(id);
+    setError('');
+    try {
+      if (kind === 'game') await setGameRequestHidden(id, !showHidden);
+      else if (kind === 'feature') await setFeatureHidden(id, !showHidden);
+      else await setBugHidden(id, !showHidden);
+      const drop = (rows) => (rows || []).filter((row) => {
+        const rowId = row.request_id || row.feature_request_id || row.bug_report_id;
+        return rowId !== id;
+      });
+      if (kind === 'game') setRequests(drop);
+      else if (kind === 'feature') setFeatures(drop);
+      else setReports(drop);
+    } catch (err) {
+      setError(err.message || 'Could not update the request.');
+    } finally {
+      setPendingId(null);
+    }
+  };
 
   if (!user?.is_admin) return <Navigate to="/" replace />;
 
+  const action = showHidden ? 'Unhide' : 'Hide';
+
   return (
-    <section data-testid="desk-admin" className="max-w-measure border-t-2 border-primary pt-space-md">
-      <h1 className="font-masthead text-headline-lg text-primary">Game requests</h1>
+    <section data-testid="desk-admin" className="w-full min-w-0 max-w-measure overflow-x-hidden border-t-2 border-primary pt-space-md">
+      <div className="flex items-baseline justify-between gap-space-md">
+        <h1 className="font-masthead text-headline-lg text-primary">Game requests</h1>
+        <button
+          type="button"
+          aria-pressed={showHidden}
+          onClick={() => setShowHidden((current) => !current)}
+          className="font-sans text-kicker uppercase tracking-kicker text-primary underline decoration-primary underline-offset-2"
+        >
+          Hidden
+        </button>
+      </div>
       {error ? <p role="alert" className="mt-space-md font-sans text-body-md text-error">{error}</p> : null}
-      {requests && !requests.length ? (
-        <h2 className="mt-space-lg font-masthead text-headline-md text-primary">No requests.</h2>
-      ) : null}
-      {requests?.length ? (
-        <table className="mt-space-lg w-full">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Game</th>
-              <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">From</th>
-              <th className="py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Filed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {requests.map((row) => (
-              <tr key={row.request_id} className="border-b border-border">
-                <td className="py-space-sm font-sans text-body-md text-primary">
-                  {row.game_name}
-                  {row.note ? <span className="block font-mono text-caption text-muted">{row.note}</span> : null}
-                </td>
-                <td className="py-space-sm font-sans text-body-md text-primary">{row.display_name || row.handle}</td>
-                <td className="py-space-sm text-right font-mono text-caption text-muted">{formatWhen(row.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
+      <RequestRows
+        rows={requests}
+        empty="No requests."
+        pendingId={pendingId}
+        hiddenLabel={action}
+        onHide={(row) => hide('game', row.request_id)}
+        idOf={(row) => row.request_id}
+        fromOf={(row) => row.display_name || row.handle}
+        textOf={(row) => (
+          <>
+            {row.game_name}
+            {row.note ? <span className="mt-space-xs block break-words font-mono text-caption text-muted">{row.note}</span> : null}
+          </>
+        )}
+      />
       <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Feature requests</h2>
-      {features && !features.length ? (
-        <p className="mt-space-lg font-masthead text-headline-md text-primary">No requests.</p>
-      ) : null}
-      {features?.length ? (
-        <table className="mt-space-lg w-full">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Feature</th>
-              <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">From</th>
-              <th className="py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Filed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {features.map((row) => (
-              <tr key={row.feature_request_id} className="border-b border-border">
-                <td className="py-space-sm font-sans text-body-md text-primary">
-                  <span className="block whitespace-pre-wrap">{row.body}</span>
-                </td>
-                <td className="py-space-sm font-sans text-body-md text-primary">{row.display_name || row.handle}</td>
-                <td className="py-space-sm text-right font-mono text-caption text-muted">{formatWhen(row.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
+      <RequestRows
+        rows={features}
+        empty="No requests."
+        pendingId={pendingId}
+        hiddenLabel={action}
+        onHide={(row) => hide('feature', row.feature_request_id)}
+        idOf={(row) => row.feature_request_id}
+        fromOf={(row) => row.display_name || row.handle}
+        textOf={(row) => <span className="block whitespace-pre-wrap break-words">{row.body}</span>}
+      />
       <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Bug reports</h2>
-      {reports && !reports.length ? (
-        <p className="mt-space-lg font-masthead text-headline-md text-primary">No reports.</p>
-      ) : null}
-      {reports?.length ? (
-        <table className="mt-space-lg w-full">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Error</th>
-              <th className="py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">From</th>
-              <th className="py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Filed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {reports.map((row) => (
-              <tr key={row.bug_report_id} className="border-b border-border">
-                <td className="py-space-sm font-sans text-body-md text-primary">
-                  {row.message}
-                  {row.detail ? <span className="block whitespace-pre-wrap font-mono text-caption text-muted">{row.detail}</span> : null}
-                </td>
-                <td className="py-space-sm font-sans text-body-md text-primary">{row.display_name || row.handle}</td>
-                <td className="py-space-sm text-right font-mono text-caption text-muted">{formatWhen(row.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
+      <RequestRows
+        rows={reports}
+        empty="No reports."
+        pendingId={pendingId}
+        hiddenLabel={action}
+        onHide={(row) => hide('bug', row.bug_report_id)}
+        idOf={(row) => row.bug_report_id}
+        fromOf={(row) => row.display_name || row.handle}
+        textOf={(row) => (
+          <>
+            {row.message}
+            {row.detail ? <span className="mt-space-xs block whitespace-pre-wrap break-words font-mono text-caption text-muted">{row.detail}</span> : null}
+          </>
+        )}
+      />
     </section>
   );
 };

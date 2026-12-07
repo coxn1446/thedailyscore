@@ -24,6 +24,12 @@ const USER_FIELDS = `
   updated_at
 `;
 
+const listAdminIds = `
+  SELECT user_id
+  FROM users
+  WHERE is_admin = TRUE
+`;
+
 const findById = `
   SELECT ${USER_FIELDS}
   FROM users
@@ -195,6 +201,7 @@ const setPasswordAndClearReset = `
 
 module.exports = {
   USER_FIELDS,
+  listAdminIds,
   findById,
   findByEmail,
   findByHandle,

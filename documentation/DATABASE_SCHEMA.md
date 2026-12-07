@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-05
+Last Updated: 2026-12-06
 
 Local database name: `thedailyscore`.
 
@@ -261,6 +261,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - game_name (VARCHAR(80) NOT NULL)
   - note (TEXT)
   - seen (BOOLEAN NOT NULL DEFAULT FALSE) — false until an admin opens the request desk
+  - hidden (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin hides the row
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - game_requests_user_idx — requests by reader
@@ -268,7 +269,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-11-16
+- **Last Modified**: 2026-12-06
 
 ### parlors
 
@@ -412,7 +413,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - notification_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL) — the reader who receives it
   - actor_id (INTEGER) — the reader who liked, commented, mentioned, requested, or accepted
-  - kind (VARCHAR(16) NOT NULL) — `like`, `comment`, `friend_request`, `mention`, or `friend_accept`
+  - kind (VARCHAR(32) NOT NULL) — `like`, `comment`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
   - score_id (INTEGER) — the score for a like, a comment, or a mention
   - friendship_id (INTEGER) — the request
   - comment_id (INTEGER) — the comment for a mention
@@ -421,7 +422,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Indexes**:
   - notifications_user_created_idx — a reader’s list, newest first
   - notifications_unread_idx — unread rows for one reader
-- **Checks**: `notifications_kind_check` allows `like`, `comment`, `friend_request`, `mention`, or `friend_accept`
+- **Checks**: `notifications_kind_check` allows `like`, `comment`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - actor_id → users(user_id) ON DELETE SET NULL
@@ -429,7 +430,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - friendship_id → friendships(friendship_id) ON DELETE CASCADE
   - comment_id → score_comments(comment_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-12-04
+- **Last Modified**: 2026-12-06
 
 ### comment_mentions
 
@@ -449,7 +450,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### user_trophies
 
-- **Purpose**: Permanent trophy awards for a signed-in reader. Global trophies (`first_filing`, `daily_sweep`, `week_streak_7`) use `game_id` null and `played_on` null. `polyglot_5` is one row per reader per puzzle day, on the fifth score of that day, with `game_id` null and `played_on` set. New High is per game and metal. Podium is one place per reader per game per day (`played_on`); same-day posts demote or clear that day’s row. Case listings aggregate podium rows by metal and `polyglot_5` rows into one win count. Repeatable non-podium awards refresh `awarded_at` / `source_score_id` and increment `award_count`.
+- **Purpose**: Permanent trophy awards for a signed-in reader. Global trophies (`first_filing`, `daily_sweep`, `filed_1`, `filed_10`, `filed_100`, `filed_250`, `filed_1000`) use `game_id` null and `played_on` null. Seven Straight (`week_streak_7`) is one row per reader per Monday week, with `game_id` null and `played_on` set to that Monday; `source_score_id` is the post that filed the seventh day. Day-game metals (`day_games_bronze`, `day_games_silver`, `day_games_gold`) are one row per reader per local filing day, with `game_id` null and `played_on` set. Per-game volume (`game_filed_*`) sets `game_id` and leaves `played_on` null. New High is per game and metal. Podium is one place per reader per game per day (`played_on`); same-day posts demote or clear that day’s row. Case listings aggregate podium rows, day-game rows, and Seven Straight rows into one win count. Repeatable non-podium awards refresh `awarded_at` / `source_score_id` and increment `award_count`.
 - **Columns**:
   - user_id (INTEGER NOT NULL)
   - trophy_id (VARCHAR(32) NOT NULL)
@@ -457,21 +458,22 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - source_score_id (INTEGER) — the score that earned or last refreshed the trophy
   - award_count (INTEGER NOT NULL DEFAULT 1) — how many times this trophy was won (1 per podium day or five-game day)
   - game_id (INTEGER) — catalog game for New High / Podium; null for global trophies
-  - played_on (DATE) — podium day, or the puzzle day for `polyglot_5`; null for other trophies
+  - played_on (DATE) — podium day, the local filing day for a day-game metal, or the Monday of a Seven Straight week; null for other trophies
 - **Indexes**:
-  - user_trophies_user_trophy_game_uidx — unique (user_id, trophy_id, COALESCE(game_id, 0)) for trophies other than podium and `polyglot_5`
+  - user_trophies_user_trophy_game_uidx — unique (user_id, trophy_id, COALESCE(game_id, 0)) for trophies other than podium, day-game metals, and Seven Straight
   - user_trophies_podium_day_uidx — unique (user_id, game_id, played_on) for podium
-  - user_trophies_polyglot_day_uidx — unique (user_id, played_on) for `polyglot_5`
+  - user_trophies_day_games_uidx — unique (user_id, trophy_id, played_on) for day-game metals
+  - user_trophies_week_streak_uidx — unique (user_id, trophy_id, played_on) for Seven Straight
   - user_trophies_user_awarded_idx — a reader’s case, newest first
   - user_trophies_score_idx — trophies earned on one score
   - user_trophies_game_idx — awards for one game
-- **Checks**: trophy id allow-list; game scope matches global vs metal ids; podium requires `played_on` and `game_id`; `polyglot_5` requires `played_on` and a null `game_id`; `award_count >= 1`
+- **Checks**: trophy id allow-list; game scope matches global vs per-game ids; podium requires `played_on` and `game_id`; day-game metals and Seven Straight require `played_on` and a null `game_id`; `award_count >= 1`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - source_score_id → scores(score_id) ON DELETE SET NULL
   - game_id → games(game_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-12-05
+- **Last Modified**: 2026-12-07
 
 ### bug_reports
 
@@ -482,6 +484,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - message (TEXT NOT NULL) — the error
   - detail (TEXT) — the paste
   - seen (BOOLEAN NOT NULL DEFAULT FALSE)
+  - hidden (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin hides the row
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - bug_reports_user_idx — reports from one reader
@@ -489,7 +492,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-11-19
+- **Last Modified**: 2026-12-06
 
 ### feature_requests
 
@@ -499,6 +502,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - user_id (INTEGER NOT NULL)
   - body (TEXT NOT NULL) — trimmed length up to 500
   - seen (BOOLEAN NOT NULL DEFAULT FALSE) — false until an admin opens the request desk
+  - hidden (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin hides the row
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - feature_requests_user_idx — requests by reader
@@ -506,7 +510,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-12-05
+- **Last Modified**: 2026-12-06
 
 ### session
 
@@ -521,6 +525,17 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 047_request_hidden.sql
+
+- Added `hidden` on `game_requests`, `feature_requests`, and `bug_reports`
+- Widened `notifications.kind` and allowed `game_request`, `feature_request`, and `bug_report`
+- **Last Modified**: 2026-12-06
+
+### 046_day_and_volume_trophies.sql
+
+- Replaced `polyglot_5` with day-game metals and added one-shot volume trophies
+- **Last Modified**: 2026-12-06
 
 ### 045_polyglot_day.sql
 

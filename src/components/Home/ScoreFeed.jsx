@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import GameLogo from '../Brand/GameLogo';
 import TrophyTip from '../Brand/TrophyTip';
 import wordmark from '../../assets/the-daily-score-wordmark.png';
-import { CommentMark, CopyMark, GifMark, LikeMark, MediaMark } from '../Brand/Marks';
+import { CloseMark, CommentMark, CopyMark, GifMark, LikeMark, MediaMark } from '../Brand/Marks';
 import { inkButtonClass } from '../Auth/AuthPageLayout';
 import UploadMeter from '../Loading/UploadMeter';
 import PhotoViewer from './PhotoViewer';
@@ -18,7 +18,7 @@ import { SCORE_POSTED, formatResult, formatScoreShare } from '../../helpers/scor
 import { relativeTime } from '../../utils/relativeTime';
 import { copyText } from '../../utils/copyText';
 import { useKeyboardInputClearance } from '../../hooks/useKeyboardInputClearance';
-import { composerBottom, keepKeyboardForPointerSelect } from '../../utils/keyboardInputClearance';
+import { composerBottom, getScrollBehavior, keepKeyboardForPointerSelect } from '../../utils/keyboardInputClearance';
 import {
   deleteComment,
   fetchComments,
@@ -91,8 +91,10 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
   const [gifUrl, setGifUrl] = useState('');
   const formRef = useRef(null);
   const inputRef = useRef(null);
+  const endRef = useRef(null);
   const sendingRef = useRef(false);
   const restoreFocus = useRef(false);
+  const revealCommentRef = useRef(false);
   const keyboard = useKeyboardInputClearance({ scrollFocusedField: false });
   const keyboardOpen = keyboard.enabled && keyboard.keyboardFieldFocused;
   const pinned = Boolean(composerHost);
@@ -178,7 +180,19 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
       viewport?.removeEventListener('resize', place);
       viewport?.removeEventListener('scroll', place);
     };
-  }, [lifted, pinned, draft, error, picture, previewUrl, uploadProgress, keyboard.keyboardClearancePx, scrollRef]);
+  }, [lifted, pinned, draft, error, picture, previewUrl, gifUrl, uploadProgress, keyboard.keyboardClearancePx, scrollRef]);
+
+  useLayoutEffect(() => {
+    if (!revealCommentRef.current) return;
+    revealCommentRef.current = false;
+    const scroller = scrollRef?.current;
+    const behavior = getScrollBehavior();
+    if (scroller?.scrollTo) {
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior });
+      return;
+    }
+    endRef.current?.scrollIntoView?.({ block: 'end', behavior });
+  }, [comments, scrollRef]);
 
   useEffect(() => {
     if (!keyboardOpen) return undefined;
@@ -211,6 +225,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
         if (!imageUrl) throw new Error('Could not upload picture');
       }
       const saved = await postComment(post.score_id, draft, imageUrl);
+      revealCommentRef.current = true;
       setComments((current) => [...(current || []), saved.comment]);
       setDraft('');
       setPicture(null);
@@ -265,14 +280,28 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
       }}
     >
       {previewUrl || gifUrl ? (
-        <button
-          type="button"
-          aria-label="Open preview"
-          onClick={() => setViewer(previewUrl || gifUrl)}
-          className="block w-full cursor-pointer"
-        >
-          <img src={previewUrl || gifUrl} alt="Preview" className="max-h-64 w-full border-b border-border object-contain" />
-        </button>
+        <div className="flex items-start gap-space-sm border-b border-border px-space-sm py-space-sm">
+          <button
+            type="button"
+            aria-label="Open preview"
+            onClick={() => setViewer(previewUrl || gifUrl)}
+            className="min-w-0 cursor-pointer text-left"
+          >
+            <img src={previewUrl || gifUrl} alt="Preview" className="max-h-64 max-w-full border border-border object-contain object-left" />
+          </button>
+          <button
+            type="button"
+            aria-label={gifUrl ? 'Remove GIF' : 'Remove picture'}
+            onClick={() => {
+              setPicture(null);
+              setPreviewUrl('');
+              setGifUrl('');
+            }}
+            className="shrink-0 text-primary"
+          >
+            <CloseMark />
+          </button>
+        </div>
       ) : null}
       {uploadProgress !== null ? (
         <div className="border-b border-border px-space-sm py-space-sm">
@@ -388,8 +417,8 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
             <p className="font-sans text-caption text-muted">{nameOf(comment.user)}</p>
             {comment.body ? <CommentBody body={comment.body} /> : null}
             {comment.image_url ? (
-              <button type="button" aria-label="Open picture" onClick={() => setViewer(comment.image_url)} className="mt-space-sm block w-full cursor-pointer">
-                <img src={comment.image_url} alt="Picture" className="max-h-64 w-full border border-border object-contain" />
+              <button type="button" aria-label="Open picture" onClick={() => setViewer(comment.image_url)} className="mt-space-sm block max-w-full cursor-pointer text-left">
+                <img src={comment.image_url} alt="Picture" className="max-h-64 max-w-full border border-border object-contain object-left" />
               </button>
             ) : null}
             {Number(comment.user?.user_id) === Number(viewerId) ? (
@@ -400,6 +429,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
           </div>
         ))}
         {pinned ? null : composer}
+        <div ref={endRef} />
       </div>
       {pinned && composerHost ? createPortal(composer, composerHost) : null}
       {viewer ? <PhotoViewer src={viewer} onClose={() => setViewer('')} /> : null}

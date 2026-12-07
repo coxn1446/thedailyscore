@@ -15,6 +15,7 @@ const listRequests = `
     u.display_name
   FROM game_requests r
   JOIN users u ON u.user_id = r.user_id
+  WHERE r.hidden = $1
   ORDER BY r.created_at DESC, r.request_id DESC
 `;
 
@@ -22,6 +23,14 @@ const countUnseen = `
   SELECT COUNT(*)::int AS count
   FROM game_requests
   WHERE seen = FALSE
+    AND hidden = FALSE
+`;
+
+const setHidden = `
+  UPDATE game_requests
+  SET hidden = $2
+  WHERE request_id = $1
+  RETURNING request_id, hidden
 `;
 
 const markSeen = `
@@ -35,4 +44,5 @@ module.exports = {
   listRequests,
   countUnseen,
   markSeen,
+  setHidden,
 };

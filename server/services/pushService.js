@@ -143,6 +143,7 @@ const notifyCrown = async ({ userId, scoreId, groups }) => {
           type: 'crown',
           group_id: String(groupId),
           game: String(posted.slug || ''),
+          path: postPath(scoreId),
         },
       }
     );
@@ -169,6 +170,7 @@ const notifyNewMember = async ({ groupId, subjectUserId, actorUserId }) => {
       data: {
         type: 'member',
         group_id: String(groupId),
+        path: '/',
       },
     }
   );
@@ -197,6 +199,7 @@ const notifyScore = async ({ userId, gameName, groups }) => {
         data: {
           type: 'score',
           group_id: String(group.group_id),
+          path: '/',
         },
       }
     );
@@ -230,6 +233,7 @@ const notifyReaction = async ({ groupId, actorUserId, actorName, authorUserId })
       data: {
         type: 'reaction',
         group_id: String(groupId),
+        path: '/',
       },
     }
   );
@@ -264,6 +268,7 @@ const notifyParlor = async ({ groupId, authorUserId, authorName, body }) => {
       data: {
         type: 'parlor',
         group_id: String(groupId),
+        path: '/',
       },
     }
   );
@@ -278,10 +283,16 @@ const sendReminders = async (now = new Date()) => {
     {
       title: 'The Daily Score',
       body: "File today's score.",
-      data: { type: 'reminder' },
+      data: { type: 'reminder', path: '/notifications' },
     }
   );
   return { reminded: result.users };
+};
+
+const postPath = (scoreId) => {
+  const id = Number(scoreId);
+  if (!Number.isInteger(id) || id <= 0) return '/';
+  return `/post/${id}`;
 };
 
 const scoreLabel = (gameName, puzzleNumber) => {
@@ -298,7 +309,7 @@ const notifyLike = async ({ authorId, scoreId, actor, gameName, puzzleNumber }) 
     {
       title: 'The Daily Score',
       body: `${labelOf(actor)} liked your ${scoreLabel(gameName, puzzleNumber)}.`,
-      data: { type: 'like', score_id: String(scoreId) },
+      data: { type: 'like', score_id: String(scoreId), path: postPath(scoreId) },
     }
   );
 };
@@ -310,7 +321,7 @@ const notifyComment = async ({ authorId, scoreId, actor, gameName, puzzleNumber 
     {
       title: 'The Daily Score',
       body: `${labelOf(actor)} commented on your ${scoreLabel(gameName, puzzleNumber)}.`,
-      data: { type: 'comment', score_id: String(scoreId) },
+      data: { type: 'comment', score_id: String(scoreId), path: postPath(scoreId) },
     }
   );
 };
@@ -322,7 +333,7 @@ const notifyMention = async ({ userId, scoreId, actor, gameName, puzzleNumber })
     {
       title: 'The Daily Score',
       body: `${labelOf(actor)} mentioned you on ${scoreLabel(gameName, puzzleNumber)}.`,
-      data: { type: 'mention', score_id: String(scoreId) },
+      data: { type: 'mention', score_id: String(scoreId), path: postPath(scoreId) },
     }
   );
 };
@@ -332,7 +343,7 @@ const notifyFriendRequest = async ({ addresseeId, actor }) => sendTo(
   {
     title: 'The Daily Score',
     body: `${labelOf(actor)} sent a friend request.`,
-    data: { type: 'friend' },
+    data: { type: 'friend', path: '/notifications' },
   }
 );
 
@@ -341,9 +352,25 @@ const notifyFriendAccept = async ({ requesterId, actor }) => sendTo(
   {
     title: 'The Daily Score',
     body: `${labelOf(actor)} accepted your friend request.`,
-    data: { type: 'friend' },
+    data: { type: 'friend', path: '/notifications' },
   }
 );
+
+const ADMIN_COPY = {
+  game_request: 'requested a game.',
+  feature_request: 'requested a feature.',
+  bug_report: 'reported a bug.',
+};
+
+const notifyAdminRequest = async ({ adminIds, actor, kind }) => {
+  const line = ADMIN_COPY[kind];
+  if (!line) return { sent: 0 };
+  return sendTo(adminIds, {
+    title: 'The Daily Score',
+    body: `${labelOf(actor)} ${line}`,
+    data: { type: kind, path: '/admin' },
+  });
+};
 
 module.exports = {
   tookCrown,
@@ -358,5 +385,6 @@ module.exports = {
   notifyMention,
   notifyFriendRequest,
   notifyFriendAccept,
+  notifyAdminRequest,
   sendReminders,
 };

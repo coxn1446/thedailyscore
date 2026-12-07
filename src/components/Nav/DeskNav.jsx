@@ -62,7 +62,7 @@ const desktopClass = ({ isActive }) =>
   }`;
 
 const tabClass = ({ isActive }) =>
-  `flex flex-col items-center justify-center gap-space-xs py-space-sm text-center font-sans text-kicker uppercase tracking-kicker ${
+  `flex min-w-0 flex-col items-center justify-center gap-space-xs overflow-hidden py-space-sm text-center font-sans text-kicker uppercase tracking-kicker ${
     isActive ? 'text-secondary' : 'text-muted'
   }`;
 
@@ -182,7 +182,7 @@ export const MobileTabBar = () => {
     <nav
       aria-label="Desks"
       data-testid="mobile-tab-bar"
-      className={`grid shrink-0 ${user?.is_admin ? 'grid-cols-5' : 'grid-cols-4'} border-t border-border bg-background pb-safe-bottom lg:hidden`}
+      className={`grid w-full min-w-0 shrink-0 ${user?.is_admin ? 'grid-cols-5' : 'grid-cols-4'} border-t border-border bg-background pb-safe-bottom lg:hidden`}
     >
       {links.map((link) => {
         const Icon = link.Icon;

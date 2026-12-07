@@ -28,7 +28,7 @@ describe('Support', () => {
     expect(screen.getByText('Paste your daily game score here')).toBeInTheDocument();
     expect(screen.getByText('What did you play today?')).toBeInTheDocument();
     expect(screen.getByText('Opens a modal with links to games')).toBeInTheDocument();
-    expect(screen.getByText('Copies your Daily Score to the Clipboard')).toBeInTheDocument();
+    expect(screen.getByText('Copies the scores you select')).toBeInTheDocument();
     expect(screen.getByText('Shares your Daily Score to Instagram')).toBeInTheDocument();
     expect(screen.getByText('Submit your score after pasting it from a daily game')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Request A Feature' }));

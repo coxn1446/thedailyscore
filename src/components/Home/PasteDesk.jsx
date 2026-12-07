@@ -1,26 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { inkButtonClass } from '../Auth/AuthPageLayout';
-import { CopyMark } from '../Brand/Marks';
 import PublishForm from './PublishForm';
-import StoryShare from '../Share/StoryShare';
-import instagramLogo from '../../assets/instagram.png';
+import CopyModal from './CopyModal';
 import GameLogo from '../Brand/GameLogo';
+import { CheckMark, CopyMark } from '../Brand/Marks';
 import GameMenu from './GameMenu';
 import { fileGuestScore, guestTodayPayload } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
-import { SCORE_POSTED, fetchTodayScores, formatResult, formatTodayCopy, postScore, previewScore } from '../../helpers/scoreHelpers';
+import { SCORE_POSTED, fetchTodayScores, formatResult, postScore, previewScore } from '../../helpers/scoreHelpers';
 import { selectIsAuthenticated } from '../../store/auth.reducer';
 import { reportBug } from '../../helpers/bugHelpers';
-import { copyText } from '../../utils/copyText';
 
 const PASTE_KEY = 'ds:pending-paste';
-
-const iosApp = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 
 const linkClass =
   'font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
@@ -78,6 +72,11 @@ const PasteError = ({ message, signedIn, onReport }) => {
   );
 };
 
+const rowButtonClass = (ready) =>
+  `inline-flex w-full items-center justify-center gap-space-xs px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker ${
+    ready ? 'bg-primary text-on-primary hover:bg-secondary' : 'bg-module text-muted'
+  }`;
+
 const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   const signedIn = useSelector(selectIsAuthenticated);
   const [phase, setPhase] = useState('empty');
@@ -85,29 +84,30 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [today, setToday] = useState(null);
   const [filedSlugs, setFiledSlugs] = useState([]);
   const actionRef = useRef(() => {});
-  const todayCopyRef = useRef(undefined);
+  const scores = Array.isArray(today?.scores) ? today.scores : [];
 
   const rememberToday = (data) => {
-    todayCopyRef.current = data?.scores?.length ? formatTodayCopy(data) : null;
-    setFiledSlugs((data?.scores || []).map((row) => row.slug).filter(Boolean));
+    const filed = Array.isArray(data?.scores) ? data.scores : [];
+    setToday({ on: data?.on || '', scores: filed });
+    setFiledSlugs(filed.map((row) => row.slug).filter(Boolean));
   };
 
-  const loadTodayCopy = () => {
+  const loadToday = () => {
     if (!signedIn) {
       rememberToday(guestTodayPayload());
-      return Promise.resolve(todayCopyRef.current);
+      return Promise.resolve();
     }
     return fetchTodayScores().then((data) => {
       rememberToday(data);
-      return todayCopyRef.current;
     });
   };
 
   const submit = async () => {
-    if (pending) return;
+    if (pending || !paste.trim()) return;
     setPending(true);
     setError('');
     try {
@@ -130,11 +130,11 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     try {
       const saved = signedIn ? await postScore(paste, []) : fileGuestScore(paste, preview);
       const personal = saved?.personal || {};
+      const ranked = signedIn && saved?.global_rank != null;
       if (personal.best_all) toast.success('Best all time.');
       else if (personal.best_week) toast.success('Best this week.');
-      else toast.success('Saved');
-      todayCopyRef.current = undefined;
-      loadTodayCopy().catch(() => {});
+      else if (!ranked) toast.success('Saved');
+      loadToday().catch(() => {});
       setPaste('');
       setPreview(null);
       setPhase('empty');
@@ -175,8 +175,8 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
 
   useEffect(() => {
     let cancelled = false;
-    loadTodayCopy().catch(() => {
-      if (!cancelled) todayCopyRef.current = undefined;
+    loadToday().catch(() => {
+      if (!cancelled) setToday({ on: '', scores: [] });
     });
     return () => {
       cancelled = true;
@@ -211,30 +211,16 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     }
   };
 
-  const copyToday = async () => {
+  const canCopy = scores.length > 0 && !pending;
+  const canSubmit = paste.trim().length > 0 && !pending;
+
+  const openCopy = () => {
     if (pending) return;
-    let text = todayCopyRef.current;
-    if (text === undefined) {
-      setPending(true);
-      try {
-        text = await loadTodayCopy();
-      } catch (err) {
-        toast.error(err.message || 'Could not copy');
-        return;
-      } finally {
-        setPending(false);
-      }
-    }
-    if (!text) {
+    if (!scores.length) {
       toast.error('Nothing filed today.');
       return;
     }
-    try {
-      await copyText(text);
-      toast.success('Copied');
-    } catch (err) {
-      toast.error(err.message || 'Could not copy');
-    }
+    setCopyOpen(true);
   };
 
   return (
@@ -264,29 +250,32 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
               placeholder="copy and paste your score from any daily game here."
               className="w-full resize-none bg-background px-space-sm pt-space-sm font-mono text-base text-primary outline-none"
             />
-            <div className="flex items-center gap-space-lg border-t border-border px-space-sm py-space-sm">
-              <GameMenu games={games} filedSlugs={filedSlugs} onOpen={onOpenGame || (() => {})} />
+            <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm">
+              <GameMenu
+                games={games}
+                filedSlugs={filedSlugs}
+                onOpen={onOpenGame || (() => {})}
+                buttonClassName={rowButtonClass(true)}
+              />
               <button
                 type="button"
-                aria-label="Copy Today's Score"
-                disabled={pending}
-                onClick={copyToday}
-                className="text-primary hover:text-secondary"
+                onClick={openCopy}
+                className={`${rowButtonClass(canCopy)} min-w-0 flex-1`}
               >
-                <CopyMark />
+                Copy
+                <CopyMark className="h-4 w-4" />
               </button>
-              {iosApp() ? (
-                <button
-                  type="button"
-                  aria-label="Share to Instagram"
-                  onClick={() => setShareOpen(true)}
-                  className="text-primary"
-                >
-                  <img src={instagramLogo} alt="" className="h-5 w-5 object-contain" />
-                </button>
-              ) : null}
-              <button type="submit" disabled={pending} className={`${inkButtonClass} ml-auto`}>
+              <button
+                type="submit"
+                onClick={(event) => {
+                  if (canSubmit || pending) return;
+                  event.preventDefault();
+                  toast.error('Paste a result.');
+                }}
+                className={`${rowButtonClass(canSubmit)} min-w-0 flex-1`}
+              >
                 Submit
+                <CheckMark className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -318,7 +307,9 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
           </div>
         </form>
       ) : null}
-      {shareOpen ? <StoryShare onClose={() => setShareOpen(false)} /> : null}
+      {copyOpen ? (
+        <CopyModal on={today?.on || ''} scores={scores} onClose={() => setCopyOpen(false)} />
+      ) : null}
     </section>
   );
 };

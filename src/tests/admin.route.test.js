@@ -3,6 +3,7 @@ jest.mock('../../server/services/adminService', () => ({
   listFeatures: jest.fn(),
   unseenCount: jest.fn(),
   markSeen: jest.fn(),
+  setHidden: jest.fn(),
 }));
 
 const adminService = require('../../server/services/adminService');
@@ -16,6 +17,7 @@ const invoke = (method, url, extra = {}) => {
       url,
       body: extra.body,
       headers: {},
+      query: extra.query,
       isAuthenticated: () => extra.authenticated === true,
       user: extra.user || { user_id: 4, is_admin: false },
     };
@@ -80,5 +82,24 @@ describe('admin routes', () => {
     });
     expect(admin.body).toEqual({ features: [] });
     expect(adminService.listFeatures).toHaveBeenCalled();
+
+    const hiddenList = await invoke('GET', '/features', {
+      authenticated: true,
+      user: { user_id: 1, is_admin: true },
+      query: { hidden: '1' },
+    });
+    expect(hiddenList.body).toEqual({ features: [] });
+    expect(adminService.listFeatures).toHaveBeenCalledWith({ hidden: true });
+  });
+
+  test('hides a game request for an admin', async () => {
+    adminService.setHidden.mockResolvedValue({ hidden: true });
+    const hidden = await invoke('POST', '/requests/3/hidden', {
+      authenticated: true,
+      user: { user_id: 1, is_admin: true },
+      body: { hidden: true },
+    });
+    expect(hidden.body).toEqual({ hidden: true });
+    expect(adminService.setHidden).toHaveBeenCalledWith('game', '3', true);
   });
 });

@@ -18,6 +18,11 @@ const file = async (userId, body = {}) => {
   if (!note) note = null;
   if (note && note.length > NOTE_LIMIT) httpError(400, 'Note is too long');
   const { rows } = await query(gameRequestQueries.insertRequest, [userId, gameName, note]);
+  try {
+    await require('./notificationService').notifyStaff({ actorId: userId, kind: 'game_request' });
+  } catch (err) {
+    console.error('Admin notice failed:', err.message);
+  }
   return { request: rows[0] };
 };
 

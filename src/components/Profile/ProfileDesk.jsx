@@ -15,6 +15,7 @@ import ScoreChart from './ScoreChart';
 import EditProfileModal from './EditProfileModal';
 import FriendsModal from './FriendsModal';
 import TrophyCase from './TrophyCase';
+import GameArchive from './GameArchive';
 import { guestStats } from '../../helpers/guestCache';
 import { selectUser, setUser } from '../../store/auth.reducer';
 
@@ -264,6 +265,11 @@ const ProfileDesk = () => {
             </ul>
           </div>
         ) : null}
+      </div>
+
+      <div className="mt-space-lg min-w-0">
+        <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Games</p>
+        <GameArchive timeZone={user?.timezone} />
       </div>
 
       <div className="mt-space-lg">

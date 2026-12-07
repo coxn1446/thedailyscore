@@ -1,18 +1,31 @@
 const { isDbHealthy, query } = require('../db');
 const trophyQueries = require('../queries/trophyQueries');
-const { present, REPEATABLE, metalTrophyId } = require('./trophyCatalog');
+const { present, REPEATABLE, metalTrophyId, FILED_THRESHOLDS } = require('./trophyCatalog');
 
 const FEATURED_LIMIT = 3;
+const DAY_TIERS = [
+  [3, 'day_games_bronze'],
+  [5, 'day_games_silver'],
+  [10, 'day_games_gold'],
+];
+
+const featureRank = (row) => {
+  const id = row?.trophy_id || '';
+  if (id === 'day_games_gold') return 0;
+  if (id === 'day_games_silver') return 1;
+  if (id === 'day_games_bronze') return 2;
+  if (id.startsWith('filed_')) return 3;
+  if (id.startsWith('podium_')) return 4;
+  if (id.startsWith('game_filed_')) return 5;
+  return 6;
+};
 
 const featureTrophies = (earned) => {
   const list = Array.isArray(earned) ? earned : [];
-  const lead = list.filter((row) => row.trophy_id === 'polyglot_5');
-  const rest = list.filter((row) => row.trophy_id !== 'polyglot_5');
-  return [...lead, ...rest].slice(0, FEATURED_LIMIT);
+  return [...list].sort((a, b) => featureRank(a) - featureRank(b)).slice(0, FEATURED_LIMIT);
 };
 const SWEEP_MIN_ENABLED = 3;
-const STREAK_DAYS = 7;
-const POLYGLOT_GAMES = 5;
+const HINT_SLUGS = new Set(['redactle', 'semantle']);
 
 const requireDb = () => {
   if (!isDbHealthy()) {
@@ -30,6 +43,33 @@ const isoDay = (value) => {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   return date.toISOString().slice(0, 10);
+};
+
+const localDay = (timeZone, when) => {
+  const date = when instanceof Date ? when : new Date(when);
+  if (Number.isNaN(date.getTime())) return '';
+  const zone = typeof timeZone === 'string' && timeZone.trim() ? timeZone.trim() : 'UTC';
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const year = parts.find((part) => part.type === 'year')?.value;
+    const month = parts.find((part) => part.type === 'month')?.value;
+    const day = parts.find((part) => part.type === 'day')?.value;
+    if (!year || !month || !day) return '';
+    return `${year}-${month}-${day}`;
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+};
+
+const hintSliceOf = (slug, hints) => {
+  if (!HINT_SLUGS.has(slug)) return null;
+  const count = hints == null || Number.isNaN(Number(hints)) ? 0 : Number(hints);
+  return count > 0 ? 'used' : 'none';
 };
 
 const addIsoDays = (iso, days) => {
@@ -160,13 +200,22 @@ const enabledSlugs = async (userId) => {
   return rows.filter((row) => flagged(row.enabled)).map((row) => row.slug);
 };
 
-const hasStreak = (days, endDay, length) => {
-  const set = new Set((days || []).map(isoDay).filter(Boolean));
-  if (!endDay || !set.has(endDay)) return false;
-  for (let offset = 0; offset < length; offset += 1) {
-    if (!set.has(addIsoDays(endDay, -offset))) return false;
+const mondayOf = (iso) => {
+  const [year, month, day] = iso.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const weekday = date.getUTCDay();
+  const delta = weekday === 0 ? 6 : weekday - 1;
+  date.setUTCDate(date.getUTCDate() - delta);
+  return date.toISOString().slice(0, 10);
+};
+
+const weekMonday = (filingDay, filedDays) => {
+  if (!filingDay) return '';
+  const monday = mondayOf(filingDay);
+  for (let offset = 0; offset < 7; offset += 1) {
+    if (!filedDays.has(addIsoDays(monday, offset))) return '';
   }
-  return true;
+  return monday;
 };
 
 const syncPodiumForDay = async (gameId, playedOn, {
@@ -174,6 +223,7 @@ const syncPodiumForDay = async (gameId, playedOn, {
   awardedAt = null,
   peers = null,
   category = '',
+  hintSlice = null,
 } = {}) => {
   const day = isoDay(playedOn);
   if (!gameId || !day) return [];
@@ -181,9 +231,10 @@ const syncPodiumForDay = async (gameId, playedOn, {
   // One podium row per reader/game/day. Songless genres share a game_id, so only the
   // default Top Hits board (and non-Songless empty category) writes podium seals.
   if (genre && genre !== 'top-hits') return [];
-  const peerRows = peers || (await query(trophyQueries.listDayPeers, [gameId, day, genre])).rows;
+  const slice = hintSlice == null || hintSlice === '' ? null : String(hintSlice);
+  const peerRows = peers || (await query(trophyQueries.listDayPeers, [gameId, day, genre, slice])).rows;
   const ranks = dayRankMap(peerRows);
-  await query(trophyQueries.deletePodiumForDay, [gameId, day, genre]);
+  await query(trophyQueries.deletePodiumForDay, [gameId, day, genre, slice]);
   const awarded = [];
   for (const peer of peerRows) {
     const rank = ranks.get(Number(peer.score_id));
@@ -205,6 +256,42 @@ const syncPodiumForDay = async (gameId, playedOn, {
   return awarded.filter(Boolean);
 };
 
+const awardVolume = async (tryAward, total, gameTotal, gameId) => {
+  for (const count of FILED_THRESHOLDS) {
+    if (total === count) await tryAward(`filed_${count}`, true);
+    if (gameId && gameTotal === count) await tryAward(`game_filed_${count}`, true, gameId);
+  }
+};
+
+const awardDayGames = async (userId, scoreId, filingDay, count, awardedAt = null) => {
+  const awarded = [];
+  if (!filingDay) return awarded;
+  for (const [need, trophyId] of DAY_TIERS) {
+    if (count < need) continue;
+    const { rows } = await query(trophyQueries.insertDayGame, [
+      userId,
+      trophyId,
+      scoreId,
+      awardedAt,
+      filingDay,
+    ]);
+    if (rows[0]) awarded.push(await enrichGame(rows[0]));
+  }
+  return awarded;
+};
+
+const awardWeekStreak = async (userId, scoreId, filingDay, filedDays, awardedAt = null) => {
+  const monday = weekMonday(filingDay, filedDays);
+  if (!monday) return null;
+  const { rows } = await query(trophyQueries.insertWeekStreak, [
+    userId,
+    scoreId,
+    awardedAt,
+    monday,
+  ]);
+  return rows[0] ? enrichGame(rows[0]) : null;
+};
+
 const evaluateAfterScore = async ({
   userId,
   scoreId,
@@ -213,6 +300,9 @@ const evaluateAfterScore = async ({
   category = '',
   saved,
   historySansCurrent = [],
+  timezone = 'UTC',
+  hints = null,
+  now = new Date(),
 }) => {
   requireDb();
   const awarded = [];
@@ -227,7 +317,15 @@ const evaluateAfterScore = async ({
   };
 
   const scoreCount = await query(trophyQueries.countScores, [userId]);
-  await tryAward('first_filing', Number(scoreCount.rows[0]?.count) === 1);
+  const total = Number(scoreCount.rows[0]?.count) || 0;
+  await tryAward('first_filing', total === 1);
+
+  let gameTotal = 0;
+  if (gameId) {
+    const gameCounted = await query(trophyQueries.countScoresForGame, [userId, gameId]);
+    gameTotal = Number(gameCounted.rows[0]?.count) || 0;
+  }
+  await awardVolume(tryAward, total, gameTotal, gameId);
 
   if (game && saved) {
     const place = personalPlace(
@@ -248,22 +346,24 @@ const evaluateAfterScore = async ({
   }
 
   if (gameId && day) {
-    const podium = await syncPodiumForDay(gameId, day, { forUserId: userId, category: genre });
+    const podium = await syncPodiumForDay(gameId, day, {
+      forUserId: userId,
+      category: genre,
+      hintSlice: hintSliceOf(game?.slug, hints),
+    });
     awarded.push(...podium);
   }
 
-  if (day) {
-    const days = await query(trophyQueries.listPlayedDays, [userId]);
-    await tryAward('week_streak_7', hasStreak(days.rows.map((row) => row.played_on), day, STREAK_DAYS));
-  }
-
-  if (day) {
-    const counted = await query(trophyQueries.countScoresOnDay, [userId, day]);
-    if (Number(counted.rows[0]?.count) === POLYGLOT_GAMES) {
-      const { rows } = await query(trophyQueries.insertPolyglotDay, [userId, scoreId, null, day]);
-      const row = rows[0];
-      if (row) awarded.push(await enrichGame(row));
-    }
+  const filingDay = localDay(timezone, now);
+  if (filingDay) {
+    const counted = await query(trophyQueries.countScoresOnLocalDay, [userId, filingDay]);
+    const filedToday = Number(counted.rows[0]?.count) || 0;
+    awarded.push(...await awardDayGames(userId, scoreId, filingDay, filedToday));
+    const filed = await query(trophyQueries.listFiledDays, [userId]);
+    const filedDays = new Set(filed.rows.map((row) => isoDay(row.filed_on)).filter(Boolean));
+    filedDays.add(filingDay);
+    const week = await awardWeekStreak(userId, scoreId, filingDay, filedDays);
+    if (week) awarded.push(week);
   }
 
   return awarded;
@@ -277,7 +377,8 @@ const backfillHistorical = async ({ clear = true } = {}) => {
   const rows = listed.rows;
   const peersByDay = new Map();
   for (const row of rows) {
-    const key = `${row.game_id}:${isoDay(row.played_on)}:${row.category || ''}`;
+    const slice = hintSliceOf(row.slug, row.hints) || '';
+    const key = `${row.game_id}:${isoDay(row.played_on)}:${row.category || ''}:${slice}`;
     const list = peersByDay.get(key) || [];
     list.push(row);
     peersByDay.set(key, list);
@@ -297,9 +398,9 @@ const backfillHistorical = async ({ clear = true } = {}) => {
     users += 1;
     const enabled = await enabledSlugs(userId);
     const priorByGame = new Map();
-    const days = new Set();
     const postsByDay = new Map();
     const slugsByDay = new Map();
+    const filedDays = new Set();
 
     for (const row of scores) {
       const scoreId = Number(row.score_id);
@@ -328,6 +429,7 @@ const backfillHistorical = async ({ clear = true } = {}) => {
       await tryAward('first_filing', seenBefore === 0);
 
       const prior = priorByGame.get(priorKey) || [];
+      await awardVolume(tryAward, seenBefore + 1, prior.length + 1, gameId);
       const place = personalPlace(row, prior, game);
       await tryAward(metalTrophyId('new_high', place), place != null, gameId);
       priorByGame.set(priorKey, [...prior, row]);
@@ -341,29 +443,21 @@ const backfillHistorical = async ({ clear = true } = {}) => {
         }
       }
 
-      if (day) {
-        days.add(day);
-        await tryAward('week_streak_7', hasStreak([...days], day, STREAK_DAYS));
-      }
-
-      if (day) {
-        const filedToday = (postsByDay.get(day) || 0) + 1;
-        postsByDay.set(day, filedToday);
-        if (filedToday === POLYGLOT_GAMES) {
-          const { rows } = await query(trophyQueries.insertPolyglotDay, [
-            userId,
-            scoreId,
-            awardedAt,
-            day,
-          ]);
-          if (rows[0]) awards += 1;
-        }
+      const filedDay = localDay(row.timezone, row.created_at);
+      if (filedDay) {
+        filedDays.add(filedDay);
+        const week = await awardWeekStreak(userId, scoreId, filedDay, filedDays, awardedAt);
+        if (week) awards += 1;
+        const filedToday = (postsByDay.get(filedDay) || 0) + 1;
+        postsByDay.set(filedDay, filedToday);
+        const gained = await awardDayGames(userId, scoreId, filedDay, filedToday, awardedAt);
+        awards += gained.length;
       }
     }
   }
 
   for (const [key, peers] of peersByDay) {
-    const [gameId, day, genre = ''] = key.split(':');
+    const [gameId, day, genre = '', slice = ''] = key.split(':');
     const latest = peers[peers.length - 1];
     const awardedAt = latest?.created_at instanceof Date
       ? latest.created_at.toISOString()
@@ -374,11 +468,132 @@ const backfillHistorical = async ({ clear = true } = {}) => {
       awardedAt,
       peers,
       category: genre,
+      hintSlice: slice || null,
     });
     awards += placed.length;
   }
 
   return { users, scores: rows.length, awards, cleared: Boolean(clear) };
+};
+
+const stampOf = (value) => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+};
+
+const repairAwards = async () => {
+  requireDb();
+  await query(trophyQueries.deleteDayGames);
+  await query(trophyQueries.deleteVolume);
+  const listed = await query(trophyQueries.listBackfillScores);
+  const rows = listed.rows;
+  const byUser = new Map();
+  const peersByDay = new Map();
+  for (const row of rows) {
+    const userId = Number(row.user_id);
+    const list = byUser.get(userId) || [];
+    list.push(row);
+    byUser.set(userId, list);
+    const slice = hintSliceOf(row.slug, row.hints) || '';
+    const key = `${row.game_id}:${isoDay(row.played_on)}:${row.category || ''}:${slice}`;
+    const peers = peersByDay.get(key) || [];
+    peers.push(row);
+    peersByDay.set(key, peers);
+  }
+
+  let dayAwards = 0;
+  for (const [userId, scores] of byUser) {
+    const postsByDay = new Map();
+    for (const row of scores) {
+      const filedDay = localDay(row.timezone, row.created_at);
+      if (!filedDay) continue;
+      const filedToday = (postsByDay.get(filedDay) || 0) + 1;
+      postsByDay.set(filedDay, filedToday);
+      const gained = await awardDayGames(
+        userId,
+        Number(row.score_id),
+        filedDay,
+        filedToday,
+        stampOf(row.created_at)
+      );
+      dayAwards += gained.length;
+    }
+  }
+
+  let volume = 0;
+  for (const [userId, scores] of byUser) {
+    const byGame = new Map();
+    let total = 0;
+    for (const row of scores) {
+      total += 1;
+      const gameId = Number(row.game_id);
+      const gameTotal = (byGame.get(gameId) || 0) + 1;
+      byGame.set(gameId, gameTotal);
+      const tryAward = async (trophyId, eligible, scopeGameId = null) => {
+        if (!eligible || !trophyId) return;
+        const saved = await award(
+          userId,
+          trophyId,
+          Number(row.score_id),
+          stampOf(row.created_at),
+          scopeGameId
+        );
+        if (saved) volume += 1;
+      };
+      await awardVolume(tryAward, total, gameTotal, gameId);
+    }
+  }
+
+  let podium = 0;
+  for (const [key, peers] of peersByDay) {
+    const [gameId, day, genre = '', slice = ''] = key.split(':');
+    const placed = await syncPodiumForDay(Number(gameId), day, {
+      peers,
+      category: genre,
+      hintSlice: slice || null,
+      awardedAt: stampOf(peers[peers.length - 1]?.created_at),
+    });
+    podium += placed.length;
+  }
+
+  return { scores: rows.length, dayAwards, volume, podium };
+};
+
+const backfillWeekStreak = async () => {
+  requireDb();
+  await query(trophyQueries.deleteWeekStreak);
+  const listed = await query(trophyQueries.listBackfillScores);
+  const byUser = new Map();
+  for (const row of listed.rows) {
+    const userId = Number(row.user_id);
+    const list = byUser.get(userId) || [];
+    list.push(row);
+    byUser.set(userId, list);
+  }
+
+  let awards = 0;
+  for (const [userId, userScores] of byUser) {
+    const filedDays = new Set();
+    for (const row of userScores) {
+      const filedDay = localDay(row.timezone, row.created_at);
+      if (!filedDay) continue;
+      filedDays.add(filedDay);
+      const awardedAt = row.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : new Date(row.created_at).toISOString();
+      const saved = await awardWeekStreak(
+        userId,
+        Number(row.score_id),
+        filedDay,
+        filedDays,
+        awardedAt
+      );
+      if (saved) awards += 1;
+    }
+  }
+  return { scores: listed.rows.length, awards };
 };
 
 module.exports = {
@@ -387,6 +602,8 @@ module.exports = {
   earnedForScores,
   evaluateAfterScore,
   backfillHistorical,
+  backfillWeekStreak,
+  repairAwards,
   syncPodiumForDay,
   FEATURED_LIMIT,
   featureTrophies,

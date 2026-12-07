@@ -15,6 +15,7 @@ const listReports = `
     u.display_name
   FROM bug_reports b
   JOIN users u ON u.user_id = b.user_id
+  WHERE b.hidden = $1
   ORDER BY b.created_at DESC, b.bug_report_id DESC
 `;
 
@@ -22,6 +23,14 @@ const countUnseen = `
   SELECT COUNT(*)::int AS count
   FROM bug_reports
   WHERE seen = FALSE
+    AND hidden = FALSE
+`;
+
+const setHidden = `
+  UPDATE bug_reports
+  SET hidden = $2
+  WHERE bug_report_id = $1
+  RETURNING bug_report_id, hidden
 `;
 
 const markSeen = `
@@ -35,4 +44,5 @@ module.exports = {
   listReports,
   countUnseen,
   markSeen,
+  setHidden,
 };

@@ -245,6 +245,7 @@ describe('pushService', () => {
     expect(deliver).toHaveBeenCalledTimes(1);
     expect(deliver.mock.calls[0][0]).toEqual(['ada-token']);
     expect(deliver.mock.calls[0][1].body).toBe("File today's score.");
+    expect(deliver.mock.calls[0][1].data).toEqual({ type: 'reminder', path: '/notifications' });
   });
 
   test('notifies the author of a like and a comment, and skips a self action', async () => {
@@ -265,7 +266,7 @@ describe('pushService', () => {
       ['ada-token'],
       expect.objectContaining({
         body: 'Bea liked your Redactle #1446.',
-        data: { type: 'like', score_id: '9' },
+        data: { type: 'like', score_id: '9', path: '/post/9' },
       })
     );
     await pushService.notifyComment({
@@ -276,7 +277,7 @@ describe('pushService', () => {
       puzzleNumber: 74,
     });
     expect(deliver.mock.calls[1][1].body).toBe('ada commented on your Krillion #74.');
-    expect(deliver.mock.calls[1][1].data).toEqual({ type: 'comment', score_id: '9' });
+    expect(deliver.mock.calls[1][1].data).toEqual({ type: 'comment', score_id: '9', path: '/post/9' });
     deliver.mockClear();
     await pushService.notifyLike({ authorId: 4, scoreId: 9, actor: { user_id: 4, display_name: 'Ada' } });
     await pushService.notifyComment({ authorId: 4, scoreId: 9, actor: { user_id: 4, display_name: 'Ada' } });
@@ -292,7 +293,7 @@ describe('pushService', () => {
       ['bea-token'],
       expect.objectContaining({
         body: 'Ada mentioned you on Krillion #74.',
-        data: { type: 'mention', score_id: '9' },
+        data: { type: 'mention', score_id: '9', path: '/post/9' },
       })
     );
   });
@@ -308,5 +309,28 @@ describe('pushService', () => {
     expect(deliver.mock.calls[0][1].body).toBe('Ada sent a friend request.');
     await pushService.notifyFriendAccept({ requesterId: 4, actor: { display_name: 'Bea', handle: 'bea' } });
     expect(deliver.mock.calls[1][1].body).toBe('Bea accepted your friend request.');
+    expect(deliver.mock.calls[0][1].data).toEqual({ type: 'friend', path: '/notifications' });
+    expect(deliver.mock.calls[1][1].data).toEqual({ type: 'friend', path: '/notifications' });
+  });
+
+  test('sends an admin request to the admin desk', async () => {
+    query.mockImplementation(async (sql, params) => {
+      if (sql === pushQueries.listTokensForUsers) {
+        return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
+      }
+      throw new Error('unexpected sql');
+    });
+    await pushService.notifyAdminRequest({
+      adminIds: [4],
+      actor: { display_name: 'Ada', handle: 'ada' },
+      kind: 'game_request',
+    });
+    expect(deliver).toHaveBeenCalledWith(
+      ['ada-token'],
+      expect.objectContaining({
+        body: 'Ada requested a game.',
+        data: { type: 'game_request', path: '/admin' },
+      })
+    );
   });
 });

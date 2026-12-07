@@ -27,7 +27,11 @@ const aggregateForUser = (userId) => {
   const podium = new Map();
   const other = [];
   for (const row of mine) {
-    if (String(row.trophy_id).startsWith('podium_') || row.trophy_id === 'polyglot_5') {
+    if (
+      String(row.trophy_id).startsWith('podium_')
+      || String(row.trophy_id).startsWith('day_games_')
+      || row.trophy_id === 'week_streak_7'
+    ) {
       const key = `${row.trophy_id}:${row.game_id}`;
       const existing = podium.get(key);
       if (!existing) {
@@ -139,13 +143,15 @@ const install = () => {
       return { rows: [row] };
     }
     if (sql === trophyQueries.listDayPeers) {
-      const [gameId, day, category = ''] = params;
+      const [gameId, day, category = '', slice = null] = params;
       return {
         rows: scores
           .filter((row) => (
             Number(row.game_id) === Number(gameId)
             && row.played_on === day
             && (row.category || '') === category
+            && (slice !== 'used' || Number(row.hints) > 0)
+            && (slice !== 'none' || !(Number(row.hints) > 0))
           ))
           .map((row) => ({
             score_id: row.score_id,
@@ -162,18 +168,17 @@ const install = () => {
       };
     }
     if (sql === trophyQueries.deletePodiumForDay) {
-      const [gameId, day, category = ''] = params;
-      const keep = new Set(
-        scores
-          .filter((row) => Number(row.game_id) === Number(gameId) && (row.category || '') === category)
-          .map((row) => Number(row.score_id))
-      );
-      trophies = trophies.filter((row) => !(
-        Number(row.game_id) === Number(gameId)
-        && row.played_on === day
-        && String(row.trophy_id).startsWith('podium_')
-        && keep.has(Number(row.source_score_id))
-      ));
+      const [gameId, day, category = '', slice = null] = params;
+      trophies = trophies.filter((row) => {
+        if (Number(row.game_id) !== Number(gameId) || row.played_on !== day) return true;
+        if (!String(row.trophy_id).startsWith('podium_')) return true;
+        if (row.source_score_id == null) return false;
+        const score = scores.find((item) => Number(item.score_id) === Number(row.source_score_id));
+        if (!score || (score.category || '') !== category) return true;
+        if (slice === 'used' && !(Number(score.hints) > 0)) return true;
+        if (slice === 'none' && Number(score.hints) > 0) return true;
+        return false;
+      });
       return { rows: [] };
     }
     if (sql === trophyQueries.insertPodiumDay) {
@@ -193,25 +198,95 @@ const install = () => {
     if (sql === trophyQueries.countScores) {
       return { rows: [{ count: scores.filter((row) => row.user_id === Number(params[0])).length }] };
     }
-    if (sql === trophyQueries.countScoresOnDay) {
-      const [userId, day] = params;
+    if (sql === trophyQueries.countScoresForGame) {
+      const [userId, gameId] = params;
       return {
         rows: [{
-          count: scores.filter((row) => row.user_id === Number(userId) && row.played_on === day).length,
+          count: scores.filter((row) => (
+            Number(row.user_id) === Number(userId) && Number(row.game_id) === Number(gameId)
+          )).length,
         }],
       };
     }
-    if (sql === trophyQueries.insertPolyglotDay) {
+    if (sql === trophyQueries.countScoresOnLocalDay) {
+      const [userId, day] = params;
+      const filedOn = (row) => {
+        if (row.filed_on) return row.filed_on;
+        if (!row.created_at) return row.played_on || '';
+        const date = new Date(row.created_at);
+        const zone = row.timezone || 'UTC';
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: zone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).formatToParts(date);
+        const year = parts.find((part) => part.type === 'year').value;
+        const month = parts.find((part) => part.type === 'month').value;
+        const dateDay = parts.find((part) => part.type === 'day').value;
+        return `${year}-${month}-${dateDay}`;
+      };
+      return {
+        rows: [{
+          count: scores.filter((row) => Number(row.user_id) === Number(userId) && filedOn(row) === day).length,
+        }],
+      };
+    }
+    if (sql === trophyQueries.listFiledDays) {
+      const filedOn = (row) => {
+        if (!row.created_at) return row.played_on || '';
+        const date = new Date(row.created_at);
+        const zone = row.timezone || 'UTC';
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: zone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).formatToParts(date);
+        const year = parts.find((part) => part.type === 'year').value;
+        const month = parts.find((part) => part.type === 'month').value;
+        const dateDay = parts.find((part) => part.type === 'day').value;
+        return `${year}-${month}-${dateDay}`;
+      };
+      const days = [...new Set(
+        scores
+          .filter((row) => Number(row.user_id) === Number(params[0]))
+          .map(filedOn)
+          .filter(Boolean)
+      )];
+      return { rows: days.map((filed_on) => ({ filed_on })) };
+    }
+    if (sql === trophyQueries.insertWeekStreak) {
       const [userId, scoreId, awardedAt, day] = params;
       const existing = trophies.find((row) => (
         row.user_id === userId
-        && row.trophy_id === 'polyglot_5'
+        && row.trophy_id === 'week_streak_7'
         && row.played_on === day
       ));
       if (existing) return { rows: [] };
       const row = {
         user_id: userId,
-        trophy_id: 'polyglot_5',
+        trophy_id: 'week_streak_7',
+        source_score_id: scoreId,
+        awarded_at: awardedAt || '2026-12-06T15:00:00.000Z',
+        award_count: 1,
+        game_id: null,
+        played_on: day,
+      };
+      trophies.push(row);
+      return { rows: [row] };
+    }
+    if (sql === trophyQueries.insertDayGame) {
+      const [userId, trophyId, scoreId, awardedAt, day] = params;
+      const existing = trophies.find((row) => (
+        row.user_id === userId
+        && row.trophy_id === trophyId
+        && row.played_on === day
+      ));
+      if (existing) return { rows: [] };
+      const row = {
+        user_id: userId,
+        trophy_id: trophyId,
         source_score_id: scoreId,
         awarded_at: awardedAt || '2026-12-05T12:00:00.000Z',
         award_count: 1,
@@ -243,8 +318,23 @@ const install = () => {
         ],
       };
     }
-    if (sql === trophyQueries.clearAll) {
-      trophies = [];
+    if (
+      sql === trophyQueries.clearAll
+      || sql === trophyQueries.deleteDayGames
+      || sql === trophyQueries.deleteVolume
+      || sql === trophyQueries.deleteWeekStreak
+    ) {
+      if (sql === trophyQueries.deleteDayGames) {
+        trophies = trophies.filter((row) => !String(row.trophy_id).startsWith('day_games_') && row.trophy_id !== 'polyglot_5');
+      } else if (sql === trophyQueries.deleteWeekStreak) {
+        trophies = trophies.filter((row) => row.trophy_id !== 'week_streak_7');
+      } else if (sql === trophyQueries.deleteVolume) {
+        trophies = trophies.filter((row) => (
+          !String(row.trophy_id).startsWith('filed_') && !String(row.trophy_id).startsWith('game_filed_')
+        ));
+      } else {
+        trophies = [];
+      }
       return { rows: [] };
     }
     if (sql === trophyQueries.listBackfillScores) {
@@ -488,8 +578,9 @@ describe('trophyService.evaluateAfterScore', () => {
     expect(trophies.find((row) => row.user_id === 7)?.trophy_id).toBe('podium_bronze');
   });
 
-  test('awards 5 Games Played Today on the fifth post of that day', async () => {
-    const day = '2026-12-05';
+  test('awards silver on the fifth filing of the local day and keeps bronze', async () => {
+    const now = new Date('2026-12-05T18:00:00.000Z');
+    const stamp = (hour) => `2026-12-05T${String(hour).padStart(2, '0')}:00:00.000Z`;
     const gameFor = (id, slug, name) => ({
       game_id: id,
       slug,
@@ -497,123 +588,131 @@ describe('trophyService.evaluateAfterScore', () => {
       rank_basis: 'score',
       sort_direction: 'higher',
     });
-    scores = [
-      { user_id: 4, score_id: 41, game_id: 1, slug: 'map-tap', played_on: day },
-      { user_id: 4, score_id: 42, game_id: 2, slug: 'krillion', played_on: day },
-      { user_id: 4, score_id: 43, game_id: 4, slug: 'wordle', played_on: day },
-      { user_id: 4, score_id: 44, game_id: 5, slug: 'fermi', played_on: day },
-    ];
-    games[5] = { slug: 'fermi', name: 'Fermi' };
-    const fourth = await trophyService.evaluateAfterScore({
-      userId: 4,
-      scoreId: 44,
-      playedOn: day,
-      game: gameFor(5, 'fermi', 'Fermi'),
-      saved: { score: 10, guesses: null, solved: true, score_id: 44 },
-      historySansCurrent: [],
-    });
-    expect(fourth.map((row) => row.trophy_id)).not.toContain('polyglot_5');
-
-    scores.push({
-      user_id: 4,
-      score_id: 50,
-      game_id: 6,
-      slug: 'blird',
-      played_on: day,
-      score: 3,
-      solved: true,
-    });
-    games[6] = { slug: 'blird', name: 'Blird' };
-    const fifth = await trophyService.evaluateAfterScore({
-      userId: 4,
-      scoreId: 50,
-      playedOn: day,
-      game: gameFor(6, 'blird', 'Blird'),
-      saved: { score: 3, guesses: null, solved: true, score_id: 50 },
-      historySansCurrent: [],
-    });
-    const seal = fifth.find((row) => row.trophy_id === 'polyglot_5');
-    expect(seal?.title).toBe('5 Games Played Today');
-    expect(seal?.source_score_id).toBe(50);
-    expect(trophies.find((row) => row.trophy_id === 'polyglot_5')?.played_on).toBe(day);
-
-    scores.push({
-      user_id: 4,
-      score_id: 51,
-      game_id: 7,
-      slug: 'songless',
-      played_on: day,
-      score: 1,
-      solved: true,
-    });
-    const sixth = await trophyService.evaluateAfterScore({
-      userId: 4,
-      scoreId: 51,
-      playedOn: day,
-      game: gameFor(7, 'songless', 'Songless'),
-      saved: { score: 1, guesses: null, solved: true, score_id: 51 },
-      historySansCurrent: [],
-    });
-    expect(sixth.map((row) => row.trophy_id)).not.toContain('polyglot_5');
-    expect(trophies.filter((row) => row.trophy_id === 'polyglot_5')).toHaveLength(1);
-    expect(trophies.find((row) => row.trophy_id === 'polyglot_5')?.source_score_id).toBe(50);
-  });
-
-  test('awards 5 Games Played Today again on a later day', async () => {
-    const firstDay = '2026-12-05';
-    const secondDay = '2026-12-06';
-    scores = [1, 2, 3, 4, 5].map((id) => ({
+    scores = [1, 2, 3].map((id) => ({
       user_id: 4,
       score_id: id,
       game_id: id,
       slug: `game-${id}`,
-      played_on: firstDay,
+      played_on: `2026-11-0${id}`,
+      created_at: stamp(10 + id),
+      timezone: 'UTC',
     }));
-    trophies.push({
-      user_id: 4,
-      trophy_id: 'polyglot_5',
-      source_score_id: 5,
-      awarded_at: '2026-12-05T12:00:00.000Z',
-      award_count: 1,
-      game_id: null,
-      played_on: firstDay,
+    const third = await trophyService.evaluateAfterScore({
+      userId: 4,
+      scoreId: 3,
+      playedOn: '2026-11-03',
+      game: gameFor(3, 'game-3', 'Game 3'),
+      saved: { score: 3, guesses: null, solved: true, score_id: 3 },
+      historySansCurrent: [],
+      timezone: 'UTC',
+      now,
     });
-    scores.push(
-      ...[6, 7, 8, 9, 10].map((id) => ({
+    expect(third.map((row) => row.trophy_id)).toContain('day_games_bronze');
+    expect(third.map((row) => row.trophy_id)).not.toContain('day_games_silver');
+
+    scores.push({
+      user_id: 4,
+      score_id: 4,
+      game_id: 4,
+      slug: 'wordle',
+      played_on: '2026-12-01',
+      created_at: stamp(15),
+      timezone: 'UTC',
+    });
+    scores.push({
+      user_id: 4,
+      score_id: 5,
+      game_id: 5,
+      slug: 'blird',
+      played_on: '2026-12-06',
+      created_at: stamp(16),
+      timezone: 'UTC',
+      score: 3,
+      solved: true,
+    });
+    const fifth = await trophyService.evaluateAfterScore({
+      userId: 4,
+      scoreId: 5,
+      playedOn: '2026-12-06',
+      game: gameFor(5, 'blird', 'Blird'),
+      saved: { score: 3, guesses: null, solved: true, score_id: 5 },
+      historySansCurrent: [],
+      timezone: 'UTC',
+      now,
+    });
+    const silver = fifth.find((row) => row.trophy_id === 'day_games_silver');
+    expect(silver?.title).toBe('Silver Games in a Day');
+    expect(silver?.source_score_id).toBe(5);
+    expect(trophies.find((row) => row.trophy_id === 'day_games_bronze')?.source_score_id).toBe(3);
+    expect(fifth.map((row) => row.trophy_id)).not.toContain('day_games_gold');
+    expect(fifth.map((row) => row.trophy_id)).not.toContain('filed_1');
+    expect(fifth.map((row) => row.trophy_id)).not.toContain('filed_10');
+  });
+
+  test('awards gold for the only hinted Redactle on that board', async () => {
+    scores = [
+      {
+        user_id: 8,
+        score_id: 1,
+        game_id: 9,
+        slug: 'redactle',
+        played_on: '2026-12-05',
+        guesses: 20,
+        solved: true,
+        hints: 0,
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+        category: '',
+      },
+      {
         user_id: 4,
-        score_id: id,
-        game_id: id,
-        slug: `game-${id}`,
-        played_on: secondDay,
-      }))
-    );
+        score_id: 2,
+        game_id: 9,
+        slug: 'redactle',
+        played_on: '2026-12-05',
+        guesses: 40,
+        solved: true,
+        hints: 3,
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+        category: '',
+      },
+    ];
+    games[9] = { slug: 'redactle', name: 'Redactle' };
     const awarded = await trophyService.evaluateAfterScore({
       userId: 4,
-      scoreId: 10,
-      playedOn: secondDay,
-      game: { game_id: 10, slug: 'game-10', name: 'Game 10', rank_basis: 'score', sort_direction: 'higher' },
-      saved: { score: 1, guesses: null, solved: true, score_id: 10 },
+      scoreId: 2,
+      playedOn: '2026-12-05',
+      game: {
+        game_id: 9,
+        slug: 'redactle',
+        name: 'Redactle',
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+      },
+      saved: { score: null, guesses: 40, solved: true, score_id: 2 },
       historySansCurrent: [],
+      hints: 3,
+      timezone: 'UTC',
+      now: new Date('2026-12-05T18:00:00.000Z'),
     });
-    expect(awarded.map((row) => row.trophy_id)).toContain('polyglot_5');
-    const days = trophies.filter((row) => row.trophy_id === 'polyglot_5').map((row) => row.played_on);
-    expect(days).toEqual(expect.arrayContaining([firstDay, secondDay]));
-    expect(trophies.find((row) => row.played_on === firstDay)?.source_score_id).toBe(5);
-    expect(trophies.find((row) => row.played_on === secondDay)?.source_score_id).toBe(10);
+    expect(awarded.map((row) => row.trophy_id)).toContain('podium_gold');
+    expect(trophies.find((row) => row.user_id === 4 && row.trophy_id === 'podium_gold')?.source_score_id).toBe(2);
   });
 });
 
 describe('trophyService.featureTrophies', () => {
-  test('keeps 5 Games Played Today in the three seals on that post', () => {
+  test('keeps the day-game metal, Games Played, and podium in the three seals on that post', () => {
     const featured = trophyService.featureTrophies([
       { trophy_id: 'new_high_gold' },
       { trophy_id: 'podium_gold' },
       { trophy_id: 'daily_sweep' },
-      { trophy_id: 'polyglot_5' },
+      { trophy_id: 'filed_10' },
+      { trophy_id: 'day_games_silver' },
     ]);
     expect(featured.map((row) => row.trophy_id)).toEqual([
-      'polyglot_5',
-      'new_high_gold',
+      'day_games_silver',
+      'filed_10',
       'podium_gold',
     ]);
   });
@@ -692,6 +791,184 @@ describe('trophyService.backfillHistorical', () => {
     expect(trophies.some((row) => row.trophy_id === 'new_high_gold' && row.game_id === 2)).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'daily_sweep')).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'podium_gold' && row.game_id === 1)).toBe(true);
-    expect(trophies.some((row) => row.trophy_id === 'polyglot_5')).toBe(false);
+    expect(trophies.some((row) => row.trophy_id === 'day_games_bronze')).toBe(true);
+    expect(trophies.some((row) => row.trophy_id === 'day_games_silver')).toBe(false);
+    expect(trophies.some((row) => row.trophy_id === 'filed_1')).toBe(true);
+    expect(trophies.find((row) => row.trophy_id === 'filed_1')?.source_score_id).toBe(1);
+  });
+});
+
+describe('trophyService volume', () => {
+  const stamp = (index) => `2026-12-01T${String(index).padStart(2, '0')}:00:00.000Z`;
+
+  test('awards 10 Games Played only on the tenth score', async () => {
+    scores = Array.from({ length: 10 }, (_, index) => ({
+      user_id: 4,
+      score_id: index + 1,
+      game_id: 1,
+      slug: 'wordle',
+      played_on: '2026-12-01',
+      created_at: stamp(index),
+      timezone: 'UTC',
+      score: 100,
+      solved: true,
+    }));
+    const awarded = await trophyService.evaluateAfterScore({
+      userId: 4,
+      scoreId: 10,
+      playedOn: '2026-12-01',
+      game: {
+        game_id: 1,
+        slug: 'wordle',
+        name: 'Wordle',
+        rank_basis: 'score',
+        sort_direction: 'higher',
+      },
+      saved: { score: 100, guesses: null, solved: true, score_id: 10 },
+      historySansCurrent: scores.slice(0, 9),
+      timezone: 'UTC',
+      now: new Date(stamp(9)),
+    });
+    expect(awarded.find((row) => row.trophy_id === 'filed_10')?.source_score_id).toBe(10);
+    expect(awarded.find((row) => row.trophy_id === 'game_filed_10')?.source_score_id).toBe(10);
+    expect(awarded.map((row) => row.trophy_id)).not.toContain('filed_1');
+  });
+
+  test('repair attaches each Games Played threshold to the score that crossed it', async () => {
+    scores = Array.from({ length: 11 }, (_, index) => ({
+      score_id: index + 1,
+      user_id: 4,
+      game_id: index < 10 ? 1 : 2,
+      slug: index < 10 ? 'wordle' : 'blird',
+      played_on: '2026-12-01',
+      created_at: stamp(index),
+      timezone: 'UTC',
+      score: 100,
+      solved: true,
+      rank_basis: 'score',
+      sort_direction: 'higher',
+    }));
+    trophies = [{
+      user_id: 4,
+      trophy_id: 'filed_10',
+      source_score_id: 11,
+      game_id: null,
+      award_count: 1,
+    }];
+    const result = await trophyService.repairAwards();
+    expect(trophies.find((row) => row.trophy_id === 'filed_1')?.source_score_id).toBe(1);
+    expect(trophies.find((row) => row.trophy_id === 'filed_10')?.source_score_id).toBe(10);
+    expect(trophies.find((row) => row.trophy_id === 'game_filed_10')?.source_score_id).toBe(10);
+    expect(trophies.find((row) => row.trophy_id === 'game_filed_10')?.game_id).toBe(1);
+    expect(trophies.find((row) => row.trophy_id === 'game_filed_1' && row.game_id === 2)?.source_score_id).toBe(11);
+    expect(result.volume).toBe(5);
+  });
+});
+
+describe('trophyService week streak', () => {
+  const isoPlus = (start, offset) => {
+    const [year, month, day] = start.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10);
+  };
+
+  const fileOn = (scoreId, iso) => ({
+    user_id: 4,
+    score_id: scoreId,
+    game_id: 4,
+    slug: 'wordle',
+    played_on: iso,
+    created_at: `${iso}T15:00:00.000Z`,
+    timezone: 'UTC',
+    score: 10,
+    solved: true,
+    rank_basis: 'score',
+    sort_direction: 'higher',
+  });
+
+  const post = (scoreId, iso) => trophyService.evaluateAfterScore({
+    userId: 4,
+    scoreId,
+    playedOn: iso,
+    game: {
+      game_id: 4,
+      slug: 'wordle',
+      name: 'Wordle',
+      rank_basis: 'score',
+      sort_direction: 'higher',
+    },
+    saved: { score: 10, guesses: null, solved: true, score_id: scoreId },
+    historySansCurrent: scores.filter((row) => row.score_id !== scoreId),
+    timezone: 'UTC',
+    now: new Date(`${iso}T15:00:00.000Z`),
+  });
+
+  const weekRows = () => trophies.filter((row) => row.trophy_id === 'week_streak_7');
+
+  test('assigns Seven Straight to the post that files the seventh day, once per week', async () => {
+    const start = '2026-11-30';
+    scores = [];
+    for (let index = 0; index < 6; index += 1) {
+      scores.push(fileOn(index + 1, isoPlus(start, index)));
+      const awarded = await post(index + 1, isoPlus(start, index));
+      expect(awarded.map((row) => row.trophy_id)).not.toContain('week_streak_7');
+    }
+    scores.push(fileOn(7, isoPlus(start, 6)));
+    const seventh = await post(7, isoPlus(start, 6));
+    expect(seventh.find((row) => row.trophy_id === 'week_streak_7')?.source_score_id).toBe(7);
+    expect(weekRows()).toHaveLength(1);
+    expect(weekRows()[0].played_on).toBe(start);
+
+    scores.push(fileOn(8, isoPlus(start, 6)));
+    const later = await post(8, isoPlus(start, 6));
+    expect(later.map((row) => row.trophy_id)).not.toContain('week_streak_7');
+    expect(weekRows()).toHaveLength(1);
+    expect(weekRows()[0].source_score_id).toBe(7);
+
+    const next = '2026-12-07';
+    for (let index = 0; index < 7; index += 1) {
+      const scoreId = 9 + index;
+      scores.push(fileOn(scoreId, isoPlus(next, index)));
+      const awarded = await post(scoreId, isoPlus(next, index));
+      if (index < 6) expect(awarded.map((row) => row.trophy_id)).not.toContain('week_streak_7');
+    }
+    expect(weekRows()).toHaveLength(2);
+    expect(weekRows().find((row) => row.played_on === next)?.source_score_id).toBe(15);
+    const listed = await trophyService.listForUser(4);
+    expect(listed.find((row) => row.trophy_id === 'week_streak_7')?.award_count).toBe(2);
+  });
+
+  test('does not award a week that misses a day', async () => {
+    const days = [0, 1, 3, 4, 5, 6].map((offset) => isoPlus('2026-11-30', offset));
+    scores = days.map((iso, index) => fileOn(index + 1, iso));
+    const awarded = await post(6, days[5]);
+    expect(awarded.map((row) => row.trophy_id)).not.toContain('week_streak_7');
+    expect(weekRows()).toHaveLength(0);
+  });
+
+  test('backfill rebuilds only Seven Straight and keeps the triggering post', async () => {
+    const start = '2026-11-30';
+    scores = Array.from({ length: 8 }, (_, index) => fileOn(index + 1, isoPlus(start, index < 7 ? index : 6)));
+    trophies = [{
+      user_id: 4,
+      trophy_id: 'first_filing',
+      source_score_id: 1,
+      award_count: 1,
+      game_id: null,
+      played_on: null,
+    }, {
+      user_id: 4,
+      trophy_id: 'week_streak_7',
+      source_score_id: 1,
+      award_count: 1,
+      game_id: null,
+      played_on: null,
+    }];
+    const result = await trophyService.backfillWeekStreak();
+    expect(result.awards).toBe(1);
+    expect(trophies.some((row) => row.trophy_id === 'first_filing')).toBe(true);
+    const weeks = weekRows();
+    expect(weeks).toHaveLength(1);
+    expect(weeks[0].source_score_id).toBe(7);
+    expect(weeks[0].played_on).toBe(start);
   });
 });

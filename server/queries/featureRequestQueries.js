@@ -14,6 +14,7 @@ const listRequests = `
     u.display_name
   FROM feature_requests f
   JOIN users u ON u.user_id = f.user_id
+  WHERE f.hidden = $1
   ORDER BY f.created_at DESC, f.feature_request_id DESC
 `;
 
@@ -21,6 +22,14 @@ const countUnseen = `
   SELECT COUNT(*)::int AS count
   FROM feature_requests
   WHERE seen = FALSE
+    AND hidden = FALSE
+`;
+
+const setHidden = `
+  UPDATE feature_requests
+  SET hidden = $2
+  WHERE feature_request_id = $1
+  RETURNING feature_request_id, hidden
 `;
 
 const markSeen = `
@@ -34,4 +43,5 @@ module.exports = {
   listRequests,
   countUnseen,
   markSeen,
+  setHidden,
 };
