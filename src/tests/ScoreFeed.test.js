@@ -414,6 +414,51 @@ describe('ScoreFeed', () => {
     expect(screen.queryByPlaceholderText('Comment')).not.toBeInTheDocument();
   });
 
+  test('blurs a caption until the reader has played that game', async () => {
+    const user = userEvent.setup();
+    const captioned = { ...post, caption: 'Spoiler shelf' };
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ posts: [captioned], played: [] }),
+    });
+    renderFeed({ user_id: 4, handle: 'ada' });
+    const hidden = await screen.findByRole('button', { name: 'Show caption' });
+    expect(hidden.querySelector('span')).toHaveClass('blur-sm');
+    await user.click(hidden);
+    expect(screen.getByText('Spoiler shelf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show caption' })).not.toBeInTheDocument();
+  });
+
+  test('shows a caption when the reader has played the game', async () => {
+    const captioned = { ...post, caption: 'Spoiler shelf' };
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ posts: [captioned], played: ['krillion'] }),
+    });
+    renderFeed({ user_id: 4, handle: 'ada' });
+    expect(await screen.findByText('Spoiler shelf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show caption' })).not.toBeInTheDocument();
+  });
+
+  test('keeps caption editing off the feed', async () => {
+    const mine = {
+      ...post,
+      caption: 'Shelf of shrimp',
+      user: { user_id: 4, handle: 'ada', display_name: 'Ada', portrait_url: null },
+    };
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ posts: [mine], played: ['krillion'] }),
+    });
+    renderFeed({ user_id: 4, handle: 'ada' });
+    expect(await screen.findByText('Shelf of shrimp')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add caption' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit caption' })).not.toBeInTheDocument();
+  });
+
   test('reports a failed load', async () => {
     global.fetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: 'Could not load the feed' }) });
     renderFeed();

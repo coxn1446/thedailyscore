@@ -46,6 +46,10 @@ describe('Masthead support and settings', () => {
     window.matchMedia = media(false);
     renderMasthead({ user_id: 4, handle: 'ada', notifications: true, night_mode: false });
     const edition = screen.getByTestId('edition-actions');
+    expect(within(edition).getByRole('link', { name: 'TikTok' })).toHaveAttribute(
+      'href',
+      'https://www.tiktok.com/@thedailyscore.site'
+    );
     expect(within(edition).getByRole('button', { name: 'Support' })).toBeInTheDocument();
     expect(within(screen.getByTestId('desk-nav-row')).queryByRole('button', { name: 'Support' })).not.toBeInTheDocument();
     await user.click(within(edition).getByRole('button', { name: 'Settings' }));
@@ -56,6 +60,10 @@ describe('Masthead support and settings', () => {
     window.matchMedia = media(true);
     renderMasthead({ user_id: 4, handle: 'ada' });
     const row = screen.getByTestId('desk-nav-row');
+    expect(within(row).getByRole('link', { name: 'TikTok' })).toHaveAttribute(
+      'href',
+      'https://www.tiktok.com/@thedailyscore.site'
+    );
     expect(within(row).getByRole('button', { name: 'Support' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
     expect(within(screen.getByTestId('edition-actions')).queryByRole('button', { name: 'Support' })).not.toBeInTheDocument();
@@ -66,6 +74,10 @@ describe('Masthead support and settings', () => {
     window.matchMedia = media(false);
     renderMasthead(null);
     const edition = screen.getByTestId('edition-actions');
+    expect(within(edition).getByRole('link', { name: 'TikTok' })).toHaveAttribute(
+      'href',
+      'https://www.tiktok.com/@thedailyscore.site'
+    );
     expect(within(edition).getByRole('button', { name: 'Support' })).toBeInTheDocument();
     expect(within(edition).getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login');
     expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();

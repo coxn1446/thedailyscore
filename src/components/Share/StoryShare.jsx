@@ -6,6 +6,7 @@ import { inkButtonClass } from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import GameLogo from '../Brand/GameLogo';
 import instagramLogo from '../../assets/instagram.png';
+import { sendBeacon } from '../../helpers/beacon';
 import { guestRecap } from '../../helpers/guestCache';
 import { fetchRecap } from '../../helpers/scoreHelpers';
 import { selectIsAuthenticated } from '../../store/auth.reducer';
@@ -68,6 +69,7 @@ const StoryShare = ({ onClose, embedded = false }) => {
       const canvas = document.createElement('canvas');
       await drawStory(canvas, spec);
       const result = await shareStory(canvas);
+      if (result === 'shared' || result === 'downloaded') sendBeacon({ event: 'story_shared' });
       if (result === 'failed') toast.error('Could not share');
     } catch (err) {
       if (err?.name === 'AbortError') return;

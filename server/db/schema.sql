@@ -164,8 +164,9 @@ CREATE TRIGGER group_games_set_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION set_updated_at();
 
--- One row per player, game, puzzle, and category. A second paste of that day is rejected.
--- category is empty for every game except Songless genre lists.
+-- One row per player, game, and puzzle. A second paste of that puzzle is rejected.
+-- Songless keeps every genre on that one row in genres. A later paste may add a genre.
+-- It does not change a genre already stored. category stays empty for Songless.
 -- score is the points total when rank_basis = score.
 -- Fermi stores the printed multiple, so the column is numeric. Lower wins.
 -- guesses is the solve count when rank_basis = guesses.
@@ -180,12 +181,14 @@ CREATE TABLE IF NOT EXISTS scores (
   raw_paste TEXT NOT NULL,
   snippet TEXT NOT NULL,
   image_url TEXT, -- picture from POST /api/uploads, or null
+  caption TEXT, -- optional note on the post; null when the score has none
   score NUMERIC(12, 2),
   guesses INTEGER,
   solved BOOLEAN NOT NULL DEFAULT TRUE,
   duration_seconds INTEGER,
   hints INTEGER,
-  category TEXT NOT NULL DEFAULT '', -- Songless: top-hits|pop|rock|hip-hop|edm
+  category TEXT NOT NULL DEFAULT '', -- empty; Songless genres live in genres
+  genres JSONB NOT NULL DEFAULT '[]'::jsonb, -- Songless: [{category, score, snippet, solved}]
   played_on DATE NOT NULL, -- puzzle post day, not the upload day
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -195,6 +198,10 @@ CREATE TABLE IF NOT EXISTS scores (
   CONSTRAINT scores_duration_check CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
   CONSTRAINT scores_hints_check CHECK (hints IS NULL OR hints >= 0),
   CONSTRAINT scores_category_check CHECK (category IN ('', 'top-hits', 'pop', 'rock', 'hip-hop', 'edm')),
+  CONSTRAINT scores_genres_check CHECK (jsonb_typeof(genres) = 'array'),
+  CONSTRAINT scores_caption_check CHECK (
+    caption IS NULL OR char_length(btrim(caption)) BETWEEN 1 AND 280
+  ),
   CONSTRAINT scores_value_check CHECK (
     (score IS NOT NULL AND guesses IS NULL AND solved = TRUE)
     OR (score IS NULL AND guesses IS NOT NULL AND solved = TRUE)
@@ -214,6 +221,9 @@ CREATE INDEX IF NOT EXISTS scores_game_updated_idx
 
 CREATE INDEX IF NOT EXISTS scores_created_idx
   ON scores (created_at DESC, score_id DESC);
+
+CREATE INDEX IF NOT EXISTS scores_user_created_idx
+  ON scores (user_id, created_at DESC, score_id DESC);
 
 -- Where a score was confirmed. Replaced on each post for that score.
 CREATE TABLE IF NOT EXISTS score_publications (

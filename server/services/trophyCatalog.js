@@ -29,11 +29,11 @@ const KIND_TITLES = {
 
 const descriptions = {
   first_filing: 'First score filed.',
-  daily_sweep: 'Filed every game you play in one day.',
+  daily_sweep: 'Filed every game you play in one day, at least five.',
   week_streak_7: 'At least one game on every day of a week.',
-  day_games_bronze: 'Filed 3 scores in one day.',
-  day_games_silver: 'Filed 5 scores in one day.',
-  day_games_gold: 'Filed 10 scores in one day.',
+  day_games_bronze: 'Filed 3 games in one day.',
+  day_games_silver: 'Filed 5 games in one day.',
+  day_games_gold: 'Filed 10 games in one day.',
   new_high_gold: 'Your best score in this game.',
   new_high_silver: 'Your second-best score in this game.',
   new_high_bronze: 'Your third-best score in this game.',

@@ -161,20 +161,19 @@ const fixtures = [
   },
   {
     slug: 'noillirk',
-    puzzle_number: 20260927,
-    played_on: '2026-09-27',
+    puzzle_number: 1,
     score: 1922,
     guesses: null,
     solved: true,
     now,
     paste: [
-      'Noillirk - 1,922m',
+      'Noillirk daily #1 - 1,922m',
       'THE LOW CLOUDS',
       '',
       '⬛🟨⬛⬛🟨⬛🟨',
       '',
       'https://noillirkgame.com/noillirk',
-      'Site edition 65e5f0aa · classic',
+      'Site edition 65e5f0aa · Daily 2026-09-27',
     ].join('\n'),
   },
   {

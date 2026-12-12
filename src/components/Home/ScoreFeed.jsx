@@ -7,11 +7,12 @@ import GameLogo from '../Brand/GameLogo';
 import TrophyTip from '../Brand/TrophyTip';
 import wordmark from '../../assets/the-daily-score-wordmark.png';
 import { CloseMark, CommentMark, CopyMark, GifMark, LikeMark, MediaMark } from '../Brand/Marks';
-import { inkButtonClass } from '../Auth/AuthPageLayout';
+import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import UploadMeter from '../Loading/UploadMeter';
 import PhotoViewer from './PhotoViewer';
 import GifPicker from './GifPicker';
-import { guestFeedPosts } from '../../helpers/guestCache';
+import { sendBeacon } from '../../helpers/beacon';
+import { guestFeedPosts, guestPlayedSlugs, updateGuestCaption } from '../../helpers/guestCache';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { SCORE_POSTED, formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
@@ -26,6 +27,7 @@ import {
   fetchPost,
   likeScore,
   postComment,
+  setScoreCaption,
   unlikeScore,
   uploadPicture,
 } from '../../helpers/feedHelpers';
@@ -401,7 +403,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
   ) : (
     <button
       type="button"
-      onClick={notifyLoginRequired}
+      onClick={() => notifyLoginRequired('comment')}
       className={`${inkButtonClass} mt-space-sm shrink-0`}
     >
       Comment
@@ -472,7 +474,96 @@ const SealStrip = ({ trophies = [] }) => {
   );
 };
 
-const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
+const ScoreCaption = ({ post, mine, played, onChange, editing = false, onEditingChange }) => {
+  const [revealed, setRevealed] = useState(false);
+  const [draft, setDraft] = useState(post.caption || '');
+  const [pending, setPending] = useState(false);
+  const caption = typeof post.caption === 'string' ? post.caption.trim() : '';
+  const fieldId = `score-caption-${post.score_id}`;
+
+  useEffect(() => {
+    if (editing) setDraft(typeof post.caption === 'string' ? post.caption : '');
+  }, [editing, post.caption]);
+
+  const save = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const next = draft.trim();
+    if (pending || !next) return;
+    setPending(true);
+    const adding = !caption;
+    try {
+      if (post.local) {
+        const saved = updateGuestCaption(post.score_id, next);
+        onChange?.({ ...post, caption: saved });
+      } else {
+        const saved = await setScoreCaption(post.score_id, next);
+        onChange?.({ ...post, caption: saved?.caption || next });
+      }
+      const scoreId = Number(post.score_id);
+      sendBeacon({
+        event: adding ? 'caption_added' : 'caption_edited',
+        score_id: Number.isInteger(scoreId) && scoreId > 0 ? scoreId : undefined,
+        game_slug: post.game?.slug || undefined,
+      });
+      onEditingChange?.(false);
+    } catch (err) {
+      toast.error(err.message || 'Could not save the caption');
+    } finally {
+      setPending(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <form onSubmit={save} className="mt-space-md" onClick={(event) => event.stopPropagation()}>
+        <label htmlFor={fieldId} className={labelClass}>Caption</label>
+        <textarea
+          id={fieldId}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          maxLength={280}
+          rows={2}
+          className={`${fieldClass} font-sans`}
+        />
+        <div className="mt-space-sm flex gap-space-sm">
+          <button type="submit" disabled={pending || !draft.trim()} className={inkButtonClass}>Save</button>
+          <button type="button" onClick={() => onEditingChange?.(false)} className={ruleButtonClass}>Cancel</button>
+        </div>
+      </form>
+    );
+  }
+
+  if (!caption) return null;
+
+  if (!mine && !played && !revealed) {
+    return (
+      <button
+        type="button"
+        aria-label="Show caption"
+        onClick={(event) => {
+          event.stopPropagation();
+          setRevealed(true);
+          const scoreId = Number(post.score_id);
+          sendBeacon({
+            event: 'caption_unblurred',
+            score_id: Number.isInteger(scoreId) && scoreId > 0 ? scoreId : undefined,
+            game_slug: post.game?.slug || undefined,
+          });
+        }}
+        className="mt-space-md block max-w-full text-left"
+      >
+        <span className="block font-sans text-body-md text-primary blur-sm">{caption}</span>
+      </button>
+    );
+  }
+
+  return (
+    <p className="mt-space-md font-sans text-body-md text-primary whitespace-pre-wrap">{caption}</p>
+  );
+};
+
+const CompareTable = ({ post, viewer, viewerScore, dayAverage, caption = null }) => {
   const rows = [
     { key: 'author', user: post.user, result: post },
   ];
@@ -513,10 +604,18 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
     <ul className="mt-space-md space-y-space-md">
       {rows.map((row) => (
         <li key={row.key} className="border-b border-border pb-space-md">
-          <div className="flex items-center justify-between gap-space-md">
-            {who(row)}
-            <p className="shrink-0 font-mono text-body-md text-primary">{scoreOf(row.result)}</p>
-          </div>
+          {row.key === 'author' ? (
+            <>
+              <div className="flex items-center gap-space-md">{who(row)}</div>
+              {caption}
+              <p className="mt-space-sm font-mono text-headline-md text-primary">{scoreOf(row.result)}</p>
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-space-md">
+              {who(row)}
+              <p className="shrink-0 font-mono text-body-md text-primary">{scoreOf(row.result)}</p>
+            </div>
+          )}
           {row.result?.snippet ? (
             <pre className="mt-space-sm overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
           ) : null}
@@ -527,7 +626,18 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage }) => {
   );
 };
 
-export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewerScore = null, dayAverage = null, onChange }) => {
+export const ScoreCard = ({
+  post,
+  viewerId,
+  viewer = null,
+  detail = false,
+  viewerScore = null,
+  dayAverage = null,
+  playedSlugs = [],
+  onChange,
+  editingCaption = false,
+  onEditingCaption,
+}) => {
   const navigate = useNavigate();
   const likeLock = useRef(false);
   const shareLock = useRef(false);
@@ -539,7 +649,7 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
     event.preventDefault();
     event.stopPropagation();
     if (!viewerId || post.local) {
-      notifyLoginRequired();
+      notifyLoginRequired('like');
       return;
     }
     if (likeLock.current) return;
@@ -592,6 +702,19 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
   };
 
   const featured = Array.isArray(post.featured_trophies) ? post.featured_trophies.slice(0, 3) : [];
+  const slug = post.game?.slug || '';
+  const mine = Boolean(post.local) || (viewerId != null && Number(post.user?.user_id) === Number(viewerId));
+  const played = playedSlugs.includes(slug) || (!viewerId && guestPlayedSlugs().has(slug));
+  const caption = (
+    <ScoreCaption
+      post={post}
+      mine={mine}
+      played={played || mine}
+      onChange={onChange}
+      editing={detail && editingCaption}
+      onEditingChange={onEditingCaption}
+    />
+  );
   const person = post.local ? (
     <span className="font-sans text-body-md text-primary">{nameOf(post.user)}</span>
   ) : (
@@ -641,7 +764,7 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
           <Link
             to={`/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today${
               post.game?.slug === 'redactle' || post.game?.slug === 'semantle' ? '&hints=none' : ''
-            }${post.game?.slug === 'songless' ? '&category=top-hits' : ''}`}
+            }${post.game?.slug === 'songless' ? '&category=all' : ''}`}
             onClick={(event) => event.stopPropagation()}
             className="inline-flex items-center gap-space-sm text-secondary underline decoration-secondary underline-offset-2 hover:text-primary"
           >
@@ -655,26 +778,38 @@ export const ScoreCard = ({ post, viewerId, viewer = null, detail = false, viewe
       </div>
       {detail ? (
         <div className="mt-space-md">
-          <CompareTable post={post} viewer={viewer} viewerScore={viewerScore} dayAverage={dayAverage} />
+          <CompareTable
+            post={post}
+            viewer={viewer}
+            viewerScore={viewerScore}
+            dayAverage={dayAverage}
+            caption={caption}
+          />
         </div>
       ) : post.local ? (
-        <div className="mt-space-md">
-          <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
-          {post.snippet ? (
-            <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
-              {post.snippet}
-            </pre>
-          ) : null}
-        </div>
+        <>
+          {caption}
+          <div className="mt-space-md">
+            <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
+            {post.snippet ? (
+              <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
+                {post.snippet}
+              </pre>
+            ) : null}
+          </div>
+        </>
       ) : (
-        <Link to={`/post/${post.score_id}`} className="mt-space-md block text-primary">
-          <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
-          {post.snippet ? (
-            <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
-              {post.snippet}
-            </pre>
-          ) : null}
-        </Link>
+        <>
+          {caption}
+          <Link to={`/post/${post.score_id}`} className="mt-space-md block text-primary">
+            <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
+            {post.snippet ? (
+              <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
+                {post.snippet}
+              </pre>
+            ) : null}
+          </Link>
+        </>
       )}
       <div className="mt-space-md flex items-center justify-between gap-space-md">
         <div className="flex items-center gap-space-lg">
@@ -755,6 +890,7 @@ const mergePosts = (serverPosts, includeLocal) => {
 const ScoreFeed = ({ feedScope = 'everyone' }) => {
   const user = useSelector(selectUser);
   const [posts, setPosts] = useState(null);
+  const [playedSlugs, setPlayedSlugs] = useState([]);
   const [error, setError] = useState('');
   const activeScope = feedScope === 'friends' ? 'friends' : 'everyone';
 
@@ -766,6 +902,7 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
         .then((data) => {
           if (!cancelled) {
             setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], includeLocal));
+            setPlayedSlugs(Array.isArray(data?.played) ? data.played : []);
             setError('');
           }
         })
@@ -801,6 +938,7 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
           key={post.score_id}
           post={post}
           viewerId={user?.user_id}
+          playedSlugs={playedSlugs}
           onChange={replace}
         />
       ))}

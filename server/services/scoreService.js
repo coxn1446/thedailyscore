@@ -35,22 +35,25 @@ const assignRanks = (rows, direction) => {
     list.push({
       score_id: Number(row.score_id),
       value: Number(row.value),
+      filed: row.filed == null || Number.isNaN(Number(row.filed)) ? null : Number(row.filed),
     });
     byGroup.set(groupId, list);
   }
   const ranks = new Map();
   for (const [groupId, list] of byGroup) {
     const sorted = [...list].sort((a, b) => {
-      if (a.value === b.value) return a.score_id - b.score_id;
-      return direction === 'lower' ? a.value - b.value : b.value - a.value;
+      if (a.value !== b.value) return direction === 'lower' ? a.value - b.value : b.value - a.value;
+      if (a.filed != null && b.filed != null && a.filed !== b.filed) return b.filed - a.filed;
+      return a.score_id - b.score_id;
     });
     let rank = 0;
     let seen = 0;
     let last = null;
     for (const row of sorted) {
       seen += 1;
-      if (last === null || row.value !== last) rank = seen;
-      last = row.value;
+      const shares = last && row.value === last.value && row.filed == null && last.filed == null;
+      if (!shares) rank = seen;
+      last = row;
       ranks.set(`${groupId}:${row.score_id}`, rank);
     }
   }
@@ -215,6 +218,23 @@ const pickGroups = (destinations, groupIds) => {
   return destinations.filter((group) => wanted.has(Number(group.group_id)));
 };
 
+const CAPTION_LIMIT = 280;
+
+const readCaption = (value) => {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') httpError(400, 'Caption is too long');
+  const caption = value.trim();
+  if (!caption) return null;
+  if (caption.length > CAPTION_LIMIT) httpError(400, 'Caption is too long');
+  return caption;
+};
+
+const storeCaption = async (client, row, userId, caption) => {
+  if (!caption || !row) return row;
+  const saved = await one(client, scoreQueries.setScoreCaption, [row.score_id, userId, caption]);
+  return { ...row, caption: saved?.caption || caption };
+};
+
 const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, options = {}) => {
   const { trimmed, parsed, game } = recognized;
   const destinations = pickGroups(recognized.destinations, groupIds);
@@ -233,11 +253,13 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
       parsed.duration_seconds ?? null,
       parsed.hints ?? null,
       parsed.category || '',
+      '[]',
     ]);
     if (!row) httpError(409, "you've already uploaded this score");
     if (picture) {
       await run(client, scoreQueries.setScoreImage, [row.score_id, userId, picture]);
     }
+    const filed = await storeCaption(client, row, userId, options.caption);
     await run(client, scoreQueries.deletePublications, [row.score_id]);
     for (const group of destinations) {
       await run(client, scoreQueries.insertPublication, [row.score_id, group.group_id]);
@@ -253,7 +275,7 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
       game.game_id,
       parsed.category || '',
     ]);
-    return { row, board, history: history.rows };
+    return { row: filed, board, history: history.rows };
   });
   const ranks = assignRanks(saved.board, game.sort_direction);
   const posted = present(
@@ -266,6 +288,7 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
   );
   posted.score_id = Number(saved.row.score_id);
   posted.image_url = picture;
+  posted.caption = saved.row.caption || null;
   posted.personal = personalRecord(
     { ...saved.row, played_on: playedOn, score: parsed.score, guesses: parsed.guesses, solved: parsed.solved },
     saved.history.filter((row) => Number(row.score_id) !== Number(saved.row.score_id)),
@@ -275,10 +298,7 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
   );
   try {
     const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), null]);
-    const filtered = filterCategoryRows(
-      filterHintRows(listed.rows, 'none'),
-      game.slug === 'songless' ? (parsed.category || songless.defaultCategory) : songless.defaultCategory
-    );
+    const filtered = rowsForBoard(listed.rows, 'none', songless.podiumCategory);
     const standings = buildStandings(filtered, userId, null);
     const mine = standings.board(0, {
       slug: game.slug,
@@ -350,14 +370,236 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
   return posted;
 };
 
+const parseGenres = (value) => {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object') return [];
+  if (typeof value !== 'string' || !value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const genreEntry = (parsed) => ({
+  category: parsed.category,
+  score: parsed.score,
+  snippet: parsed.snippet || '',
+  solved: parsed.solved !== false,
+});
+
+const joinedSnippet = (genres) => genres
+  .map((genre) => genre.snippet)
+  .filter(Boolean)
+  .join('\n')
+  .slice(0, 2000);
+
+const historyForGenre = (rows, genreId, scoreId) => rows.flatMap((row) => {
+  if (Number(row.score_id) === Number(scoreId)) return [];
+  const match = parseGenres(row.genres).find((genre) => genre.category === genreId);
+  if (!match) return [];
+  return [{
+    score_id: row.score_id,
+    played_on: row.played_on,
+    puzzle_number: row.puzzle_number,
+    score: Number(match.score),
+    solved: match.solved !== false,
+    category: genreId,
+  }];
+});
+
+const confirmSongless = async (userId, recognized, trimmed, now, groupIds, timezone, picture, options = {}) => {
+  const game = recognized[0].game;
+  const parsed = recognized[0].parsed;
+  const destinations = pickGroups(recognized[0].destinations, groupIds);
+  const playedOn = playedOnOf(parsed, game, now);
+  const incoming = recognized.map((row) => genreEntry(row.parsed));
+  const saved = await withTransaction(async (client) => {
+    let row = await one(client, scoreQueries.findSonglessScore, [userId, game.game_id, parsed.puzzle_number]);
+    let updated = Boolean(row);
+    if (!row) {
+      row = await one(client, scoreQueries.upsertScore, [
+        userId,
+        game.game_id,
+        parsed.puzzle_number,
+        trimmed,
+        joinedSnippet(incoming),
+        incoming[0].score,
+        null,
+        true,
+        playedOn,
+        null,
+        null,
+        '',
+        JSON.stringify(incoming),
+      ]);
+      if (!row) {
+        row = await one(client, scoreQueries.findSonglessScore, [userId, game.game_id, parsed.puzzle_number]);
+        updated = true;
+      }
+    }
+    if (!row) httpError(409, "you've already uploaded this score");
+    let added = incoming;
+    if (updated) {
+      const existing = parseGenres(row.genres);
+      if (!existing.length && row.category) {
+        existing.push({
+          category: row.category,
+          score: row.score == null ? null : Number(row.score),
+          snippet: row.snippet || '',
+          solved: row.solved !== false,
+        });
+      }
+      const have = new Set(existing.map((genre) => genre.category));
+      added = incoming.filter((genre) => genre.category && !have.has(genre.category));
+      if (!added.length) httpError(409, "you've already uploaded this score");
+      const genres = [...existing, ...added];
+      row = await one(client, scoreQueries.appendSonglessGenres, [
+        row.score_id,
+        userId,
+        JSON.stringify(genres),
+        joinedSnippet(genres),
+      ]);
+    }
+    if (picture) {
+      await run(client, scoreQueries.setScoreImage, [row.score_id, userId, picture]);
+    }
+    row = await storeCaption(client, row, userId, options.caption);
+    if (!updated) {
+      await run(client, scoreQueries.deletePublications, [row.score_id]);
+      for (const group of destinations) {
+        await run(client, scoreQueries.insertPublication, [row.score_id, group.group_id]);
+      }
+    }
+    const history = await run(client, scoreQueries.listSonglessScores, [userId, game.game_id]);
+    return { row, added, updated, history: history.rows };
+  });
+  const primary = saved.added.find((genre) => genre.category === songless.defaultCategory) || saved.added[0];
+  const primaryRecognized = recognized.find((row) => row.parsed.category === primary.category) || recognized[0];
+  const posted = present(
+    { ...primaryRecognized, destinations },
+    destinations.map((group) => ({ group_id: group.group_id, name: group.name }))
+  );
+  posted.score_id = Number(saved.row.score_id);
+  posted.image_url = picture;
+  posted.caption = saved.row.caption || null;
+  posted.updated = saved.updated;
+  posted.snippet = saved.row.snippet;
+  posted.score = primary.score;
+  posted.category = primary.category;
+  posted.personal = personalRecord(
+    {
+      ...saved.row,
+      played_on: playedOn,
+      score: primary.score,
+      guesses: null,
+      solved: true,
+    },
+    historyForGenre(saved.history, primary.category, saved.row.score_id),
+    game,
+    timezone,
+    now
+  );
+  try {
+    const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), null]);
+    const filtered = rowsForBoard(listed.rows, 'none', songless.podiumCategory);
+    const standings = buildStandings(filtered, userId, null);
+    const mine = standings.board(0, {
+      slug: game.slug,
+      name: game.name,
+      enabled: true,
+      board: game.board,
+      rank_basis: game.rank_basis,
+      guess_cap: game.guess_cap,
+      min_entries: game.min_entries,
+    });
+    const entry = (mine?.daily_entries || []).find((row) => row.mine);
+    posted.global_rank = entry?.rank ?? null;
+  } catch (err) {
+    console.error('Global rank failed:', err.message);
+    posted.global_rank = null;
+  }
+  const awarded = [];
+  if (options.awardTrophies !== false) {
+    try {
+      const trophyService = require('./trophyService');
+      for (const genre of saved.added) {
+        const gained = await trophyService.evaluateAfterScore({
+          userId,
+          scoreId: posted.score_id,
+          playedOn,
+          game,
+          category: genre.category,
+          saved: {
+            score: genre.score,
+            guesses: null,
+            solved: true,
+            score_id: posted.score_id,
+          },
+          historySansCurrent: historyForGenre(saved.history, genre.category, posted.score_id),
+          timezone,
+          hints: null,
+          now,
+        });
+        awarded.push(...(gained || []));
+      }
+    } catch (err) {
+      console.error('Trophy award failed:', err.message);
+    }
+  }
+  const seen = new Set();
+  posted.trophies_awarded = awarded.filter((row) => {
+    const key = `${row?.trophy_id}:${row?.game_id || ''}:${row?.played_on || ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (!saved.updated && options.notify !== false) {
+    try {
+      const pushService = require('./pushService');
+      await pushService.notifyScore({
+        userId,
+        gameName: game.name,
+        groups: destinations,
+      });
+    } catch (err) {
+      console.error('Crown push failed:', err.message);
+    }
+    try {
+      require('../socket').joinUnlocked(userId);
+    } catch (err) {
+      console.error('Parlor room join failed:', err.message);
+    }
+    try {
+      await require('./parlorService').noteStandings({
+        userId,
+        game,
+        groups: destinations,
+      });
+    } catch (err) {
+      console.error('Standings note failed:', err.message);
+    }
+  }
+  return posted;
+};
+
 const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UTC', imageUrl, options = {}) => {
   const picture = normalizeImageUrl(imageUrl);
+  const caption = readCaption(options.caption);
   const trimmed = readPaste(paste);
   const batch = parsePasteResults(trimmed, { now, timezone });
   if (!batch?.length) httpError(400, 'Unrecognized result');
+  if (batch[0]?.slug === 'songless') {
+    const recognized = [];
+    for (const parsed of batch) {
+      recognized.push(await recognize(null, userId, trimmed, now, timezone, parsed));
+    }
+    return confirmSongless(userId, recognized, trimmed, now, groupIds, timezone, picture, { ...options, caption });
+  }
   if (batch.length === 1) {
     const recognized = await recognize(null, userId, trimmed, now, timezone, batch[0]);
-    return confirmOne(userId, recognized, now, groupIds, timezone, picture, options);
+    return confirmOne(userId, recognized, now, groupIds, timezone, picture, { ...options, caption });
   }
   const posted = [];
   for (const parsed of batch) {
@@ -369,7 +611,7 @@ const confirm = async (userId, paste, now = new Date(), groupIds, timezone = 'UT
       groupIds,
       timezone,
       picture,
-      { ...options, notify: options.notify !== false && posted.length === 0 }
+      { ...options, caption, notify: options.notify !== false && posted.length === 0 }
     ));
   }
   return {
@@ -386,14 +628,16 @@ const importPastes = async (userId, pastes, timezone = 'UTC', now = new Date()) 
   if (pastes.length > IMPORT_LIMIT) httpError(400, 'Too many scores');
   let saved = 0;
   let skipped = 0;
+  const scoreIds = [];
   for (const paste of pastes) {
     if (typeof paste !== 'string' || !paste.trim()) {
       skipped += 1;
       continue;
     }
     try {
-      await confirm(userId, paste, now, [], timezone, null, { notify: false, awardTrophies: false });
+      const posted = await confirm(userId, paste, now, [], timezone, null, { notify: false, awardTrophies: false });
       saved += 1;
+      if (posted?.score_id && !posted.updated) scoreIds.push(Number(posted.score_id));
     } catch (err) {
       if (err.status === 409) {
         skipped += 1;
@@ -402,7 +646,7 @@ const importPastes = async (userId, pastes, timezone = 'UTC', now = new Date()) 
       throw err;
     }
   }
-  return { saved, skipped };
+  return { saved, skipped, score_ids: scoreIds };
 };
 
 const isFlag = (value) => value === true || value === 't';
@@ -861,6 +1105,9 @@ const withRanks = (players, direction, viewerId, basis) => {
       group_id: player.group_id,
       score_id: player.score_id,
       value: player.value,
+      filed: player.layout === 'summary' || player.genres_filed == null
+        ? null
+        : Number(player.genres_filed),
     })),
     direction
   );
@@ -898,6 +1145,10 @@ const withRanks = (players, direction, viewerId, basis) => {
       solved_percent: player.solved_percent == null ? null : Number(player.solved_percent),
       gave_up: player.gave_up == null ? null : Number(player.gave_up),
       possible: player.possible == null ? null : Number(player.possible),
+      songless_total: player.songless_total === true,
+      genres_filed: player.layout === 'summary' || player.genres_filed == null
+        ? null
+        : Number(player.genres_filed),
       mine: Number(player.user_id) === Number(viewerId),
     }))
     .sort((a, b) => a.rank - b.rank || a.user_id - b.user_id);
@@ -1070,6 +1321,8 @@ const buildStandings = (rows, viewerId, range) => {
       total: entry.total,
       layout: entry.layout,
       snippet: entry.snippet || '',
+      songless_total: entry.songless_total === true,
+      genres_filed: entry.genres_filed == null ? null : Number(entry.genres_filed),
       mine: entry.mine === true,
     };
   };
@@ -1350,13 +1603,73 @@ const standingsForGroups = async (viewerId, groupIds, range) => {
   return buildStandings(listed.rows, viewerId, range);
 };
 
-const archive = async (userId) => {
+const ARCHIVE_PAGE = 20;
+const ARCHIVE_MAX = 40;
+
+const archiveOptions = (input = {}) => {
+  if (input.view === 'chart') return { view: 'chart' };
+  const sort = ['newest', 'oldest', 'best', 'worst'].includes(input.sort) ? input.sort : 'newest';
+  const game = typeof input.game === 'string' && /^[a-z0-9-]{1,40}$/.test(input.game) ? input.game : null;
+  const limitRaw = Number.parseInt(input.limit, 10);
+  const limit = Number.isInteger(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, ARCHIVE_MAX) : ARCHIVE_PAGE;
+  const offsetRaw = Number.parseInt(input.offset, 10);
+  const offset = Number.isInteger(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0;
+  return { view: 'page', sort, game, limit, offset };
+};
+
+const presentArchiveRow = (row, sharedByScore, destinationsBySlug) => {
+  const shared = sharedByScore.get(row.score_id) || [];
+  const destinations = destinationsBySlug.get(row.slug) || [];
+  const options = [...destinations];
+  for (const group of shared) {
+    if (!options.some((option) => option.group_id === group.group_id)) options.push(group);
+  }
+  const genres = parseGenres(row.genres).map((genre) => ({
+    category: genre.category,
+    score: genre.score == null ? null : Number(genre.score),
+    snippet: genre.snippet || '',
+    solved: genre.solved !== false,
+  }));
+  return {
+    score_id: row.score_id,
+    puzzle_number: row.puzzle_number,
+    score: row.score == null ? null : Number(row.score),
+    guesses: row.guesses == null ? null : Number(row.guesses),
+    solved: row.solved === true || row.solved === 't',
+    duration_seconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
+    hints: row.hints == null ? null : Number(row.hints),
+    snippet: row.snippet || '',
+    ...(genres.length ? { genres } : {}),
+    played_on: isoDay(row.played_on) || null,
+    logged_at: row.created_at ? new Date(row.created_at).toISOString() : null,
+    game: {
+      slug: row.slug,
+      name: row.name,
+      rank_basis: row.rank_basis,
+      ...(row.guess_cap !== undefined
+        ? { guess_cap: row.guess_cap == null ? null : Number(row.guess_cap) }
+        : {}),
+    },
+    groups: shared,
+    options,
+  };
+};
+
+const archive = async (userId, input = {}) => {
   requireDb();
+  const options = archiveOptions(input);
+  if (options.view === 'chart') {
+    const listed = await query(scoreQueries.listChart, [userId]);
+    return {
+      scores: listed.rows.map((row) => presentArchiveRow(row, new Map(), new Map())),
+    };
+  }
   const [listed, published, shareable] = await Promise.all([
-    query(scoreQueries.listArchive, [userId]),
+    query(scoreQueries.listArchive, [userId, options.game, options.sort, options.limit + 1, options.offset]),
     query(scoreQueries.listArchivePublications, [userId]),
     query(scoreQueries.listShareableGroups, [userId]),
   ]);
+  const page = listed.rows.slice(0, options.limit);
   const sharedByScore = new Map();
   for (const row of published.rows) {
     const list = sharedByScore.get(row.score_id) || [];
@@ -1370,35 +1683,8 @@ const archive = async (userId) => {
     destinationsBySlug.set(row.slug, list);
   }
   return {
-    scores: listed.rows.map((row) => {
-      const shared = sharedByScore.get(row.score_id) || [];
-      const destinations = destinationsBySlug.get(row.slug) || [];
-      const options = [...destinations];
-      for (const group of shared) {
-        if (!options.some((option) => option.group_id === group.group_id)) options.push(group);
-      }
-      return {
-        score_id: row.score_id,
-        puzzle_number: row.puzzle_number,
-        score: row.score == null ? null : Number(row.score),
-        guesses: row.guesses == null ? null : Number(row.guesses),
-        solved: row.solved === true || row.solved === 't',
-        duration_seconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
-        hints: row.hints == null ? null : Number(row.hints),
-        played_on: isoDay(row.played_on) || null,
-        logged_at: row.created_at ? new Date(row.created_at).toISOString() : null,
-        game: {
-          slug: row.slug,
-          name: row.name,
-          rank_basis: row.rank_basis,
-          ...(row.guess_cap !== undefined
-            ? { guess_cap: row.guess_cap == null ? null : Number(row.guess_cap) }
-            : {}),
-        },
-        groups: shared,
-        options,
-      };
-    }),
+    scores: page.map((row) => presentArchiveRow(row, sharedByScore, destinationsBySlug)),
+    has_more: listed.rows.length > options.limit,
   };
 };
 
@@ -1514,6 +1800,40 @@ const filterHintRows = (rows, hints = 'none') => {
   });
 };
 
+const expandSonglessRows = (rows) => (rows || []).flatMap((row) => {
+  if (row.slug !== 'songless') return [row];
+  const genres = parseGenres(row.genres);
+  if (!genres.length) return [row];
+  return genres.map((genre) => ({
+    ...row,
+    category: genre.category,
+    score: genre.score == null ? row.score : Number(genre.score),
+    snippet: genre.snippet || row.snippet,
+    solved: genre.solved !== false && genre.solved !== 'f',
+  }));
+});
+
+const collapseSongless = (rows) => (rows || []).map((row) => {
+  if (row.slug !== 'songless') return row;
+  const tally = songless.tallyRow(row);
+  return {
+    ...row,
+    category: songless.podiumCategory,
+    score: tally.points,
+    genres_filed: tally.filed,
+    songless_total: true,
+    snippet: '',
+  };
+});
+
+const rowsForBoard = (rows, hints = 'none', category = songless.podiumCategory) => {
+  const hinted = filterHintRows(rows, hints);
+  if (songless.ids.has(category)) {
+    return filterCategoryRows(expandSonglessRows(hinted), category);
+  }
+  return collapseSongless(hinted);
+};
+
 const filterCategoryRows = (rows, category = songless.defaultCategory) => {
   const mode = songless.ids.has(category) ? category : songless.defaultCategory;
   return rows.filter((row) => {
@@ -1529,15 +1849,34 @@ const globalBoard = async (
   userIds,
   range,
   hints = 'none',
-  category = songless.defaultCategory
+  category = songless.podiumCategory
 ) => {
   requireDb();
   const ids = Array.isArray(userIds)
     ? userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
     : null;
   const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), ids]);
-  const filtered = filterCategoryRows(filterHintRows(listed.rows, hints), category);
+  const filtered = rowsForBoard(listed.rows, hints, category);
   return buildStandings(filtered, viewerId, range);
+};
+
+const glancePack = async (viewerId, timezone, userIds) => {
+  requireDb();
+  const ids = Array.isArray(userIds)
+    ? userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
+    : null;
+  const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), ids]);
+  const pack = (category) => buildStandings(
+    rowsForBoard(listed.rows, 'none', category),
+    viewerId,
+    null
+  );
+  const main = pack(songless.podiumCategory);
+  const songlessBoards = { all: main };
+  for (const category of songless.categories) {
+    songlessBoards[category.id] = pack(category.id);
+  }
+  return { main, songlessBoards };
 };
 
 const recap = async (userId, timezone, period) => {
@@ -1546,7 +1885,7 @@ const recap = async (userId, timezone, period) => {
   const span = period === 'week' ? 'week' : 'today';
   const listed = await query(scoreQueries.listGlobalRows, [zone, null]);
   const standings = buildStandings(
-    filterCategoryRows(filterHintRows(listed.rows, 'none'), songless.defaultCategory),
+    rowsForBoard(listed.rows, 'none', songless.podiumCategory),
     userId,
     null
   );
@@ -1608,5 +1947,8 @@ module.exports = {
   globalBoard,
   filterHintRows,
   filterCategoryRows,
+  expandSonglessRows,
+  rowsForBoard,
+  glancePack,
   recap,
 };

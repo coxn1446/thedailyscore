@@ -4,6 +4,17 @@
 
 const CLIP_SECONDS = [0.1, 0.5, 2, 8, 15];
 const FAIL_SCORE = 16;
+const PODIUM = 'all';
+const MISSING_POINTS = 20;
+const GIVE_UP_POINTS = 13;
+const POINT_HUNDREDTHS = new Map([
+  [10, 1],
+  [50, 2],
+  [200, 3],
+  [800, 5],
+  [1500, 7],
+  [1600, GIVE_UP_POINTS],
+]);
 
 const CATEGORIES = [
   { id: 'top-hits', label: 'Top Hits' },
@@ -117,11 +128,53 @@ const parse = (text) => {
   return all[0];
 };
 
+const pointsFor = (score) => {
+  const hundredths = Math.round(Number(score) * 100);
+  return POINT_HUNDREDTHS.get(hundredths) ?? GIVE_UP_POINTS;
+};
+
+const tally = (genres) => {
+  const byId = new Map();
+  for (const genre of genres || []) {
+    const id = genre?.category;
+    if (!IDS.has(id) || byId.has(id)) continue;
+    byId.set(id, pointsFor(genre.score));
+  }
+  let points = 0;
+  for (const category of CATEGORIES) {
+    points += byId.has(category.id) ? byId.get(category.id) : MISSING_POINTS;
+  }
+  return { points, filed: byId.size };
+};
+
+const storedGenres = (row) => {
+  let list = row?.genres;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = [];
+    }
+  }
+  if (!Array.isArray(list)) list = [];
+  if (!list.length && IDS.has(row?.category)) {
+    list = [{ category: row.category, score: row.score }];
+  }
+  return list;
+};
+
+const tallyRow = (row) => tally(storedGenres(row));
+
 module.exports = {
   slug: 'songless',
   categories: CATEGORIES,
   ids: IDS,
   defaultCategory: DEFAULT_CATEGORY,
+  podiumCategory: PODIUM,
+  missingPoints: MISSING_POINTS,
   parse,
   parseAll,
+  pointsFor,
+  tally,
+  tallyRow,
 };

@@ -4,9 +4,11 @@ const scoreQueries = require('../queries/scoreQueries');
 const pushService = require('./pushService');
 const notificationService = require('./notificationService');
 const { normalizeImageUrl } = require('../utils/imageUrl');
+const { songless } = require('../parsers');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
 const COMMENT_LIMIT = 500;
+const CAPTION_LIMIT = 280;
 
 const httpError = (status, message) => {
   const err = new Error(message);
@@ -16,6 +18,24 @@ const httpError = (status, message) => {
 
 const requireDb = () => {
   if (!isDbHealthy()) httpError(503, DB_REQUIRED);
+};
+
+const puzzlePlace = async (scoreId) => {
+  const ranked = await one(feedQueries.puzzleRank, [scoreId]);
+  return ranked?.rank == null ? null : Number(ranked.rank);
+};
+
+const songlessPodiumRank = async (scoreId) => {
+  const { rows } = await query(feedQueries.listSonglessPeers, [scoreId]);
+  if (!rows.length) return null;
+  const ranked = rows
+    .map((row) => ({
+      score_id: Number(row.score_id),
+      ...songless.tallyRow(row),
+    }))
+    .sort((a, b) => a.points - b.points || b.filed - a.filed || a.score_id - b.score_id);
+  const index = ranked.findIndex((row) => row.score_id === Number(scoreId));
+  return index < 0 ? null : index + 1;
 };
 
 const one = async (text, params) => {
@@ -48,6 +68,7 @@ const presentPost = (row, extras = {}) => ({
   solved: row.solved !== false && row.solved !== 'f',
   played_on: row.played_on,
   image_url: row.image_url || null,
+  caption: row.caption ? String(row.caption) : '',
   created_at: loggedAt(row.created_at),
   like_count: Number(row.like_count) || 0,
   liked: flagged(row.liked),
@@ -111,6 +132,21 @@ const presentViewerScore = (row, extras = {}) => {
   };
 };
 
+const readCaption = (value) => {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') httpError(400, 'Caption is too long');
+  const caption = value.trim();
+  if (!caption) return null;
+  if (caption.length > CAPTION_LIMIT) httpError(400, 'Caption is too long');
+  return caption;
+};
+
+const playedSlugs = async (userId) => {
+  if (!userId) return [];
+  const listed = await query(feedQueries.listPlayedSlugs, [userId]);
+  return listed.rows.map((row) => row.slug).filter(Boolean);
+};
+
 const decoratePosts = async (rows) => {
   const trophyService = require('./trophyService');
   const earnedByScore = await trophyService.earnedForScores(rows.map((row) => row.score_id));
@@ -127,7 +163,7 @@ const list = async (userId) => {
   requireDb();
   const scope = await readScope(userId);
   const listed = await query(scope === 'friends' ? feedQueries.listFriendsFeed : feedQueries.listFeed, [userId]);
-  return { scope, posts: await decoratePosts(listed.rows) };
+  return { scope, played: await playedSlugs(userId), posts: await decoratePosts(listed.rows) };
 };
 
 const get = async (userId, scoreId) => {
@@ -151,12 +187,14 @@ const get = async (userId, scoreId) => {
   const post = presentPost(row, trophiesFor(row.score_id));
   const viewerScore = presentViewerScore(viewerRow, viewerRow ? trophiesFor(viewerRow.score_id) : {});
   const average = await one(feedQueries.dayAverage, [scoreId]);
-  const ranked = await one(feedQueries.puzzleRank, [scoreId]);
-  post.global_rank = ranked?.rank == null ? null : Number(ranked.rank);
+  post.global_rank = post.game?.slug === 'songless'
+    ? await songlessPodiumRank(scoreId)
+    : await puzzlePlace(scoreId);
   return {
     post,
     viewer_score: viewerScore,
     day_average: presentDayAverage(average, post.game),
+    played: await playedSlugs(userId),
   };
 };
 
@@ -287,6 +325,16 @@ const removeComment = async (userId, commentId) => {
   return { ok: true };
 };
 
+const setCaption = async (userId, scoreId, text) => {
+  requireDb();
+  const score = await requireScore(scoreId);
+  if (Number(score.user_id) !== Number(userId)) httpError(403, 'Not your score');
+  const caption = readCaption(text);
+  const saved = await one(scoreQueries.setScoreCaption, [scoreId, userId, caption]);
+  if (!saved) httpError(404, 'Score not found');
+  return { caption: saved.caption || '' };
+};
+
 const setImage = async (userId, scoreId, imageUrl) => {
   requireDb();
   const score = await requireScore(scoreId);
@@ -305,5 +353,6 @@ module.exports = {
   addComment,
   removeComment,
   setImage,
+  setCaption,
   mentionHandles,
 };

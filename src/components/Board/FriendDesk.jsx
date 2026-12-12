@@ -126,7 +126,7 @@ const FriendDesk = ({ onChange }) => {
                 disabled={pending || person.relation === 'friends' || person.relation === 'outgoing'}
                 onClick={() => {
                   if (!user?.user_id) {
-                    notifyLoginRequired();
+                    notifyLoginRequired('friend_request');
                     return;
                   }
                   run(() => (

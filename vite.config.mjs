@@ -19,6 +19,9 @@ const devHost = (() => {
 })();
 
 export default defineConfig({
+  define: {
+    'process.env.VITE_ANALYTICS_URL': JSON.stringify(process.env.VITE_ANALYTICS_URL || ''),
+  },
   plugins: [react(), tailwindcss(), capacitorSkipNativeHmrReload()],
   resolve: {
     alias: {

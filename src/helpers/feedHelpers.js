@@ -1,3 +1,4 @@
+import { sendBeacon } from './beacon';
 import { apiJson, apiUpload } from './sessionClient';
 
 const request = (url, options = {}) => apiJson(url, options);
@@ -9,9 +10,15 @@ export const saveFeedScope = (scope) =>
 
 export const fetchPost = (scoreId) => request(`/api/feed/${scoreId}`);
 
-export const likeScore = (scoreId) => request(`/api/feed/${scoreId}/like`, { method: 'POST' });
+export const likeScore = (scoreId) => request(`/api/feed/${scoreId}/like`, { method: 'POST' }).then((data) => {
+  sendBeacon({ event: 'score_liked', score_id: Number(scoreId) });
+  return data;
+});
 
-export const unlikeScore = (scoreId) => request(`/api/feed/${scoreId}/like`, { method: 'DELETE' });
+export const unlikeScore = (scoreId) => request(`/api/feed/${scoreId}/like`, { method: 'DELETE' }).then((data) => {
+  sendBeacon({ event: 'score_unliked', score_id: Number(scoreId) });
+  return data;
+});
 
 export const fetchComments = (scoreId) => request(`/api/feed/${scoreId}/comments`);
 
@@ -19,9 +26,26 @@ export const postComment = (scoreId, body, imageUrl) =>
   request(`/api/feed/${scoreId}/comments`, {
     method: 'POST',
     body: JSON.stringify(imageUrl ? { body, image_url: imageUrl } : { body }),
+  }).then((data) => {
+    const commentId = Number(data?.comment?.comment_id);
+    sendBeacon({
+      event: 'comment_posted',
+      score_id: Number(scoreId),
+      comment_id: commentId || undefined,
+    });
+    return data;
   });
 
-export const deleteComment = (commentId) => request(`/api/feed/comments/${commentId}`, { method: 'DELETE' });
+export const deleteComment = (commentId) => request(`/api/feed/comments/${commentId}`, { method: 'DELETE' }).then((data) => {
+  sendBeacon({ event: 'comment_deleted', comment_id: Number(commentId) });
+  return data;
+});
+
+export const setScoreCaption = (scoreId, caption) =>
+  request(`/api/feed/${scoreId}/caption`, {
+    method: 'PATCH',
+    body: JSON.stringify({ caption }),
+  });
 
 export const setScorePicture = (scoreId, imageUrl) =>
   request(`/api/feed/${scoreId}/image`, {

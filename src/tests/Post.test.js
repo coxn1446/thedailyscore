@@ -28,11 +28,11 @@ const post = {
   game: { slug: 'krillion', name: 'Krillion', rank_basis: 'score', guess_cap: null },
 };
 
-const renderPost = () => {
+const renderPost = (viewer = { user_id: 4, handle: 'ada' }) => {
   const store = configureStore({
     reducer: rootReducer,
     preloadedState: {
-      auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false },
+      auth: { user: viewer, isAuthenticated: true, isLoading: false },
     },
   });
   return render(
@@ -86,6 +86,7 @@ describe('Post', () => {
     renderPost();
     expect(screen.getByRole('button', { name: '← Back' })).toBeInTheDocument();
     expect(await screen.findByText('355')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit caption' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Bea/ })).toHaveAttribute('href', '/profile/bea');
     expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Krillion/ })).toHaveAttribute('href', '/board?game=krillion&period=today');
@@ -215,6 +216,40 @@ describe('Post', () => {
     expect(screen.getByText('🦑')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bronze Podium · Krillion' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gold New High · Krillion' })).toBeInTheDocument();
+  });
+
+  test('edits your caption from the pencil beside Back', async () => {
+    const user = userEvent.setup();
+    const mine = {
+      ...post,
+      caption: 'Shelf',
+      user: { user_id: 4, handle: 'ada', display_name: 'Ada', portrait_url: null },
+    };
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      const path = String(url);
+      if (path === '/api/feed/3') return { ok: true, status: 200, json: async () => ({ post: mine, played: ['krillion'] }) };
+      if (path === '/api/feed/3/caption' && options.method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({ caption: 'After the bell' }) };
+      }
+      if (path.endsWith('/comments')) return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+      if (path === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+    renderPost();
+    const pencil = await screen.findByRole('button', { name: 'Edit caption' });
+    expect(pencil).toHaveTextContent('Edit');
+    expect(pencil.parentElement).toHaveClass('flex', 'items-center');
+    expect(screen.getByRole('button', { name: '← Back' }).compareDocumentPosition(pencil) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(pencil);
+    const field = screen.getByLabelText('Caption');
+    expect(field).toHaveValue('Shelf');
+    await user.clear(field);
+    await user.type(field, 'After the bell');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('After the bell')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Caption')).not.toBeInTheDocument();
+    const call = global.fetch.mock.calls.find((entry) => String(entry[0]) === '/api/feed/3/caption');
+    expect(JSON.parse(call[1].body).caption).toBe('After the bell');
   });
 
   test('reports a missing score', async () => {

@@ -73,6 +73,9 @@ describe('scoreHelpers', () => {
     expect(weightExplanation({ slug: 'wordle', rank_basis: 'guesses' })).toContain('miss counts as 7');
     expect(weightExplanation({ slug: 'blird', rank_basis: 'guesses', guess_cap: 5 })).toContain('miss counts as 6');
     expect(weightExplanation({ slug: 'fermi', rank_basis: 'score' })).toContain('Lower is better');
+    expect(weightExplanation({ slug: 'songless', rank_basis: 'score' })).toContain('missing list is 20');
+    expect(formatResult({ slug: 'songless', score: 2 })).toBe('2s');
+    expect(formatResult({ slug: 'songless', score: 24, songless_total: true })).toBe('24');
     expect(weightExplanation({ slug: 'krillion', rank_basis: 'score' })).toContain('since this game was turned on');
   });
 

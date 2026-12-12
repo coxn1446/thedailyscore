@@ -12,7 +12,7 @@ Headline “What did you play today?”, monospace textarea with placeholder “
 
 ## Home preview
 
-Recognized game, puzzle number, score, and share grid. Post and Edit. Post sits at the end of that row, where Submit sat. No group checklist. An older puzzle backfills that day. A repeated puzzle is rejected. An unrecognized paste says “Game not recognized.” and links to Request a game.
+Recognized game, puzzle number, score, and share grid. Post and Edit. Add caption sits immediately left of Post and opens a caption stored with the score. Post sits at the end of that row, where Submit sat. No group checklist. An older puzzle backfills that day. A repeated puzzle is rejected. An unrecognized paste says “Game not recognized.” and links to Request a game.
 
 ## Home posted
 

@@ -62,7 +62,8 @@ describe('score archive', () => {
     expect(payload.scores.map((row) => row.score_id)).toEqual([9, 3]);
     expect(payload.scores[0].groups).toEqual([{ group_id: 4, name: 'Monday desk' }]);
     expect(payload.scores[1].groups).toEqual([]);
-    expect(query).toHaveBeenCalledWith(scoreQueries.listArchive, [4]);
+    expect(payload.has_more).toBe(false);
+    expect(query).toHaveBeenCalledWith(scoreQueries.listArchive, [4, null, 'newest', 21, 0]);
   });
 
   test('refuses to delete another reader’s score', async () => {

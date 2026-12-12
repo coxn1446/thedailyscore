@@ -5,7 +5,8 @@ import { selectIsAuthenticated, selectUser } from '../../store/auth.reducer';
 import { clientTimezone } from '../../helpers/identity';
 import { editionDateline } from '../../utils/edition';
 import { inkButtonClass } from '../Auth/AuthPageLayout';
-import { GearMark } from '../Brand/Marks';
+import { GearMark, TikTokMark } from '../Brand/Marks';
+import { sendBeacon } from '../../helpers/beacon';
 import { closeOverlays } from '../Home/GameMenu';
 import { DeskNav } from '../Nav/DeskNav';
 import SettingsMenu from '../Profile/SettingsMenu';
@@ -39,6 +40,16 @@ const DeskActions = ({ wide, signedIn, onSettings, onSupport }) => {
     : 'p-space-xs text-primary';
   return (
     <div className="flex shrink-0 items-center gap-space-sm">
+      <a
+        href="https://www.tiktok.com/@thedailyscore.site"
+        aria-label="TikTok"
+        target="_blank"
+        rel="noreferrer"
+        className={iconClass}
+        onClick={() => sendBeacon({ event: 'tiktok_link' })}
+      >
+        <TikTokMark />
+      </a>
       <button type="button" aria-label="Support" onClick={onSupport} className={iconClass}>
         <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center font-masthead text-body-lg leading-none">?</span>
       </button>

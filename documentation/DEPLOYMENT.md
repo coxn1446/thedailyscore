@@ -18,7 +18,7 @@ Public hosts are `https://qa.thedailyscore.site` and `https://thedailyscore.site
 
 | Service | Config | Est. cost |
 |---------|--------|-----------|
-| Cloud Run | 256Mi, min 0, max 2, CPU only while serving | ~$0 idle; low for light traffic |
+| Cloud Run | min 0, max 2. Prod: 512Mi, CPU kept for the life of the instance. QA: 256Mi, CPU only while serving. | Prod about $45 at recent traffic; QA stays light |
 | Cloud SQL | Shared `nash-data` / `shared-pg` | pooled — see SHARED_CLOUD_SQL.md |
 | Cloud Storage | one standard bucket | ~$0 until portraits accumulate |
 | Cloud Scheduler | 1 hourly job (prod reminders) | free tier (3 jobs) |

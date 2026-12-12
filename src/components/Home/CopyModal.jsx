@@ -49,21 +49,21 @@ const CopyModal = ({ on = '', scores = [], onClose }) => {
   };
 
   const dialog = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-inset px-margin py-space-lg" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin py-space-lg" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Copy"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
+        className="flex max-h-[70dvh] w-full max-w-md flex-col overflow-hidden border border-primary bg-background p-space-lg"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-space-md">
+        <div className="flex shrink-0 items-start justify-between gap-space-md">
           <h2 className="font-masthead text-headline-md text-primary">Copy</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
             <CloseMark />
           </button>
         </div>
-        <ul className="mt-space-lg space-y-space-sm">
+        <ul className="mt-space-lg min-h-0 space-y-space-sm overflow-y-auto">
           {scores.map((row, index) => {
             const id = `copy-score-${index}`;
             const mark = formatResult(row);
@@ -85,11 +85,15 @@ const CopyModal = ({ on = '', scores = [], onClose }) => {
             );
           })}
         </ul>
-        <button type="button" disabled={!chosen.length} onClick={copyChosen} className={`${rowButtonClass(chosen.length > 0)} mt-space-lg`}>
+        <button type="button" disabled={!chosen.length} onClick={copyChosen} className={`${rowButtonClass(chosen.length > 0)} mt-space-lg shrink-0`}>
           Copy
           <CopyMark className="h-4 w-4" />
         </button>
-        {iosApp() ? <StoryShare embedded onClose={onClose} /> : null}
+        {iosApp() ? (
+          <div className="min-h-0 overflow-y-auto">
+            <StoryShare embedded onClose={onClose} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

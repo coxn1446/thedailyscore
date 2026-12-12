@@ -1,5 +1,6 @@
 const { isDbHealthy, query } = require('../db');
 const trophyQueries = require('../queries/trophyQueries');
+const { songless } = require('../parsers');
 const { present, REPEATABLE, metalTrophyId, FILED_THRESHOLDS } = require('./trophyCatalog');
 
 const FEATURED_LIMIT = 3;
@@ -24,7 +25,7 @@ const featureTrophies = (earned) => {
   const list = Array.isArray(earned) ? earned : [];
   return [...list].sort((a, b) => featureRank(a) - featureRank(b)).slice(0, FEATURED_LIMIT);
 };
-const SWEEP_MIN_ENABLED = 3;
+const SWEEP_MIN_ENABLED = 5;
 const HINT_SLUGS = new Set(['redactle', 'semantle']);
 
 const requireDb = () => {
@@ -64,6 +65,57 @@ const localDay = (timeZone, when) => {
   } catch {
     return date.toISOString().slice(0, 10);
   }
+};
+
+const parseGenres = (value) => {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string' || !value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const genreSlices = (row) => {
+  if (row.slug !== 'songless') return [row];
+  const genres = parseGenres(row.genres);
+  if (!genres.length) return [row];
+  return genres.map((genre) => ({
+    ...row,
+    category: genre.category,
+    score: genre.score == null ? row.score : Number(genre.score),
+    solved: genre.solved !== false && genre.solved !== 'f',
+    snippet: genre.snippet || row.snippet,
+  }));
+};
+
+const tallyPeer = (row) => {
+  if (row.slug !== 'songless') return row;
+  const tally = songless.tallyRow(row);
+  return {
+    ...row,
+    category: songless.podiumCategory,
+    score: tally.points,
+    genres_filed: tally.filed,
+  };
+};
+
+const rememberPeers = (peersByDay, row) => {
+  if (row.slug === 'songless') {
+    const slice = tallyPeer(row);
+    const key = `${slice.game_id}:${isoDay(slice.played_on)}:${songless.podiumCategory}:`;
+    const list = peersByDay.get(key) || [];
+    list.push(slice);
+    peersByDay.set(key, list);
+    return;
+  }
+  const hint = hintSliceOf(row.slug, row.hints) || '';
+  const key = `${row.game_id}:${isoDay(row.played_on)}:${row.category || ''}:${hint}`;
+  const list = peersByDay.get(key) || [];
+  list.push(row);
+  peersByDay.set(key, list);
 };
 
 const hintSliceOf = (slug, hints) => {
@@ -187,6 +239,9 @@ const dayRankMap = (peers) => {
       if (av == null) return 1;
       if (bv == null) return -1;
       if (av !== bv) return lower ? av - bv : bv - av;
+      const aFiled = a.genres_filed == null ? null : Number(a.genres_filed);
+      const bFiled = b.genres_filed == null ? null : Number(b.genres_filed);
+      if (aFiled != null && bFiled != null && aFiled !== bFiled) return bFiled - aFiled;
     }
     return Number(a.score_id) - Number(b.score_id);
   });
@@ -224,17 +279,31 @@ const syncPodiumForDay = async (gameId, playedOn, {
   peers = null,
   category = '',
   hintSlice = null,
+  slug = '',
 } = {}) => {
   const day = isoDay(playedOn);
   if (!gameId || !day) return [];
-  const genre = category == null ? '' : String(category);
-  // One podium row per reader/game/day. Songless genres share a game_id, so only the
-  // default Top Hits board (and non-Songless empty category) writes podium seals.
-  if (genre && genre !== 'top-hits') return [];
+  let genre = category == null ? '' : String(category);
   const slice = hintSlice == null || hintSlice === '' ? null : String(hintSlice);
-  const peerRows = peers || (await query(trophyQueries.listDayPeers, [gameId, day, genre, slice])).rows;
+  const gameSlug = slug || peers?.[0]?.slug || '';
+  // One podium row per reader/game/day. Songless genres share that total.
+  // Redactle writes the no-hints board only; a hinted solve does not place.
+  if (gameSlug === 'songless' || genre === songless.podiumCategory || songless.ids.has(genre)) {
+    genre = songless.podiumCategory;
+  } else if (genre && genre !== 'top-hits') return [];
+  if (gameSlug === 'redactle' && slice === 'used') {
+    await query(trophyQueries.deletePodiumForDay, [gameId, day, genre, 'used']);
+    return [];
+  }
+  const loaded = peers || (await query(trophyQueries.listDayPeers, [gameId, day, genre, slice])).rows;
+  const peerRows = (gameSlug === 'songless' || loaded[0]?.slug === 'songless')
+    ? loaded.map(tallyPeer)
+    : loaded;
   const ranks = dayRankMap(peerRows);
   await query(trophyQueries.deletePodiumForDay, [gameId, day, genre, slice]);
+  if ((gameSlug || peerRows[0]?.slug) === 'redactle') {
+    await query(trophyQueries.deletePodiumForDay, [gameId, day, genre, 'used']);
+  }
   const awarded = [];
   for (const peer of peerRows) {
     const rank = ranks.get(Number(peer.score_id));
@@ -350,6 +419,7 @@ const evaluateAfterScore = async ({
       forUserId: userId,
       category: genre,
       hintSlice: hintSliceOf(game?.slug, hints),
+      slug: game?.slug || '',
     });
     awarded.push(...podium);
   }
@@ -376,13 +446,7 @@ const backfillHistorical = async ({ clear = true } = {}) => {
   const listed = await query(trophyQueries.listBackfillScores);
   const rows = listed.rows;
   const peersByDay = new Map();
-  for (const row of rows) {
-    const slice = hintSliceOf(row.slug, row.hints) || '';
-    const key = `${row.game_id}:${isoDay(row.played_on)}:${row.category || ''}:${slice}`;
-    const list = peersByDay.get(key) || [];
-    list.push(row);
-    peersByDay.set(key, list);
-  }
+  for (const row of rows) rememberPeers(peersByDay, row);
 
   const byUser = new Map();
   for (const row of rows) {
@@ -398,16 +462,16 @@ const backfillHistorical = async ({ clear = true } = {}) => {
     users += 1;
     const enabled = await enabledSlugs(userId);
     const priorByGame = new Map();
+    const gameCounts = new Map();
     const postsByDay = new Map();
     const slugsByDay = new Map();
     const filedDays = new Set();
+    let seen = 0;
 
     for (const row of scores) {
       const scoreId = Number(row.score_id);
       const gameId = Number(row.game_id);
       const day = isoDay(row.played_on);
-      const genre = row.category || '';
-      const priorKey = `${gameId}:${genre}`;
       const awardedAt = row.created_at instanceof Date
         ? row.created_at.toISOString()
         : new Date(row.created_at).toISOString();
@@ -425,14 +489,18 @@ const backfillHistorical = async ({ clear = true } = {}) => {
         if (saved) awards += 1;
       };
 
-      const seenBefore = [...priorByGame.values()].reduce((sum, list) => sum + list.length, 0);
-      await tryAward('first_filing', seenBefore === 0);
-
-      const prior = priorByGame.get(priorKey) || [];
-      await awardVolume(tryAward, seenBefore + 1, prior.length + 1, gameId);
-      const place = personalPlace(row, prior, game);
-      await tryAward(metalTrophyId('new_high', place), place != null, gameId);
-      priorByGame.set(priorKey, [...prior, row]);
+      seen += 1;
+      const gameTotal = (gameCounts.get(gameId) || 0) + 1;
+      gameCounts.set(gameId, gameTotal);
+      await tryAward('first_filing', seen === 1);
+      await awardVolume(tryAward, seen, gameTotal, gameId);
+      for (const slice of genreSlices(row)) {
+        const priorKey = `${gameId}:${slice.category || ''}`;
+        const prior = priorByGame.get(priorKey) || [];
+        const place = personalPlace(slice, prior, game);
+        await tryAward(metalTrophyId('new_high', place), place != null, gameId);
+        priorByGame.set(priorKey, [...prior, slice]);
+      }
 
       if (day) {
         const filed = slugsByDay.get(day) || new Set();
@@ -487,6 +555,7 @@ const repairAwards = async () => {
   requireDb();
   await query(trophyQueries.deleteDayGames);
   await query(trophyQueries.deleteVolume);
+  await query(trophyQueries.deleteSweep);
   const listed = await query(trophyQueries.listBackfillScores);
   const rows = listed.rows;
   const byUser = new Map();
@@ -496,11 +565,7 @@ const repairAwards = async () => {
     const list = byUser.get(userId) || [];
     list.push(row);
     byUser.set(userId, list);
-    const slice = hintSliceOf(row.slug, row.hints) || '';
-    const key = `${row.game_id}:${isoDay(row.played_on)}:${row.category || ''}:${slice}`;
-    const peers = peersByDay.get(key) || [];
-    peers.push(row);
-    peersByDay.set(key, peers);
+    rememberPeers(peersByDay, row);
   }
 
   let dayAwards = 0;
@@ -558,7 +623,32 @@ const repairAwards = async () => {
     podium += placed.length;
   }
 
-  return { scores: rows.length, dayAwards, volume, podium };
+  let sweep = 0;
+  for (const [userId, scores] of byUser) {
+    const enabled = await enabledSlugs(userId);
+    if (enabled.length < SWEEP_MIN_ENABLED) continue;
+    const slugsByDay = new Map();
+    for (const row of scores) {
+      const day = isoDay(row.played_on);
+      if (!day) continue;
+      const filed = slugsByDay.get(day) || new Set();
+      if (filed.has(row.slug)) continue;
+      filed.add(row.slug);
+      slugsByDay.set(day, filed);
+      if (!enabled.every((slug) => filed.has(slug))) continue;
+      const saved = await award(
+        userId,
+        'daily_sweep',
+        Number(row.score_id),
+        stampOf(row.created_at),
+        null
+      );
+      if (saved) sweep += 1;
+      break;
+    }
+  }
+
+  return { scores: rows.length, dayAwards, volume, podium, sweep };
 };
 
 const backfillWeekStreak = async () => {

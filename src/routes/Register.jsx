@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -7,6 +7,7 @@ import LegalLinks from '../components/Legal/LegalLinks';
 import RegisterForm from '../components/Auth/RegisterForm';
 import HandleForm from '../components/Auth/HandleForm';
 import { claimHandle, registerWithPassword } from '../helpers/authHelpers';
+import { sendBeacon, setBeaconUser } from '../helpers/beacon';
 import { markGuestImport } from '../helpers/guestCache';
 import { importGuestIntoAccount } from '../helpers/guestImport';
 import { clientTimezone, needsHandle } from '../helpers/identity';
@@ -19,9 +20,19 @@ const Register = () => {
   const user = useSelector(selectUser);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const choosingHandle = isAuthenticated && needsHandle(user);
+  const finished = useRef(false);
+  const skipAbandon = useRef(isAuthenticated && !needsHandle(user));
+
+  useEffect(() => () => {
+    if (finished.current || skipAbandon.current) return;
+    sendBeacon({ event: 'register_abandoned', route: '/register' });
+  }, []);
 
   const finish = async (nextUser) => {
+    finished.current = true;
     dispatch(setUser(nextUser));
+    setBeaconUser(nextUser);
+    if (nextUser?.handle) sendBeacon({ event: 'profile_created', route: '/register' });
     markGuestImport(nextUser?.user_id);
     try {
       await importGuestIntoAccount();
@@ -37,6 +48,7 @@ const Register = () => {
       const nextUser = await registerWithPassword({ ...values, timezone: clientTimezone() });
       finish(nextUser);
     } catch (err) {
+      sendBeacon({ event: 'register_failed', route: '/register' });
       toast.error(err.message || 'Registration failed');
     } finally {
       setIsSubmitting(false);
@@ -49,6 +61,7 @@ const Register = () => {
       const nextUser = await claimHandle({ ...values, timezone: clientTimezone() });
       finish(nextUser);
     } catch (err) {
+      sendBeacon({ event: 'register_failed', route: '/register' });
       toast.error(err.message || 'Could not save handle');
     } finally {
       setIsSubmitting(false);

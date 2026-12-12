@@ -1,4 +1,5 @@
 import { formatPuzzleDay } from '../utils/relativeTime';
+import { sendBeacon } from './beacon';
 import { apiJson } from './sessionClient';
 
 const request = (url, options = {}) => apiJson(url, options);
@@ -11,9 +12,10 @@ export const previewScore = (paste, timezone) =>
     body: JSON.stringify(timezone ? { paste, timezone } : { paste }),
   });
 
-export const postScore = (paste, groups, imageUrl) => {
+export const postScore = (paste, groups, imageUrl, caption) => {
   const body = groups === undefined ? { paste } : { paste, groups };
   if (imageUrl) body.image_url = imageUrl;
+  if (typeof caption === 'string' && caption.trim()) body.caption = caption.trim();
   return request('/api/scores', {
     method: 'POST',
     body: JSON.stringify(body),
@@ -138,9 +140,21 @@ export const formatTodayCopy = ({ on, scores } = {}) => {
   return concealLinkPreviews([header, ...blocks, 'https://thedailyscore.site'].join('\n\n'));
 };
 
-export const fetchArchive = () => request('/api/scores/archive');
+export const fetchArchive = ({ game, sort, offset, limit, view } = {}) => {
+  const params = new URLSearchParams();
+  if (view) params.set('view', view);
+  if (game) params.set('game', game);
+  if (sort) params.set('sort', sort);
+  if (offset) params.set('offset', String(offset));
+  if (limit) params.set('limit', String(limit));
+  const query = params.toString();
+  return request(`/api/scores/archive${query ? `?${query}` : ''}`);
+};
 
-export const deleteScore = (scoreId) => request(`/api/scores/${scoreId}`, { method: 'DELETE' });
+export const deleteScore = (scoreId) => request(`/api/scores/${scoreId}`, { method: 'DELETE' }).then((data) => {
+  sendBeacon({ event: 'score_deleted', score_id: Number(scoreId) });
+  return data;
+});
 
 export const updateScoreGroups = (scoreId, groups) =>
   request(`/api/scores/${scoreId}/groups`, {
@@ -173,6 +187,9 @@ export const weightExplanation = (game = {}, entry = null) => {
     }
     return 'Average of solved puzzles * attempt percentage * solve percentage.';
   }
+  if (game.slug === 'songless') {
+    return 'Sum of the five lists. 0.1s is 1, 0.5s is 2, 2s is 3, 8s is 5, 15s is 7, a give-up is 13, and a missing list is 20. Lower is better. Above 75% of days multiplies by 1, from 50% through 75% by 1.25, from 25% up to 50% by 1.5, and under 25% by 2.';
+  }
   if (game.slug === 'fermi') {
     return 'Average multiple. Lower is better. Above 75% of days multiplies by 1, from 50% through 75% by 1.25, from 25% up to 50% by 1.5, and under 25% by 2.';
   }
@@ -191,6 +208,9 @@ export const formatResult = (result) => {
   const slug = result?.game?.slug || result?.slug;
   if (slug === 'noillirk') return mark ? `${mark}m` : '';
   if (slug === 'world-warp') return mark ? `${mark}/5` : '';
-  if (slug === 'songless') return mark ? `${mark}s` : '';
+  if (slug === 'songless') {
+    if (result?.songless_total) return mark;
+    return mark ? `${mark}s` : '';
+  }
   return mark;
 };

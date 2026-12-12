@@ -5,6 +5,7 @@ import { inkButtonClass } from '../Auth/AuthPageLayout';
 import { CloseMark, GripMark } from '../Brand/Marks';
 import GameLogo from '../Brand/GameLogo';
 import { guestGameList, saveGuestGames } from '../../helpers/guestCache';
+import { sendBeacon } from '../../helpers/beacon';
 import { fetchMyGames, saveMyGames } from '../../helpers/profileHelpers';
 import { selectIsAuthenticated } from '../../store/auth.reducer';
 
@@ -71,6 +72,7 @@ const GamePicker = ({ onClose, onSaved }) => {
       setGames(saved.games || next);
       onSaved?.();
       window.dispatchEvent(new Event('ds:games'));
+      sendBeacon({ event: 'games_saved' });
       setPending(false);
       return;
     }
@@ -79,6 +81,7 @@ const GamePicker = ({ onClose, onSaved }) => {
       setGames(saved.games || next);
       onSaved?.();
       window.dispatchEvent(new Event('ds:games'));
+      sendBeacon({ event: 'games_saved' });
     } catch (err) {
       setGames(previous);
       const message = err.message || 'Could not save games.';

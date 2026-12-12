@@ -7,6 +7,7 @@ import CopyModal from './CopyModal';
 import GameLogo from '../Brand/GameLogo';
 import { CheckMark, CopyMark } from '../Brand/Marks';
 import GameMenu from './GameMenu';
+import { sendBeacon } from '../../helpers/beacon';
 import { fileGuestScore, guestTodayPayload } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
@@ -54,12 +55,12 @@ const PasteError = ({ message, signedIn, onReport }) => {
             Submit a request for a new game?
           </Link>
         ) : (
-          <button type="button" onClick={notifyLoginRequired} className={linkClass}>
+          <button type="button" onClick={() => notifyLoginRequired('game_request')} className={linkClass}>
             Submit a request for a new game?
           </button>
         )}
         {' '}
-        <button type="button" onClick={signedIn ? onReport : notifyLoginRequired} className={linkClass}>
+        <button type="button" onClick={signedIn ? onReport : () => notifyLoginRequired('bug_report')} className={linkClass}>
           Report a bug
         </button>
       </p>
@@ -87,7 +88,15 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   const [copyOpen, setCopyOpen] = useState(false);
   const [today, setToday] = useState(null);
   const [filedSlugs, setFiledSlugs] = useState([]);
+  const [caption, setCaption] = useState('');
+  const [captionOpen, setCaptionOpen] = useState(false);
   const actionRef = useRef(() => {});
+  const filedRef = useRef(false);
+  const abandonRef = useRef(false);
+  const pasteRef = useRef(paste);
+  const previewRef = useRef(preview);
+  pasteRef.current = paste;
+  previewRef.current = preview;
   const scores = Array.isArray(today?.scores) ? today.scores : [];
 
   const rememberToday = (data) => {
@@ -128,7 +137,20 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     setPending(true);
     setError('');
     try {
-      const saved = signedIn ? await postScore(paste, []) : fileGuestScore(paste, preview);
+      const note = caption.trim();
+      const saved = signedIn
+        ? await postScore(paste, [], undefined, note)
+        : fileGuestScore(paste, preview, new Date(), note);
+      filedRef.current = true;
+      const filed = Array.isArray(saved?.results) && saved.results.length ? saved.results : [saved];
+      if (signedIn && !saved?.updated) {
+        const scoreId = Number(saved?.score_id);
+        const slug = saved?.game?.slug || preview?.game?.slug || '';
+        if (scoreId) sendBeacon({ event: 'score_posted', score_id: scoreId, game_slug: slug || undefined, route: '/' });
+      } else if (!signedIn && !saved?.updated) {
+        const slug = preview?.game?.slug || saved?.game?.slug || '';
+        sendBeacon({ event: 'guest_score_filed', game_slug: slug || undefined, route: '/' });
+      }
       const personal = saved?.personal || {};
       const ranked = signedIn && saved?.global_rank != null;
       if (personal.best_all) toast.success('Best all time.');
@@ -136,6 +158,8 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
       else if (!ranked) toast.success('Saved');
       loadToday().catch(() => {});
       setPaste('');
+      setCaption('');
+      setCaptionOpen(false);
       setPreview(null);
       setPhase('empty');
       if (signedIn && saved?.global_rank != null) toast.success(`Rank ${saved.global_rank}`);
@@ -143,9 +167,6 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
       unlocked.forEach((trophy) => {
         if (trophy?.title) toast.success(`Trophy: ${trophy.title}.`);
       });
-      const filed = Array.isArray(saved?.results) && saved.results.length
-        ? saved.results
-        : [saved];
       filed.forEach((row) => {
         const slug = row?.slug || row?.game?.slug || preview?.game?.slug || '';
         if (slug) window.dispatchEvent(new CustomEvent(SCORE_POSTED, { detail: { slug } }));
@@ -163,6 +184,23 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     if (phase === 'preview') confirm();
     else submit();
   };
+
+  useEffect(() => {
+    const leave = () => {
+      if (abandonRef.current || filedRef.current || !pasteRef.current.trim()) return;
+      abandonRef.current = true;
+      sendBeacon({
+        event: 'paste_abandoned',
+        route: '/',
+        game_slug: previewRef.current?.game?.slug || undefined,
+      });
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -303,7 +341,15 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
                 />
               ))}
             </div>
-            <PublishForm pending={pending} error={error} onEdit={edit} />
+            <PublishForm
+              pending={pending}
+              error={error}
+              onEdit={edit}
+              caption={caption}
+              onCaption={setCaption}
+              captionOpen={captionOpen}
+              onAddCaption={() => setCaptionOpen(true)}
+            />
           </div>
         </form>
       ) : null}

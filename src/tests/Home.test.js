@@ -6,6 +6,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import Home from '../routes/Home';
+import { clearGuest } from '../helpers/guestCache';
 import rootReducer from '../store/rootReducer';
 
 jest.mock('react-hot-toast', () => ({
@@ -114,8 +115,12 @@ describe('Home paste desk', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 
     const postButton = screen.getByRole('button', { name: 'Post' });
-    expect(postButton.className).toContain('ml-auto');
-    expect(postButton.closest('div')?.querySelector('button')).toHaveTextContent('Edit');
+    const captionButton = screen.getByRole('button', { name: 'Add caption' });
+    const rowButtons = [...postButton.parentElement.parentElement.querySelectorAll('button')].map((node) => node.textContent);
+    expect(rowButtons).toEqual(['Edit', 'Add caption', 'Post']);
+    expect(captionButton.nextElementSibling).toBe(postButton);
+    expect(postButton.parentElement.className).toContain('ml-auto');
+    expect(screen.queryByLabelText('Caption')).not.toBeInTheDocument();
     await user.click(postButton);
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Saved');
@@ -124,6 +129,7 @@ describe('Home paste desk', () => {
     expect(screen.getByLabelText('Result')).toHaveValue('');
     const post = global.fetch.mock.calls.find((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST');
     expect(JSON.parse(post[1].body).groups).toEqual([]);
+    expect(JSON.parse(post[1].body).caption).toBeUndefined();
 
     await user.click(screen.getByLabelText('Result'));
     await user.paste(krillionPaste);
@@ -131,6 +137,54 @@ describe('Home paste desk', () => {
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Result')).toHaveValue(krillionPaste);
+  });
+
+  test('posts a caption typed after submit', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/scores/preview')) {
+        return { ok: true, json: async () => previewPayload };
+      }
+      return { ok: true, json: async () => postedPayload };
+    });
+
+    renderHome(reader);
+    await user.click(screen.getByLabelText('Result'));
+    await user.paste(krillionPaste);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(await screen.findByRole('button', { name: 'Add caption' }));
+    const field = await screen.findByLabelText('Caption');
+    expect(field).toHaveFocus();
+    await user.type(field, '  sharp  ');
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith('Saved');
+    });
+    const post = global.fetch.mock.calls.find((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST');
+    expect(JSON.parse(post[1].body).caption).toBe('sharp');
+  });
+
+  test('leaves a blank caption off the post', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/scores/preview')) {
+        return { ok: true, json: async () => previewPayload };
+      }
+      return { ok: true, json: async () => postedPayload };
+    });
+
+    renderHome(reader);
+    await user.click(screen.getByLabelText('Result'));
+    await user.paste(krillionPaste);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(await screen.findByRole('button', { name: 'Add caption' }));
+    await user.type(await screen.findByLabelText('Caption'), '   ');
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith('Saved');
+    });
+    const post = global.fetch.mock.calls.find((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST');
+    expect(JSON.parse(post[1].body).caption).toBeUndefined();
   });
 
   test('toasts a week best ahead of a plain save', async () => {
@@ -504,12 +558,42 @@ describe('Home paste desk', () => {
     });
   });
 
+  test('pins the desk to the view', () => {
+    renderHome();
+    const scroller = screen.getByTestId('home-scroller');
+    expect(scroller).toHaveClass('absolute', 'inset-0', 'overflow-x-hidden', 'overflow-y-auto', 'overscroll-y-contain');
+    expect(scroller.parentElement).toHaveClass('relative', 'h-full', 'w-full', 'overflow-hidden');
+  });
+
   test('asks guests to log in before friends scope', async () => {
     const user = userEvent.setup();
     renderHome();
     expect(await screen.findByTestId('board-glance')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+  });
+
+  test('shows a guest caption on the feed', async () => {
+    const user = userEvent.setup();
+    clearGuest();
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/preview')) {
+        return { ok: true, json: async () => ({ ...previewPayload, played_on: '2026-11-19', groups: [] }) };
+      }
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, json: async () => ({ games: [], rows: [] }) };
+      }
+      return { ok: true, json: async () => ({ posts: [] }) };
+    });
+    renderHome();
+    await user.type(screen.getByLabelText('Result'), krillionPaste);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(await screen.findByRole('button', { name: 'Add caption' }));
+    await user.type(await screen.findByLabelText('Caption'), 'On the shelf');
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    expect(await screen.findByText('On the shelf')).toBeInTheDocument();
+    expect(global.fetch.mock.calls.some((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST')).toBe(false);
+    clearGuest();
   });
 
   test('keeps a guest score on this device', async () => {

@@ -5,7 +5,7 @@ import GameLogo from '../Brand/GameLogo';
 import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
-import { guestEnabledSlugs, guestGameOrder } from '../../helpers/guestCache';
+import { guestGameOrder } from '../../helpers/guestCache';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { ordinal } from '../../utils/ordinal';
@@ -43,11 +43,9 @@ const formatRankShare = (rank, players) => {
   return `${mark}/${pool}`;
 };
 
-const filterGuestRows = (rows) => {
-  const enabled = guestEnabledSlugs();
+const orderGuestRows = (rows) => {
   const rank = new Map(guestGameOrder().map((slug, index) => [slug, index]));
-  const listed = enabled ? rows.filter((row) => enabled.has(row.slug)) : rows;
-  return [...listed].sort(
+  return [...rows].sort(
     (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
   );
 };
@@ -88,7 +86,7 @@ const BoardOverview = ({ period, onPeriod }) => {
         .then((data) => {
           if (cancelled || !data) return;
           const next = data.rows || [];
-          setRows(user?.user_id ? next : mergeGuestIntoGlance(filterGuestRows(next)));
+          setRows(user?.user_id ? next : mergeGuestIntoGlance(orderGuestRows(next)));
         })
         .catch((err) => {
           if (!cancelled) setError(err.message || 'Could not load the board.');
@@ -158,7 +156,7 @@ const BoardOverview = ({ period, onPeriod }) => {
                       <Link
                         to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${
                           row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''
-                        }${row.slug === 'songless' ? '&category=top-hits' : ''}`}
+                        }${row.slug === 'songless' ? '&category=all' : ''}`}
                         className="inline-flex items-center gap-space-sm text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
                       >
                         <GameLogo slug={row.slug} className="h-6 w-6" />

@@ -10,6 +10,7 @@ const listFeed = `
     s.solved,
     s.played_on,
     s.image_url,
+    s.caption,
     s.created_at,
     u.handle,
     u.display_name,
@@ -43,6 +44,7 @@ const listFriendsFeed = `
     s.solved,
     s.played_on,
     s.image_url,
+    s.caption,
     s.created_at,
     u.handle,
     u.display_name,
@@ -73,6 +75,13 @@ const listFriendsFeed = `
     )
   ORDER BY s.created_at DESC, s.score_id DESC
   LIMIT 40
+`;
+
+const listPlayedSlugs = `
+  SELECT DISTINCT ga.slug
+  FROM scores s
+  JOIN games ga ON ga.game_id = s.game_id
+  WHERE s.user_id = $1
 `;
 
 const findScope = `
@@ -127,6 +136,7 @@ const findPost = `
     s.solved,
     s.played_on,
     s.image_url,
+    s.caption,
     s.created_at,
     u.handle,
     u.display_name,
@@ -246,6 +256,17 @@ const findFriendsByHandles = `
     AND u.handle = ANY($2::text[])
 `;
 
+const listSonglessPeers = `
+  SELECT s.score_id, s.score, s.category, s.genres
+  FROM scores s
+  JOIN users u ON u.user_id = s.user_id
+  JOIN games ga ON ga.game_id = s.game_id
+  WHERE ga.slug = 'songless'
+    AND u.suspended = FALSE
+    AND s.game_id = (SELECT game_id FROM scores WHERE score_id = $1)
+    AND s.played_on = (SELECT played_on FROM scores WHERE score_id = $1)
+`;
+
 const puzzleRank = `
   WITH target AS (
     SELECT
@@ -319,6 +340,7 @@ const puzzleRank = `
 module.exports = {
   listFeed,
   listFriendsFeed,
+  listPlayedSlugs,
   findScope,
   findViewerScore,
   dayAverage,
@@ -335,4 +357,5 @@ module.exports = {
   insertMention,
   findFriendsByHandles,
   puzzleRank,
+  listSonglessPeers,
 };

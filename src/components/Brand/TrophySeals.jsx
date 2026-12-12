@@ -193,11 +193,11 @@ export const TROPHY_SEAL_TITLES = {
 
 export const TROPHY_SEAL_DESCRIPTIONS = {
   first_filing: 'First score filed.',
-  daily_sweep: 'Filed every game you play in one day.',
+  daily_sweep: 'Filed every game you play in one day, at least five.',
   week_streak_7: 'At least one game on every day of a week.',
-  day_games_bronze: 'Filed 3 scores in one day.',
-  day_games_silver: 'Filed 5 scores in one day.',
-  day_games_gold: 'Filed 10 scores in one day.',
+  day_games_bronze: 'Filed 3 games in one day.',
+  day_games_silver: 'Filed 5 games in one day.',
+  day_games_gold: 'Filed 10 games in one day.',
   filed_1: 'Filed 1 score.',
   filed_10: 'Filed 10 scores.',
   filed_100: 'Filed 100 scores.',

@@ -24,7 +24,7 @@ const scrollHomeToTop = (event, pathname) => {
 const guardSignedIn = (event, signedIn) => {
   if (signedIn) return;
   event.preventDefault();
-  notifyLoginRequired();
+  notifyLoginRequired('notifications');
 };
 
 export const DESK_LINKS = [

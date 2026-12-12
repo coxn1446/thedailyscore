@@ -42,7 +42,7 @@ describe('join auth gate', () => {
       </Provider>
     );
 
-    expect(await screen.findByRole('button', { name: 'Global' })).toBeInTheDocument();
+    expect(await screen.findByTestId('desk-board')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/board');
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });

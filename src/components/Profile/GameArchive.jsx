@@ -14,6 +14,16 @@ const tabClass = (active) =>
     active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
   }`;
 
+const ARCHIVE_PAGE = 20;
+
+const SONGLESS_LABELS = {
+  'top-hits': 'Top Hits',
+  pop: 'Pop',
+  rock: 'Rock',
+  'hip-hop': 'Hip Hop',
+  edm: 'EDM',
+};
+
 const catalogGames = () => GAME_LINKS.map((game) => ({ slug: game.slug, name: game.name }));
 
 const activeFrom = (data) => {
@@ -43,7 +53,8 @@ const resultKey = (row) => {
     return Number.isNaN(guesses) ? Number.POSITIVE_INFINITY : guesses;
   }
   const score = Number(row.score);
-  return Number.isNaN(score) ? Number.POSITIVE_INFINITY : -score;
+  if (Number.isNaN(score)) return Number.POSITIVE_INFINITY;
+  return row.game?.sort_direction === 'lower' ? score : -score;
 };
 
 const DeleteScoreDialog = ({ pending, onCancel, onConfirm }) => {
@@ -91,22 +102,33 @@ const GameArchive = ({ timeZone }) => {
   const [pendingId, setPendingId] = useState(null);
   const [confirmId, setConfirmId] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [game, setGame] = useState('');
   const [sort, setSort] = useState('newest');
+  const [guestPages, setGuestPages] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      const scoresPromise = user?.user_id
-        ? fetchArchive().then((data) => data.scores || []).catch(() => [])
-        : Promise.resolve(guestArchiveRows());
       const gamesPromise = user?.user_id
         ? fetchMyGames().then(activeFrom).catch(() => catalogGames())
         : Promise.resolve(guestHomeGames());
+      const scoresPromise = user?.user_id
+        ? fetchArchive({ game: game || undefined, sort, offset: 0, limit: ARCHIVE_PAGE })
+          .then((data) => ({ scores: data.scores || [], hasMore: Boolean(data.has_more) }))
+          .catch(() => ({ scores: [], hasMore: false }))
+        : Promise.resolve(null);
       Promise.all([scoresPromise, gamesPromise]).then(([filed, games]) => {
         if (cancelled) return;
-        setScores(filed);
         setActive(games);
+        if (filed) {
+          setScores(filed.scores);
+          setHasMore(filed.hasMore);
+        } else {
+          setScores(guestArchiveRows());
+          setGuestPages(1);
+        }
         setLoaded(true);
       });
     };
@@ -116,16 +138,13 @@ const GameArchive = ({ timeZone }) => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
     };
-  }, [user?.user_id]);
+  }, [user?.user_id, game, sort]);
 
   const activeSlugs = useMemo(() => new Set(active.map((item) => item.slug)), [active]);
 
-  const filed = useMemo(
-    () => scores.filter((row) => activeSlugs.has(row.game?.slug)),
-    [scores, activeSlugs]
-  );
-
   const visible = useMemo(() => {
+    if (user?.user_id) return scores;
+    const filed = scores.filter((row) => activeSlugs.has(row.game?.slug));
     const filtered = game ? filed.filter((row) => row.game?.slug === game) : [...filed];
     filtered.sort((a, b) => {
       if (sort === 'best') return resultKey(a) - resultKey(b);
@@ -134,8 +153,38 @@ const GameArchive = ({ timeZone }) => {
       const bTime = new Date(b.logged_at).getTime() || 0;
       return sort === 'oldest' ? aTime - bTime : bTime - aTime;
     });
-    return filtered;
-  }, [filed, game, sort]);
+    return filtered.slice(0, guestPages * ARCHIVE_PAGE);
+  }, [scores, activeSlugs, game, sort, user?.user_id, guestPages]);
+
+  const more = visible.length < scores.filter((row) => (
+    !user?.user_id && activeSlugs.has(row.game?.slug) && (!game || row.game?.slug === game)
+  )).length;
+
+  const showMore = user?.user_id ? hasMore : more;
+
+  const loadMore = async () => {
+    if (!showMore || loadingMore) return;
+    if (!user?.user_id) {
+      setGuestPages((count) => count + 1);
+      return;
+    }
+    setLoadingMore(true);
+    try {
+      const data = await fetchArchive({
+        game: game || undefined,
+        sort,
+        offset: scores.length,
+        limit: ARCHIVE_PAGE,
+      });
+      const next = data.scores || [];
+      setScores((current) => [...current, ...next]);
+      setHasMore(Boolean(data.has_more));
+    } catch (err) {
+      toast.error(err.message || 'Could not load scores');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const remove = async (scoreId) => {
     setPendingId(scoreId);
@@ -160,7 +209,7 @@ const GameArchive = ({ timeZone }) => {
 
   if (!loaded) return null;
 
-  if (!filed.length) {
+  if (!visible.length && !game) {
     return <p className="mt-space-lg font-sans text-body-md text-primary">Nothing filed.</p>;
   }
 
@@ -217,7 +266,19 @@ const GameArchive = ({ timeZone }) => {
                 <p className="shrink-0 font-mono text-caption text-muted">{formatLogged(row.logged_at, timeZone)}</p>
               </div>
               <p className="mt-space-xs font-mono text-caption text-muted">#{row.puzzle_number}</p>
-              <p className="mt-space-sm font-mono text-headline-md text-primary">{formatResult(row)}</p>
+              {Array.isArray(row.genres) && row.genres.length > 1 ? (
+                <ul className="mt-space-sm space-y-space-xs">
+                  {row.genres.map((genre) => (
+                    <li key={genre.category} className="font-mono text-body-md text-primary">
+                      {SONGLESS_LABELS[genre.category] || genre.category}
+                      {' '}
+                      {formatResult({ ...row, score: genre.score })}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-space-sm font-mono text-headline-md text-primary">{formatResult(row)}</p>
+              )}
               {formatMetrics(row.duration_seconds, row.hints) ? (
                 <p className="font-mono text-caption text-muted">{formatMetrics(row.duration_seconds, row.hints)}</p>
               ) : null}
@@ -237,6 +298,11 @@ const GameArchive = ({ timeZone }) => {
       ) : (
         <p className="mt-space-lg font-sans text-body-md text-primary">Nothing filed.</p>
       )}
+      {showMore ? (
+        <button type="button" onClick={loadMore} disabled={loadingMore} className={`mt-space-lg ${ruleButtonClass}`}>
+          {loadingMore ? 'Loading' : 'Load more'}
+        </button>
+      ) : null}
       {confirmId != null ? (
         <DeleteScoreDialog
           pending={pendingId === confirmId}

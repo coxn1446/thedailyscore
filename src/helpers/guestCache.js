@@ -42,7 +42,10 @@ export const clearGuest = () => {
   cacheDelete(GUEST_KEY);
 };
 
-export const guestPastes = () => readGuest().scores.map((row) => row.paste).filter(Boolean);
+export const guestPastes = () => readGuest().scores.flatMap((row) => {
+  if (Array.isArray(row.pastes) && row.pastes.length) return row.pastes.filter(Boolean);
+  return row.paste ? [row.paste] : [];
+});
 
 export const guestEnabledSlugs = () => {
   const games = readGuest().games;
@@ -187,7 +190,107 @@ const guestRowFromPreview = (preview, trimmed, now, index, zone) => ({
   local: true,
 });
 
-export const fileGuestScore = (paste, preview, now = new Date()) => {
+const captionOf = (caption) => {
+  if (typeof caption !== 'string') return '';
+  return caption.trim().slice(0, 280);
+};
+
+const fileGuestSongless = (current, previews, trimmed, now, caption = '') => {
+  const zone = clientTimezone();
+  const puzzle = Number(previews[0]?.puzzle_number);
+  let scores = [...current.scores];
+  const index = scores.findIndex((row) => (
+    row.game?.slug === 'songless' && Number(row.puzzle_number) === puzzle
+  ));
+  const existing = index >= 0 ? scores[index] : null;
+  const stored = Array.isArray(existing?.genres) && existing.genres.length
+    ? existing.genres
+    : (existing?.category
+      ? [{
+        category: existing.category,
+        score: existing.score,
+        snippet: existing.snippet,
+        solved: existing.solved !== false,
+      }]
+      : []);
+  const have = new Set(stored.map((genre) => genre.category));
+  const added = [];
+  for (const item of previews) {
+    const category = item?.category || '';
+    if (!category || have.has(category)) continue;
+    have.add(category);
+    added.push({
+      category,
+      score: item.score ?? null,
+      snippet: item.snippet || '',
+      solved: item.solved !== false,
+    });
+  }
+  if (!added.length) {
+    const err = new Error(DUPLICATE);
+    throw err;
+  }
+  const genres = [...stored, ...added];
+  const pastes = Array.isArray(existing?.pastes)
+    ? existing.pastes
+    : (existing?.paste ? [existing.paste] : []);
+  if (!pastes.includes(trimmed)) pastes.push(trimmed);
+  const base = existing || guestRowFromPreview(previews[0], trimmed, now, scores.length, zone);
+  const row = {
+    ...base,
+    category: '',
+    genres,
+    pastes,
+    paste: trimmed,
+    snippet: genres.map((genre) => genre.snippet).filter(Boolean).join('\n'),
+    score: existing ? existing.score : added[0].score,
+    solved: true,
+    caption: captionOf(caption) || existing?.caption || '',
+  };
+  if (existing) scores[index] = row;
+  else {
+    if (scores.length >= SCORE_LIMIT) {
+      const err = new Error('Too many scores');
+      throw err;
+    }
+    scores = [row, ...scores];
+  }
+  writeGuest({ ...current, scores });
+  const primary = added.find((genre) => genre.category === 'top-hits') || added[0];
+  const others = scores.flatMap((entry) => {
+    if (entry.local_id === row.local_id || entry.game?.slug !== 'songless') return [];
+    const match = (entry.genres || []).find((genre) => genre.category === primary.category);
+    return match ? [{ ...entry, score: match.score }] : [];
+  });
+  return {
+    row: { ...row, score: primary.score, category: primary.category },
+    personal: personalRecord({ ...row, score: primary.score }, others, zone, now),
+    updated: Boolean(existing),
+  };
+};
+
+export const updateGuestCaption = (localId, caption) => {
+  const note = captionOf(caption);
+  const current = readGuest();
+  writeGuest({
+    ...current,
+    scores: current.scores.map((row) => (
+      row.local_id === localId ? { ...row, caption: note } : row
+    )),
+  });
+  return note;
+};
+
+export const guestPlayedSlugs = () => {
+  const slugs = new Set();
+  readGuest().scores.forEach((row) => {
+    const slug = row.game?.slug;
+    if (slug) slugs.add(slug);
+  });
+  return slugs;
+};
+
+export const fileGuestScore = (paste, preview, now = new Date(), caption = '') => {
   const trimmed = typeof paste === 'string' ? paste.trim() : '';
   if (!trimmed) {
     const err = new Error('Paste a result');
@@ -197,6 +300,9 @@ export const fileGuestScore = (paste, preview, now = new Date()) => {
   const previews = Array.isArray(preview?.results) && preview.results.length
     ? preview.results
     : [preview];
+  if (previews[0]?.game?.slug === 'songless') {
+    return fileGuestSongless(current, previews, trimmed, now, caption);
+  }
   const zone = clientTimezone();
   let scores = [...current.scores];
   const filed = [];
@@ -219,6 +325,7 @@ export const fileGuestScore = (paste, preview, now = new Date()) => {
     const row = {
       ...guestRowFromPreview(item, trimmed, now, scores.length, zone),
       category,
+      caption: captionOf(caption),
     };
     const others = scores.filter((entry) => entry.game?.slug === slug);
     filed.push({ row, personal: personalRecord(row, others, zone, now) });
@@ -244,6 +351,7 @@ const asCard = (row) => ({
   user: { display_name: 'Guest' },
   puzzle_number: row.puzzle_number,
   snippet: row.snippet,
+  caption: row.caption || '',
   score: row.score,
   guesses: row.guesses,
   solved: row.solved,
@@ -256,6 +364,7 @@ const asCard = (row) => ({
   comment_count: 0,
   duration_seconds: row.duration_seconds,
   hints: row.hints,
+  genres: Array.isArray(row.genres) ? row.genres : undefined,
   game: row.game,
 });
 
@@ -310,7 +419,13 @@ export const guestStats = (span = 'all', now = new Date()) => {
       if (hints.length) stat.average_hints = mean(hints);
       return stat;
     }
-    const scores = rows.map((row) => Number(row.score)).filter((value) => Number.isFinite(value));
+    const scores = rows.flatMap((row) => {
+      if (slug === 'songless' && Array.isArray(row.genres) && row.genres.length) {
+        return row.genres.map((genre) => Number(genre.score)).filter((value) => Number.isFinite(value));
+      }
+      const value = Number(row.score);
+      return Number.isFinite(value) ? [value] : [];
+    });
     const lower = game.sort_direction === 'lower';
     return {
       slug,

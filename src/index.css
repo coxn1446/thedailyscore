@@ -296,11 +296,19 @@ html:not(.capacitor-native) #root {
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
+
+  .overflow-x-auto.overflow-y-hidden {
+    -webkit-overflow-scrolling: auto;
+  }
 }
 
 html.capacitor-native .overflow-x-auto,
 html.capacitor-native .overflow-y-auto {
   -webkit-overflow-scrolling: touch;
+}
+
+html.capacitor-native .overflow-x-auto.overflow-y-hidden {
+  -webkit-overflow-scrolling: auto;
 }
 
 html.capacitor-native {

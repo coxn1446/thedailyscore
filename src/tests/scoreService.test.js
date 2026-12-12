@@ -32,6 +32,7 @@ const catalog = [
   { game_id: 10, slug: 'fermi', name: 'Fermi', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 10 },
   { game_id: 11, slug: 'hivemind', name: 'Hivemind', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 11 },
   { game_id: 12, slug: 'noillirk', name: 'Noillirk', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 12 },
+  { game_id: 17, slug: 'songless', name: 'Songless', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 17 },
 ];
 
 const groups = [
@@ -80,7 +81,7 @@ const installQuery = () => {
       return { rows };
     }
     if (sql === scoreQueries.upsertScore) {
-      const [userId, gameId, puzzleNumber, rawPaste, snippet, score, guesses, solved, playedOn, durationSeconds, hints, category] = params;
+      const [userId, gameId, puzzleNumber, rawPaste, snippet, score, guesses, solved, playedOn, durationSeconds, hints, category, genres] = params;
       const genre = category || '';
       const existing = scores.find(
         (row) => (
@@ -91,6 +92,7 @@ const installQuery = () => {
         )
       );
       if (existing) return { rows: [] };
+      const parsedGenres = typeof genres === 'string' && genres ? JSON.parse(genres) : [];
       const created = {
         score_id: nextId,
         user_id: userId,
@@ -105,10 +107,35 @@ const installQuery = () => {
         duration_seconds: durationSeconds ?? null,
         hints: hints ?? null,
         category: genre,
+        genres: parsedGenres,
       };
       nextId += 1;
       scores.push(created);
       return { rows: [created] };
+    }
+    if (sql === scoreQueries.findSonglessScore) {
+      const [userId, gameId, puzzleNumber] = params;
+      const score = scores.find((row) => (
+        row.user_id === userId
+        && row.game_id === gameId
+        && row.puzzle_number === puzzleNumber
+      ));
+      return { rows: score ? [score] : [] };
+    }
+    if (sql === scoreQueries.appendSonglessGenres) {
+      const [scoreId, userId, genres, snippet] = params;
+      const score = scores.find((row) => row.score_id === scoreId && row.user_id === userId);
+      if (!score) return { rows: [] };
+      score.genres = JSON.parse(genres);
+      score.snippet = snippet;
+      score.category = '';
+      return { rows: [score] };
+    }
+    if (sql === scoreQueries.listSonglessScores) {
+      const [userId, gameId] = params;
+      return {
+        rows: scores.filter((row) => row.user_id === userId && row.game_id === gameId),
+      };
     }
     if (sql === parlorQueries.todayFilings) return { rows: [] };
     if (sql === scoreQueries.listUserGameScores) {
@@ -134,6 +161,12 @@ const installQuery = () => {
     if (sql === scoreQueries.deletePublications) {
       publications = publications.filter((row) => row.score_id !== params[0]);
       return { rows: [] };
+    }
+    if (sql === scoreQueries.setScoreCaption) {
+      const score = scores.find((row) => row.score_id === params[0] && row.user_id === params[1]);
+      if (!score) return { rows: [] };
+      score.caption = params[2];
+      return { rows: [{ caption: params[2] }] };
     }
     if (sql === scoreQueries.setScoreImage) {
       const score = scores.find((row) => row.score_id === params[0] && row.user_id === params[1]);
@@ -214,6 +247,7 @@ describe('scoreService', () => {
     const noillirk = fixtures.find((fixture) => fixture.slug === 'noillirk');
     const climb = await scoreService.preview(4, noillirk.paste, noillirk.now);
     expect(climb.game).toMatchObject({ slug: 'noillirk', sort_direction: 'higher', rank_basis: 'score' });
+    expect(climb.puzzle_number).toBe(1);
     expect(climb.score).toBe(1922);
     expect(climb.snippet).toBe('THE LOW CLOUDS\n⬛🟨⬛⬛🟨⬛🟨');
     expect(preview.puzzle_number).toBe(115);
@@ -335,6 +369,15 @@ describe('scoreService', () => {
     expect(scores).toHaveLength(1);
     expect(scores[0].score).toBe(355);
     expect(publications).toHaveLength(0);
+  });
+
+  test('stores a caption with the score and rejects one that is too long', async () => {
+    const posted = await scoreService.confirm(4, krillion.paste, krillion.now, [], 'UTC', undefined, { caption: '  sharp  ' });
+    expect(posted.caption).toBe('sharp');
+    expect(scores[0].caption).toBe('sharp');
+    await expect(
+      scoreService.confirm(8, krillion.paste, krillion.now, [], 'UTC', undefined, { caption: 'x'.repeat(281) })
+    ).rejects.toMatchObject({ status: 400, message: 'Caption is too long' });
   });
 
   test('publishes only the groups that were checked', async () => {
@@ -556,8 +599,49 @@ describe('scoreService', () => {
 
     pushService.notifyScore.mockClear();
     const imported = await scoreService.importPastes(4, [krillion.paste, krillion.paste, ''], 'UTC', krillion.now);
-    expect(imported).toEqual({ saved: 1, skipped: 2 });
+    expect(imported.saved).toBe(1);
+    expect(imported.skipped).toBe(2);
+    expect(imported.score_ids).toHaveLength(1);
+    expect(imported.score_ids[0]).toBe(scores[0].score_id);
     expect(scores).toHaveLength(1);
     expect(pushService.notifyScore).not.toHaveBeenCalled();
+  });
+
+  test('keeps Songless genres on one score and does not change a genre already filed', async () => {
+    const trophyService = require('../../server/services/trophyService');
+    const songless = fixtures.find((fixture) => fixture.slug === 'songless');
+    const now = new Date('2026-12-06T15:00:00.000Z');
+    const posted = await scoreService.confirm(4, songless.paste, now);
+    expect(posted.updated).toBe(false);
+    expect(posted.category).toBe('top-hits');
+    expect(scores).toHaveLength(1);
+    expect(scores[0].genres).toEqual([
+      expect.objectContaining({ category: 'top-hits', score: 0.1 }),
+    ]);
+    expect(trophyService.evaluateAfterScore).toHaveBeenCalledTimes(1);
+
+    const added = await scoreService.confirm(
+      4,
+      'I found the Pop song in 2 seconds [Songless #464]',
+      now
+    );
+    expect(added.updated).toBe(true);
+    expect(added.score_id).toBe(posted.score_id);
+    expect(scores).toHaveLength(1);
+    expect(scores[0].genres.map((genre) => genre.category)).toEqual(['top-hits', 'pop']);
+    expect(scores[0].genres[0].score).toBe(0.1);
+    expect(scores[0].genres[1].score).toBe(2);
+    expect(trophyService.evaluateAfterScore).toHaveBeenCalledTimes(2);
+
+    await expect(scoreService.confirm(
+      4,
+      'I found the Top Hits song in 8 seconds [Songless #464]',
+      now
+    )).rejects.toMatchObject({
+      status: 409,
+      message: "you've already uploaded this score",
+    });
+    expect(scores[0].genres[0].score).toBe(0.1);
+    expect(scores).toHaveLength(1);
   });
 });

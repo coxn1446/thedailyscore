@@ -91,6 +91,21 @@ describe('score routes', () => {
     });
     expect(posted.status).toBe(200);
     expect(scoreService.confirm).toHaveBeenCalledWith(4, 'Krillion #74 🦐\n355', expect.any(Date), undefined, 'UTC', undefined);
+
+    const captioned = await invoke('POST', '/', {
+      authenticated: true,
+      body: { paste: 'Krillion #74 🦐\n355', caption: 'sharp' },
+    });
+    expect(captioned.status).toBe(200);
+    expect(scoreService.confirm).toHaveBeenLastCalledWith(
+      4,
+      'Krillion #74 🦐\n355',
+      expect.any(Date),
+      undefined,
+      'UTC',
+      undefined,
+      { caption: 'sharp' }
+    );
   });
 
   test('returns the caller’s best marks', async () => {
@@ -144,7 +159,7 @@ describe('score routes', () => {
 
     const listed = await invoke('GET', '/archive', { authenticated: true });
     expect(listed.status).toBe(200);
-    expect(scoreService.archive).toHaveBeenCalledWith(4);
+    expect(scoreService.archive).toHaveBeenCalledWith(4, {});
 
     const shared = await invoke('PATCH', '/9/groups', {
       authenticated: true,

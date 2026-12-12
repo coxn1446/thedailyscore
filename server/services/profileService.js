@@ -394,7 +394,21 @@ const removeAccount = async (actorId, requestedId) => {
     return result.rows[0] || null;
   });
   if (!removed) httpError(404, 'Account not found');
+  deleteMeasurement(actorId).catch(() => {});
   return { ok: true };
+};
+
+const deleteMeasurement = async (userId) => {
+  const url = process.env.ANALYTICS_URL;
+  const password = process.env.ANALYTICS_PASSWORD;
+  if (!url || !password || userId == null) return;
+  const body = JSON.stringify({ user_id: Number(userId) });
+  const authorization = `Basic ${Buffer.from(`:${password}`).toString('base64')}`;
+  await fetch(`${String(url).replace(/\/$/, '')}/account`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization },
+    body,
+  });
 };
 
 module.exports = {

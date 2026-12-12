@@ -6,6 +6,7 @@ jest.mock('../../server/services/feedService', () => ({
   addComment: jest.fn(),
   removeComment: jest.fn(),
   setImage: jest.fn(),
+  setCaption: jest.fn(),
 }));
 
 const feedService = require('../../server/services/feedService');
@@ -110,5 +111,17 @@ describe('feed routes', () => {
     });
     expect(saved.body.image_url).toBe('/uploads/desk.png');
     expect(feedService.setImage).toHaveBeenCalledWith(4, 3, '/uploads/desk.png');
+  });
+
+  test('sets a caption for the caller', async () => {
+    feedService.setCaption.mockResolvedValue({ caption: 'sharp' });
+    const saved = await invoke('PATCH', '/3/caption', {
+      authenticated: true,
+      body: { caption: 'sharp' },
+    });
+    expect(saved.body.caption).toBe('sharp');
+    expect(feedService.setCaption).toHaveBeenCalledWith(4, 3, 'sharp');
+    const guest = await invoke('PATCH', '/3/caption', { body: { caption: 'nope' } });
+    expect(guest.status).toBe(401);
   });
 });

@@ -70,6 +70,7 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
             <a
               key={game.slug}
               href={game.href}
+              data-game={game.slug}
               target="_blank"
               rel="noreferrer"
               onClick={(event) => {

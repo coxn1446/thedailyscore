@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import AuthPageLayout from '../components/Auth/AuthPageLayout';
 import LoginForm from '../components/Auth/LoginForm';
 import { consumeAccountDeleted } from '../helpers/accountDeleted';
+import { setBeaconUser } from '../helpers/beacon';
 import { loginWithPassword } from '../helpers/authHelpers';
 import { needsHandle } from '../helpers/identity';
 import { setUser } from '../store/auth.reducer';
@@ -25,6 +26,7 @@ const Login = () => {
     try {
       const user = await loginWithPassword(identifier, password);
       dispatch(setUser(user));
+      setBeaconUser(user);
       if (needsHandle(user)) {
         navigate('/register', { replace: true });
         return;

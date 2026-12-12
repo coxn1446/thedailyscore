@@ -27,9 +27,10 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'Terms of Service' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Agreement' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Limitation of liability' })).toBeInTheDocument();
-    expect(screen.getByText(/Effective November 16, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Effective December 7, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/agree to the updated terms before you continue/)).toBeInTheDocument();
     expect(terms).toHaveClass('h-dvh', 'flex');
-    expect(screen.getByRole('button', { name: /Back/ }).parentElement).toHaveClass('sticky', 'top-0', 'pt-safe-top', 'border-b');
+    expect(screen.getByRole('button', { name: /Back/ }).closest('.sticky')).toHaveClass('sticky', 'top-0', 'pt-safe-top', 'border-b');
     expect(terms.querySelector('.overflow-y-auto')).toHaveClass('pb-safe-bottom');
     expect(screen.getAllByRole('link', { name: 'Account Deletion' }).length).toBeGreaterThan(0);
     screen.getAllByRole('link', { name: 'Account Deletion' }).forEach((link) => {
@@ -43,6 +44,7 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'Information you provide' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Who can see it' })).toBeInTheDocument();
     expect(screen.getAllByText(/do not sell personal information/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/agree to the updated policy before you continue/)).toBeInTheDocument();
     expect(screen.getByRole('article')).toHaveClass('h-dvh');
     expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Account Deletion' }).every((link) => (

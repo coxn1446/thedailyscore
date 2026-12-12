@@ -27,6 +27,7 @@ const BackBar = ({
   label = '← Back',
   className = '',
   sheet = false,
+  action = null,
   children = null,
 }) => {
   const navigate = useNavigate();
@@ -193,24 +194,30 @@ const BackBar = ({
       {label}
     </button>
   );
+  const bar = (
+    <div className="flex items-center">
+      <div className="min-w-0 flex-1">{button}</div>
+      {action}
+    </div>
+  );
 
   if (!overlay) {
     if (children != null) {
       return (
         <div className={`flex h-full min-h-0 w-full flex-col ${className}`.trim()}>
           <div className={sticky ? 'sticky top-0 z-10 shrink-0 border-b border-border bg-background px-margin pt-safe-top' : 'shrink-0'}>
-            {button}
+            {bar}
           </div>
           {children}
         </div>
       );
     }
     if (!sticky) {
-      return <div className={`shrink-0 ${className}`.trim()}>{button}</div>;
+      return <div className={`shrink-0 ${className}`.trim()}>{bar}</div>;
     }
     return (
       <div className={`sticky top-0 z-10 shrink-0 border-b border-border bg-background px-margin pt-safe-top ${className}`.trim()}>
-        {button}
+        {bar}
       </div>
     );
   }
@@ -227,7 +234,7 @@ const BackBar = ({
           entered ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
-        <div className="shrink-0">{button}</div>
+        <div className="shrink-0">{bar}</div>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
     </div>

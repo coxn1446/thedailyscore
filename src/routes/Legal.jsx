@@ -179,8 +179,9 @@ export const TermsOfService = () => (
     </Section>
     <Section title="Changes">
       <p>
-        We may update these terms. The date at the top of this page will change. If you keep using the service after
-        the updated terms are posted, you accept them. Creating an account records the terms version in effect that day.
+        We may update these terms. The date at the top of this page will change. If you have an account, we ask you
+        to agree to the updated terms before you continue. Creating an account records the terms version in effect
+        that day.
       </p>
     </Section>
     <Section title="Contact">
@@ -232,6 +233,35 @@ export const Privacy = () => (
         <li>
           Operational logs that can include an IP address, the browser or app, and the time of a request. We use them
           for security and to operate the service.
+        </li>
+        <li>
+          A first-party measurement of how the site and the iOS app are used. We store a random client id on the
+          device, not in a cookie, and your account number after you sign in. We store a session id, the screen
+          route, and the game slug when a screen or an action is about one game.
+        </li>
+        <li>
+          How you arrived, when the browser or the app can tell: a direct open, the referring site’s host, a campaign
+          query on the address (utm_source, utm_medium, utm_campaign, utm_id, utm_term, utm_content, or an ad click id
+          of gclid, dclid, gbraid, or wbraid), an app link and its path, a push open and its path, or a return from
+          sign-in and its path.
+        </li>
+        <li>
+          The surface: the iOS app, the mobile site, or the desktop site. On the iOS app, the device model,
+          manufacturer, operating system, operating-system version, whether the copy is a simulator, and the time the
+          app left the foreground, used only to end a session. On the website, the browser user agent. The model is
+          left blank on the website.
+        </li>
+        <li>
+          Whether the action was as a guest, as an account that does not yet have a handle, or as a profile. The name
+          of a control that asked you to sign in: friends feed, friends board, like, comment, notifications, friend
+          request, game request, bug report, feature request, or a redirect to sign in.
+        </li>
+        <li>
+          When you file, delete, like, or comment on a score, that row’s id. When you request, accept, decline, or
+          remove a friendship, that row’s id. When you file a score before you have an account, the game slug. When
+          you leave a paste unfiled, that you left it. When you leave the create-account screen without a profile,
+          that you left it. When you share a story, that you shared it. We do not store the paste, the share text,
+          the comment, the image, your email, your password, your handle, or a push token.
         </li>
       </ul>
       <p>
@@ -291,7 +321,11 @@ export const Privacy = () => (
       <p>
         Password-reset and email-verification tokens are stored as hashes and expire. Device tokens are removed when
         you sign out of that device or delete the account. Routine backups and operational logs can retain a copy
-        until those backups and logs expire.
+        until those backups and logs expire. We keep measurement rows for 14 months from the time they were recorded,
+        then delete them. We do not keep a separate summary after that. Fourteen months is the longer retention
+        period Google publishes for event data on a standard Google Analytics 4 property; the other published period
+        is 2 months. Deleting the account removes the rows that carry that account number, as described on{' '}
+        <Link to="/account-deletion" className={linkClass}>Account Deletion</Link>.
       </p>
     </Section>
     <Section title="Your choices">
@@ -331,8 +365,8 @@ export const Privacy = () => (
     </Section>
     <Section title="Changes">
       <p>
-        We may update this policy. The date at the top of this page will change. Continued use of the service after
-        the update is posted means you accept the updated policy.
+        We may update this policy. The date at the top of this page will change. If you have an account, we ask you
+        to agree to the updated policy before you continue.
       </p>
     </Section>
     <Section title="Contact">
@@ -373,6 +407,7 @@ export const AccountDeletion = () => (
         <li>Device tokens used for notifications.</li>
         <li>Game requests you filed.</li>
         <li>Your session.</li>
+        <li>Measurement rows that carry your account number: the client id linked to that account, its sessions, and its events.</li>
       </ul>
       <p>
         If an older group still names you as its only member, that group is removed. If other members remain, the
@@ -385,6 +420,7 @@ export const AccountDeletion = () => (
         <li>An Instagram story you already posted. Delete that story in Instagram.</li>
         <li>Copies of a score or a name that another person has saved or screenshotted.</li>
         <li>Routine backups and operational logs, until those copies expire.</li>
+        <li>A measurement row that never received an account number. Those rows are deleted at the end of 14 months.</li>
       </ul>
       <p>
         The account row that points at your portrait is removed. If a portrait file is still in storage and you want

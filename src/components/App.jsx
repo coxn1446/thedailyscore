@@ -13,6 +13,7 @@ import { needsHandle, needsPolicy } from '../helpers/identity';
 import { pathFromIncomingAppUrl, stripOAuthHandoffFromInternalPath } from '../utils/dailyScoreAppUrl';
 import { safeInternalPath } from '../utils/internalPath';
 import { signedOutLoginTarget } from '../helpers/accountDeleted';
+import { noteBackground, noteEntry, sendBeacon, setBeaconUser } from '../helpers/beacon';
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import PolicyAcceptanceDialog from './Auth/PolicyAcceptanceDialog';
 import ContentArea from './Layout/ContentArea';
@@ -59,9 +60,18 @@ const GuestOnlyRoute = ({ children }) => {
 
 const GuestToastHome = () => {
   useEffect(() => {
-    notifyLoginRequired();
+    notifyLoginRequired('sign_in_redirect');
   }, []);
   return <Navigate to="/" replace />;
+};
+
+const SignInRedirect = () => {
+  const location = useLocation();
+  useEffect(() => {
+    sendBeacon({ event: 'gate_hit', gate: 'sign_in_redirect', route: location.pathname });
+  }, [location.pathname]);
+  const target = signedOutLoginTarget(location.pathname, location.search);
+  return <Navigate to={target.to} replace state={target.state || undefined} />;
 };
 
 const ProtectedRoute = ({ children, guest = 'login' }) => {
@@ -73,8 +83,7 @@ const ProtectedRoute = ({ children, guest = 'login' }) => {
   if (isLoading) return <Loading />;
   if (!isAuthenticated) {
     if (guest === 'toast') return <GuestToastHome />;
-    const target = signedOutLoginTarget(location.pathname, location.search);
-    return <Navigate to={target.to} replace state={target.state || undefined} />;
+    return <SignInRedirect />;
   }
   if (needsHandle(user)) return <Navigate to="/register" replace />;
   return children;
@@ -99,6 +108,7 @@ const IndexRoute = () => {
 const App = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useSelector(selectUser);
   const authLoading = useSelector(selectAuthLoading);
   const lastHandledAppUrlRef = useRef(null);
@@ -106,7 +116,18 @@ const App = () => {
   useEffect(() => {
     if (authLoading) return;
     applyNightMode(user ? user.night_mode === true : guestNight());
-  }, [authLoading, user]);
+    setBeaconUser(user);
+    sendBeacon({ event: 'screen_view', route: location.pathname });
+  }, [authLoading, user, location.pathname]);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return undefined;
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') sendBeacon({ event: 'visit_ended' });
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
 
   useEffect(() => onSessionLost(() => {
     dispatch(clearUser());
@@ -142,20 +163,31 @@ const App = () => {
       if (handoffToken) {
         try {
           const nextUser = await completeNativeOAuthSessionHandoff(handoffToken);
-          if (nextUser) dispatch(setUser(nextUser));
-          else dispatch(clearUser());
+          if (nextUser) {
+            dispatch(setUser(nextUser));
+            setBeaconUser(nextUser);
+          } else {
+            dispatch(clearUser());
+            setBeaconUser(null);
+          }
         } catch {
           dispatch(clearUser());
+          setBeaconUser(null);
         }
         try {
           await Browser.close();
         } catch {
           /* Browser may be unavailable in tests */
         }
-        navigate(stripOAuthHandoffFromInternalPath(path), { replace: true });
+        const nextPath = stripOAuthHandoffFromInternalPath(path);
+        noteEntry({ arrival: 'oauth', arrival_path: nextPath });
+        sendBeacon({ event: 'screen_view', route: nextPath });
+        navigate(nextPath, { replace: true });
         return;
       }
 
+      noteEntry({ arrival: 'app_link', arrival_path: path });
+      sendBeacon({ event: 'screen_view', route: path });
       navigate(path, { replace: true });
     };
 
@@ -171,8 +203,13 @@ const App = () => {
         const listener = await CapApp.addListener('appUrlOpen', async ({ url }) => {
           await handleIncomingAppUrl(url);
         });
-        if (removed) listener.remove();
-        else handle = listener;
+        const stateListener = await CapApp.addListener('appStateChange', ({ isActive }) => {
+          if (!isActive) noteBackground();
+        });
+        if (removed) {
+          listener.remove();
+          stateListener.remove();
+        } else handle = { remove: () => { listener.remove(); stateListener.remove(); } };
       } catch {
         /* @capacitor/app unavailable outside native builds */
       }
@@ -195,6 +232,8 @@ const App = () => {
         const listener = await PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
           const path = safeInternalPath(event?.notification?.data?.path);
           if (!path) return;
+          noteEntry({ arrival: 'push', arrival_path: path });
+          sendBeacon({ event: 'screen_view', route: path });
           navigate(path);
         });
         if (removed) listener.remove();

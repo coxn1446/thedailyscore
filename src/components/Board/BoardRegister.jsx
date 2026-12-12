@@ -279,7 +279,7 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
         <GameLogo slug={board?.slug} className="h-8 w-8" />
         <h1 className="min-w-0 font-masthead text-headline-lg text-primary text-balance">{board?.name || 'Board'}</h1>
         {href ? (
-          <a href={href} target="_blank" rel="noreferrer" onClick={openGame} className={playClass}>
+          <a href={href} data-game={board?.slug || ''} target="_blank" rel="noreferrer" onClick={openGame} className={playClass}>
             Play Game
             <PlusMark className="h-4 w-4" />
           </a>

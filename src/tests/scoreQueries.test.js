@@ -10,13 +10,14 @@ const schema = fs.readFileSync(path.join(__dirname, '../../server/db/schema.sql'
 
 describe('score sql', () => {
   test('keeps one row per player, game, and puzzle', () => {
-    for (const source of [schema, migration]) {
-      expect(source).toContain('CREATE TABLE IF NOT EXISTS scores');
-      expect(source).toContain('CREATE TABLE IF NOT EXISTS score_publications');
-      expect(source).toContain('scores_user_game_puzzle_uidx');
-      expect(source).toContain('ON scores (user_id, game_id, puzzle_number)');
-      expect(source).toContain('scores_value_check');
-    }
+    expect(schema).toContain('CREATE TABLE IF NOT EXISTS scores');
+    expect(schema).toContain('CREATE TABLE IF NOT EXISTS score_publications');
+    expect(schema).toContain('scores_user_game_puzzle_category_uidx');
+    expect(schema).toContain('genres JSONB NOT NULL DEFAULT');
+    expect(schema).toContain('scores_user_created_idx');
+    expect(schema).toContain('scores_value_check');
+    expect(migration).toContain('scores_user_game_puzzle_uidx');
+    expect(migration).toContain('ON scores (user_id, game_id, puzzle_number)');
   });
 
   test('ranks a daily board from midnight in the group timezone', () => {
@@ -47,7 +48,11 @@ describe('score sql', () => {
     expect(scoreQueries.listPuzzleBoard).toMatch(/s\.puzzle_number = \$2/);
     expect(scoreQueries.listDestinations).toMatch(/g\.archived = FALSE/);
     expect(scoreQueries.listDestinations).toMatch(/gg\.enabled = TRUE/);
-    expect(scoreQueries.upsertScore).toMatch(/ON CONFLICT \(user_id, game_id, puzzle_number\) DO NOTHING/);
+    expect(scoreQueries.upsertScore).toMatch(/ON CONFLICT \(user_id, game_id, puzzle_number, category\) DO NOTHING/);
+    expect(scoreQueries.upsertScore).toMatch(/\$13::jsonb/);
+    expect(scoreQueries.appendSonglessGenres).toMatch(/SET/);
+    expect(scoreQueries.appendSonglessGenres).not.toMatch(/score =/);
+    expect(scoreQueries.listArchive).toMatch(/LIMIT \$4 OFFSET \$5/);
     expect(scoreQueries.upsertScore).not.toMatch(/DO UPDATE/);
   });
 });

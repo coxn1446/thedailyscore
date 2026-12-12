@@ -335,30 +335,29 @@ describe('score parsers', () => {
     expect(parsePaste('Hivemind #3\n434 / 500 · Forager', { now })).toBeNull();
   });
 
-  test('reads a Noillirk climb and keeps the altitude', () => {
-    const classic = [
-      'Noillirk - 1,922m',
+  test('reads a Noillirk daily climb and keeps the altitude', () => {
+    const daily = parsePaste([
+      'Noillirk daily #75 - 986m',
       'THE LOW CLOUDS',
       '',
-      '⬛🟨⬛⬛🟨⬛🟨',
+      '⬛🟨🟧⬜🟨⬛⬜',
       '',
       'https://noillirkgame.com/noillirk',
-      'Site edition 65e5f0aa · classic',
-    ].join('\n');
-    const parsed = parsePaste(classic, { now });
-    expect(parsed).toMatchObject({
+      'Site edition 65e5f0aa · Daily 2026-12-10',
+    ].join('\n'), { now });
+    expect(daily).toMatchObject({
       slug: 'noillirk',
-      puzzle_number: 20260927,
-      played_on: '2026-09-27',
-      score: 1922,
+      puzzle_number: 75,
+      score: 986,
       guesses: null,
       solved: true,
     });
-    expect(parsed.snippet).toBe('THE LOW CLOUDS\n⬛🟨⬛⬛🟨⬛🟨');
-    expect(parsed.snippet).not.toContain('noillirkgame.com');
-    expect(parsed.snippet).not.toContain('Site edition');
+    expect(daily.played_on).toBeUndefined();
+    expect(daily.snippet).toBe('THE LOW CLOUDS\n⬛🟨🟧⬜🟨⬛⬜');
+    expect(daily.snippet).not.toContain('noillirkgame.com');
+    expect(daily.snippet).not.toContain('Site edition');
 
-    const daily = parsePaste([
+    const perfect = parsePaste([
       'Noillirk daily #54 - 14 km',
       'THE JET STREAM',
       '🟨🟨🟨🟨🟨🟨🟨',
@@ -366,11 +365,21 @@ describe('score parsers', () => {
       'https://noillirkgame.com/noillirk',
       'Site edition 65e5f0aa · Daily 2026-11-19',
     ].join('\n'), { now });
-    expect(daily).toMatchObject({ slug: 'noillirk', puzzle_number: 54, score: 14000 });
-    expect(daily.played_on).toBeUndefined();
-    expect(daily.snippet).toContain('Perfect climb');
+    expect(perfect).toMatchObject({ slug: 'noillirk', puzzle_number: 54, score: 14000 });
+    expect(perfect.snippet).toContain('Perfect climb');
     expect(puzzleDate('noillirk', 1)).toBe('2026-09-27');
     expect(puzzleDate('noillirk', 54)).toBe('2026-11-19');
+    expect(puzzleDate('noillirk', 75)).toBe('2026-12-10');
+    expect(parsePaste([
+      'Noillirk - 69m',
+      'THE VALLEY',
+      '',
+      '🟧⬛⬛⬜🟥⬜🟧',
+      '',
+      'https://noillirkgame.com/noillirk',
+      'Site edition 0e1dbdc9 · classic',
+    ].join('\n'), { now })).toBeNull();
+    expect(parsePaste('Noillirk - 1,922m\nTHE LOW CLOUDS', { now })).toBeNull();
     expect(parsePaste('Noillirk endless - 1,922m\nTHE LOW CLOUDS', { now })).toBeNull();
     expect(parsePaste('Noillirk daily - 1,922m', { now })).toBeNull();
   });

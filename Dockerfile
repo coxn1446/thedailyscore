@@ -7,6 +7,8 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+ARG VITE_ANALYTICS_URL=
+ENV VITE_ANALYTICS_URL=$VITE_ANALYTICS_URL
 RUN npm run build
 
 RUN npm prune --omit=dev && rm -rf src node_modules/.cache

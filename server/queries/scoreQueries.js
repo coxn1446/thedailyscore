@@ -43,9 +43,10 @@ const upsertScore = `
     played_on,
     duration_seconds,
     hints,
-    category
+    category,
+    genres
   )
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13::jsonb)
   ON CONFLICT (user_id, game_id, puzzle_number, category) DO NOTHING
   RETURNING
     score_id,
@@ -58,8 +59,64 @@ const upsertScore = `
     guesses,
     solved,
     category,
+    genres,
     created_at,
     updated_at
+`;
+
+const findSonglessScore = `
+  SELECT
+    score_id,
+    user_id,
+    game_id,
+    puzzle_number,
+    raw_paste,
+    snippet,
+    score,
+    guesses,
+    solved,
+    category,
+    genres,
+    played_on
+  FROM scores
+  WHERE user_id = $1
+    AND game_id = $2
+    AND puzzle_number = $3
+  ORDER BY created_at ASC, score_id ASC
+  LIMIT 1
+`;
+
+const appendSonglessGenres = `
+  UPDATE scores
+  SET
+    genres = $3::jsonb,
+    snippet = $4,
+    category = ''
+  WHERE score_id = $1
+    AND user_id = $2
+  RETURNING
+    score_id,
+    user_id,
+    game_id,
+    puzzle_number,
+    raw_paste,
+    snippet,
+    score,
+    guesses,
+    solved,
+    category,
+    genres,
+    played_on,
+    created_at,
+    updated_at
+`;
+
+const listSonglessScores = `
+  SELECT score_id, played_on, puzzle_number, genres, score, solved
+  FROM scores
+  WHERE user_id = $1
+    AND game_id = $2
+  ORDER BY created_at ASC, score_id ASC
 `;
 
 const listUserGameScores = `
@@ -87,6 +144,14 @@ const setScoreImage = `
   WHERE score_id = $1
     AND user_id = $2
   RETURNING image_url
+`;
+
+const setScoreCaption = `
+  UPDATE scores
+  SET caption = $3
+  WHERE score_id = $1
+    AND user_id = $2
+  RETURNING caption
 `;
 
 // The score day starts at resets_at in the group timezone. Midnight when resets_at is 00:00.
@@ -314,19 +379,34 @@ const listPersonalBests = `
     best.attained_at
   FROM games ga
   LEFT JOIN LATERAL (
-    SELECT s.score, s.guesses, s.updated_at AS attained_at
-    FROM scores s
-    WHERE s.game_id = ga.game_id
-      AND s.user_id = $1
-      AND (
-        (ga.rank_basis = 'score' AND s.score IS NOT NULL)
-        OR (ga.rank_basis = 'guesses' AND s.solved = TRUE AND s.guesses IS NOT NULL)
-      )
+    SELECT picked.score, picked.guesses, picked.attained_at
+    FROM (
+      SELECT
+        CASE
+          WHEN ga.slug = 'songless'
+            AND jsonb_typeof(s.genres) = 'array'
+            AND jsonb_array_length(s.genres) > 0
+            THEN (
+              SELECT MIN((g->>'score')::numeric)
+              FROM jsonb_array_elements(s.genres) g
+            )
+          ELSE s.score
+        END AS score,
+        s.guesses,
+        s.updated_at AS attained_at
+      FROM scores s
+      WHERE s.game_id = ga.game_id
+        AND s.user_id = $1
+        AND (
+          (ga.rank_basis = 'score' AND s.score IS NOT NULL)
+          OR (ga.rank_basis = 'guesses' AND s.solved = TRUE AND s.guesses IS NOT NULL)
+        )
+    ) picked
     ORDER BY
-      CASE WHEN ga.rank_basis = 'score' AND ga.sort_direction = 'lower' THEN s.score END ASC NULLS LAST,
-      CASE WHEN ga.rank_basis = 'score' AND ga.sort_direction <> 'lower' THEN s.score END DESC NULLS LAST,
-      CASE WHEN ga.rank_basis = 'guesses' THEN s.guesses END ASC NULLS LAST,
-      s.updated_at ASC
+      CASE WHEN ga.rank_basis = 'score' AND ga.sort_direction = 'lower' THEN picked.score END ASC NULLS LAST,
+      CASE WHEN ga.rank_basis = 'score' AND ga.sort_direction <> 'lower' THEN picked.score END DESC NULLS LAST,
+      CASE WHEN ga.rank_basis = 'guesses' THEN picked.guesses END ASC NULLS LAST,
+      picked.attained_at ASC
     LIMIT 1
   ) best ON TRUE
   LEFT JOIN user_games ug ON ug.user_id = $1 AND ug.game_id = ga.game_id
@@ -342,6 +422,8 @@ const listArchive = `
     s.solved,
     s.duration_seconds,
     s.hints,
+    s.snippet,
+    s.genres,
     s.played_on,
     s.created_at,
     ga.slug,
@@ -351,7 +433,63 @@ const listArchive = `
   FROM scores s
   JOIN games ga ON ga.game_id = s.game_id
   WHERE s.user_id = $1
-  ORDER BY s.created_at DESC, s.score_id DESC
+    AND ($2::text IS NULL OR ga.slug = $2)
+    AND NOT EXISTS (
+      SELECT 1
+      FROM user_games ug
+      WHERE ug.user_id = s.user_id
+        AND ug.game_id = s.game_id
+        AND ug.enabled = FALSE
+    )
+  ORDER BY
+    CASE WHEN $3 = 'oldest' THEN s.created_at END ASC,
+    CASE WHEN $3 = 'newest' THEN s.created_at END DESC,
+    CASE
+      WHEN $3 = 'best' AND ga.rank_basis = 'guesses' AND s.solved THEN s.guesses
+    END ASC NULLS LAST,
+    CASE
+      WHEN $3 = 'best' AND ga.rank_basis <> 'guesses' AND ga.sort_direction = 'lower' THEN s.score
+    END ASC NULLS LAST,
+    CASE
+      WHEN $3 = 'best' AND ga.rank_basis <> 'guesses' AND ga.sort_direction <> 'lower' THEN s.score
+    END DESC NULLS LAST,
+    CASE
+      WHEN $3 = 'worst' AND ga.rank_basis = 'guesses' AND s.solved THEN s.guesses
+    END DESC NULLS LAST,
+    CASE
+      WHEN $3 = 'worst' AND ga.rank_basis <> 'guesses' AND ga.sort_direction = 'lower' THEN s.score
+    END DESC NULLS LAST,
+    CASE
+      WHEN $3 = 'worst' AND ga.rank_basis <> 'guesses' AND ga.sort_direction <> 'lower' THEN s.score
+    END ASC NULLS LAST,
+    s.score_id DESC
+  LIMIT $4 OFFSET $5
+`;
+
+const listChart = `
+  SELECT
+    s.score_id,
+    s.puzzle_number,
+    s.score,
+    s.guesses,
+    s.solved,
+    s.played_on,
+    s.created_at,
+    ga.slug,
+    ga.name,
+    ga.rank_basis,
+    ga.guess_cap
+  FROM scores s
+  JOIN games ga ON ga.game_id = s.game_id
+  WHERE s.user_id = $1
+    AND NOT EXISTS (
+      SELECT 1
+      FROM user_games ug
+      WHERE ug.user_id = s.user_id
+        AND ug.game_id = s.game_id
+        AND ug.enabled = FALSE
+    )
+  ORDER BY s.played_on ASC, s.score_id ASC
 `;
 
 const listArchivePublications = `
@@ -410,6 +548,7 @@ const listGlobalRows = `
     s.snippet,
     s.hints,
     s.category,
+    s.genres,
     u.handle,
     u.display_name,
     u.portrait_url,
@@ -468,10 +607,14 @@ module.exports = {
   findGameBySlug,
   listDestinations,
   upsertScore,
+  findSonglessScore,
+  appendSonglessGenres,
+  listSonglessScores,
   listUserGameScores,
   deletePublications,
   insertPublication,
   setScoreImage,
+  setScoreCaption,
   listDailyBoard,
   listPuzzleBoard,
   listWeekRows,
@@ -482,6 +625,7 @@ module.exports = {
   countLoggedToday,
   listPersonalBests,
   listArchive,
+  listChart,
   listArchivePublications,
   listShareableGroups,
   findOwnedScore,

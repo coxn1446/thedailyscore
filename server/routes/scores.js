@@ -79,7 +79,7 @@ module.exports = () => {
 
   router.get('/archive', requireAuth, async (req, res, next) => {
     try {
-      const payload = await scoreService.archive(req.user.user_id);
+      const payload = await scoreService.archive(req.user.user_id, req.query || {});
       return res.json(payload);
     } catch (err) {
       return next(err);
@@ -134,14 +134,16 @@ module.exports = () => {
   router.post('/', requireAuth, async (req, res, next) => {
     try {
       const groups = Array.isArray(req.body?.groups) ? req.body.groups : undefined;
-      const payload = await scoreService.confirm(
+      const args = [
         req.user.user_id,
         req.body?.paste,
         new Date(),
         groups,
         req.user.timezone || 'UTC',
-        req.body?.image_url
-      );
+        req.body?.image_url,
+      ];
+      if (typeof req.body?.caption === 'string') args.push({ caption: req.body.caption });
+      const payload = await scoreService.confirm(...args);
       return res.json(payload);
     } catch (err) {
       return next(err);

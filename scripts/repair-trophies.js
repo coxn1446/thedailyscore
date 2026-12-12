@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Recompute Games in a Day from each reader's local filing time, attach
- * Games Played to the score that crossed each threshold, and rebuild
- * podium seals for the current boards. Other trophies stay.
+ * Games Played to the score that crossed each threshold, rebuild
+ * podium seals, and award Full Desk only when at least five games were filed.
+ * Other trophies stay. Run this after the Songless genre merge.
  *
  * Usage:
  *   npm run trophies:repair
@@ -16,7 +17,7 @@ async function main() {
   await initDb();
   const result = await trophyService.repairAwards();
   console.log(
-    `Trophy repair: scores=${result.scores} dayAwards=${result.dayAwards} volume=${result.volume} podium=${result.podium}`
+    `Trophy repair: scores=${result.scores} dayAwards=${result.dayAwards} volume=${result.volume} podium=${result.podium} sweep=${result.sweep}`
   );
 }
 

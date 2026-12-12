@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { needsPolicyAcceptance, postAuthPath } = require('../../server/utils/policyVersions');
+const { CURRENT_PRIVACY_VERSION, CURRENT_TOS_VERSION, needsPolicyAcceptance, postAuthPath } = require('../../server/utils/policyVersions');
 
 describe('policy acceptance gate', () => {
   test('clears stored versions in the migration', () => {
@@ -11,6 +11,12 @@ describe('policy acceptance gate', () => {
     expect(sql).toMatch(/UPDATE users/);
     expect(sql).toMatch(/tos_accepted_version = NULL/);
     expect(sql).toMatch(/privacy_accepted_version = NULL/);
+    const again = fs.readFileSync(
+      path.join(__dirname, '../../server/db/migrations/049_clear_policy_acceptance.sql'),
+      'utf8'
+    );
+    expect(again).toMatch(/tos_accepted_version = NULL/);
+    expect(again).toMatch(/privacy_accepted_version = NULL/);
   });
 
   test('sends a reader who has not accepted the current policies to the agreement page', () => {
@@ -20,6 +26,8 @@ describe('policy acceptance gate', () => {
       needs_tos_acceptance: true,
       needs_privacy_acceptance: true,
     };
+    expect(CURRENT_TOS_VERSION).toBe('2026-12-07');
+    expect(CURRENT_PRIVACY_VERSION).toBe('2026-12-07');
     expect(needsPolicyAcceptance(reader)).toBe(true);
     expect(postAuthPath(reader)).toBe('/');
     expect(postAuthPath({ handle: 'ada', needs_handle: false })).toBe('/');

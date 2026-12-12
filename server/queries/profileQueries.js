@@ -10,11 +10,34 @@ const listStats = `
     COUNT(*)::int AS played,
     COUNT(*) FILTER (WHERE s.solved)::int AS solved_count,
     COUNT(*) FILTER (WHERE NOT s.solved)::int AS gave_up,
-    ROUND(AVG(s.score)::numeric, 1) AS average_score,
+    ROUND(AVG(
+      CASE
+        WHEN ga.slug = 'songless'
+          AND jsonb_typeof(s.genres) = 'array'
+          AND jsonb_array_length(s.genres) > 0
+          THEN (
+            SELECT AVG((g->>'score')::numeric)
+            FROM jsonb_array_elements(s.genres) g
+            WHERE g->>'score' IS NOT NULL
+          )
+        ELSE s.score
+      END
+    )::numeric, 1) AS average_score,
     ROUND(AVG(s.guesses) FILTER (WHERE s.solved)::numeric, 1) AS average_guesses,
     ROUND(AVG(s.duration_seconds) FILTER (WHERE s.solved)::numeric, 0) AS average_duration_seconds,
     ROUND(AVG(s.hints) FILTER (WHERE s.solved)::numeric, 1) AS average_hints,
     CASE
+      WHEN ga.slug = 'songless' THEN MIN(
+        COALESCE(
+          (
+            SELECT MIN((g->>'score')::numeric)
+            FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(s.genres) = 'array' THEN s.genres ELSE '[]'::jsonb END
+            ) g
+          ),
+          s.score
+        )
+      )
       WHEN ga.sort_direction = 'lower' AND ga.rank_basis = 'score' THEN MIN(s.score)
       ELSE MAX(s.score)
     END AS best_score,

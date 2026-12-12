@@ -51,7 +51,7 @@ const PublicProfile = ({ handle }) => {
   const follow = async () => {
     if (!player || pending) return;
     if (!user?.user_id) {
-      notifyLoginRequired();
+      notifyLoginRequired('friend_request');
       return;
     }
     setPending(true);

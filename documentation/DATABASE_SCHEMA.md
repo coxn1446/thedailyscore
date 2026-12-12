@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-06
+Last Updated: 2026-12-09
 
 Local database name: `thedailyscore`.
 
@@ -92,13 +92,13 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Eraly — `higher`, `score`, `daily`, resets `00:00`. The share total out of 700 is the score. Higher wins. #1 is 16 October 2026.
   - Fermi — `lower`, `score`, `daily`, resets `00:00`. The score is the geometric mean of the three multiples, each capped at 1,000×. Lower wins. #1 is 27 July 2026.
   - Hivemind — `higher`, `score`, `daily`, resets `00:00`. The share total out of 1,000 is the score. Higher wins. #1 is 27 October 2026.
-  - Noillirk — `higher`, `score`, `daily`, resets `00:00`. The score is the printed altitude in metres. Higher wins. Daily #1 is 27 September 2026. A Classic climb files on the upload day. Endless is not filed.
+  - Noillirk — `higher`, `score`, `daily`, resets `00:00`. The score is the printed altitude in metres. Higher wins. Daily #1 is 27 September 2026. Classic and Endless are not filed.
   - World Warp — `higher`, `score`, `daily`, resets `00:00`. The score is maps correct out of five. Higher wins. No shared puzzle number; files on the upload day.
   - MedRare — `higher`, `score`, `daily`, resets `00:00`. The depth total is the score. Higher wins. #1 is 28 October 2026.
   - Blird — `lower`, `guesses`, `daily`, `guess_cap` 5, resets `00:00`. Fewer guesses rank higher. A miss counts as 6 in a longer-range average. No shared puzzle number; files on the upload day.
   - Krillion (NYC) — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. #1 is 2 December 2026.
-  - Songless — `lower`, `score`, `daily`, resets `00:00`. Seconds of audio needed; lower wins. Genre lists (Top Hits, Pop, Rock, Hip Hop, EDM) share this slug and filter the board with `?category=` like Redactle’s `?hints=`. A multi-category share files one score per list. Give-up stores 16. #1 is 29 August 2025.
-- **Last Modified**: 2026-12-05
+  - Songless — `lower`, `score`, `daily`, resets `00:00`. Each list stores seconds of audio. The podium sums 0.1s as 1, 0.5s as 2, 2s as 3, 8s as 5, 15s as 7, a give-up as 13, and a missing list as 20. Lower wins. The same total goes to whoever filed more lists, then to whoever filed first. Genre lists (Top Hits, Pop, Rock, Hip Hop, EDM) share this slug. `?category=all` is that total. A genre value ranks that list by seconds. A multi-category share files one score per list on the same row. Give-up stores 16. #1 is 29 August 2025.
+- **Last Modified**: 2026-12-09
 
 ### groups
 
@@ -162,7 +162,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### scores
 
-- **Purpose**: One parsed result per player, game, puzzle, and category. A second paste of that puzzle (and Songless genre) is rejected. An older puzzle number backfills that day. `score` is the points total when the game’s `rank_basis` is `score`. `guesses` is the solve count when `rank_basis` is `guesses`. An unsolved Wordle stores neither number and `solved` is false. It still appears on a group board, as X/6 on a single day and inside the games-played count on a longer range. An unsolved Redactle stores its guess count, time, and hints.
+- **Purpose**: One parsed result per player, game, and puzzle. A second paste of that puzzle is rejected. Songless stores every genre on that row. A later paste may add a genre and does not change a genre already stored. An older puzzle number backfills that day. `score` is the points total when the game’s `rank_basis` is `score`. `guesses` is the solve count when `rank_basis` is `guesses`. An unsolved Wordle stores neither number and `solved` is false. It still appears on a group board, as X/6 on a single day and inside the games-played count on a longer range. An unsolved Redactle stores its guess count, time, and hints.
 - **Columns**:
   - score_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL)
@@ -171,17 +171,20 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - raw_paste (TEXT NOT NULL)
   - snippet (TEXT NOT NULL) — the share grid shown on Home
   - image_url (TEXT) — picture from `POST /api/uploads`. Null when the score has none
+  - caption (TEXT) — optional note on the post, trimmed to 1–280 characters. Null when the score has none
   - score (NUMERIC(12, 2)) — null for guess games. Whole numbers for the points games. Fermi stores the printed multiple, such as 27.6 or 1.94.
   - guesses (INTEGER) — 1–6 when a Wordle is solved; 1–5 when a Blird is solved; the open count for Redactle, including a give-up; null for score games and unsolved Wordle or Blird
   - solved (BOOLEAN NOT NULL DEFAULT TRUE)
   - duration_seconds (INTEGER) — seconds spent. Null when the share does not report a time.
   - hints (INTEGER) — hints used. Null when the share does not report hints. Redactle sums every hint count on the line. `Hints: none` is 0.
-  - category (TEXT NOT NULL DEFAULT '') — empty for every game except Songless. Songless stores `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`. Board default is Top Hits (`?category=top-hits`).
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. A Classic Noillirk climb uses the upload date, and that date as YYYYMMDD is the puzzle number. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
+  - category (TEXT NOT NULL DEFAULT '') — empty. Older Songless rows may still name one genre until `050_songless_genres.sql` folds them.
+  - genres (JSONB NOT NULL DEFAULT `[]`) — Songless only. Each item is `{ category, score, snippet, solved }` for `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`. The board still filters with `?category=`. The row’s `score` stays the first genre filed.
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
-  - scores_user_game_puzzle_category_uidx — unique (user_id, game_id, puzzle_number, category)
+  - scores_user_game_puzzle_category_uidx — unique (user_id, game_id, puzzle_number, category). Songless uses an empty category, so one row per puzzle.
+  - scores_user_created_idx — profile archive, newest first for one player
   - scores_game_puzzle_idx — Wordle board for one puzzle
   - scores_game_updated_idx — daily board by log time
   - scores_created_idx — home feed, newest first
@@ -192,12 +195,14 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - `scores_duration_check` requires null or a non-negative count of seconds
   - `scores_hints_check` requires null or a non-negative count
   - `scores_category_check` allows `''`, `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`
+  - `scores_genres_check` requires `genres` to be a JSON array
+  - `scores_caption_check` requires null, or a trimmed caption of 1–280 characters
   - `scores_value_check` allows a score, a solved guess count, an unsolved row with both null, or an unsolved row that still has a guess count
 - **Foreign Keys**:
   - user_id → users(user_id)
   - game_id → games(game_id)
 - **Triggers**: `scores_set_updated_at` via `set_updated_at()`
-- **Last Modified**: 2026-12-05
+- **Last Modified**: 2026-12-11
 
 ### score_publications
 
@@ -546,6 +551,13 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 - Created `feature_requests`
 - **Last Modified**: 2026-12-05
+
+### 050_songless_genres.sql
+
+- Added `scores.genres` and folded extra Songless genre rows into the earliest score for that puzzle
+- Moved likes, comments, publications, notifications, and trophy sources onto that score
+- Added `scores_user_created_idx`
+- **Last Modified**: 2026-12-08
 
 ### 043_songless_category.sql
 

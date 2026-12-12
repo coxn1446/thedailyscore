@@ -65,12 +65,16 @@ const buildConfig = () => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const connectionDropped = (err) => {
+  const message = String(err?.message || '');
+  return message.includes('Connection terminated') || message.includes('Connection ended unexpectedly');
+};
+
 const initDb = async () => {
   pool = new Pool(buildConfig());
 
   pool.on('error', (err) => {
     console.error('Unexpected database pool error:', err.message);
-    dbHealthy = false;
   });
 
   for (let attempt = 1; attempt <= HEALTH_CHECK_RETRIES; attempt++) {
@@ -93,24 +97,42 @@ const initDb = async () => {
 const getPool = () => pool;
 const isDbHealthy = () => dbHealthy;
 
-const query = (text, params) => {
+const query = async (text, params) => {
   if (!pool) throw new Error('Database pool not initialized');
-  return pool.query(text, params);
+  try {
+    return await pool.query(text, params);
+  } catch (err) {
+    if (!connectionDropped(err)) throw err;
+    console.warn('Database connection dropped. Retrying query.');
+    return pool.query(text, params);
+  }
 };
 
-const withTransaction = async (fn) => {
-  if (!pool) throw new Error('Database pool not initialized');
+const runTransaction = async (fn) => {
   const client = await pool.connect();
+  let started = false;
   try {
     await client.query('BEGIN');
+    started = true;
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (started) await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
+  }
+};
+
+const withTransaction = async (fn) => {
+  if (!pool) throw new Error('Database pool not initialized');
+  try {
+    return await runTransaction(fn);
+  } catch (err) {
+    if (!connectionDropped(err)) throw err;
+    console.warn('Database connection dropped. Retrying transaction.');
+    return runTransaction(fn);
   }
 };
 

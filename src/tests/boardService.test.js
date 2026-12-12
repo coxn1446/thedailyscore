@@ -1,0 +1,92 @@
+jest.mock('../../server/db', () => ({
+  isDbHealthy: jest.fn(() => true),
+  query: jest.fn(),
+}));
+
+jest.mock('../../server/services/friendService', () => ({
+  acceptedIds: jest.fn(async () => []),
+}));
+
+jest.mock('../../server/services/scoreService', () => ({
+  globalBoard: jest.fn(),
+  glancePack: jest.fn(),
+}));
+
+const { query } = require('../../server/db');
+const groupQueries = require('../../server/queries/groupQueries');
+const profileQueries = require('../../server/queries/profileQueries');
+const scoreService = require('../../server/services/scoreService');
+const boardService = require('../../server/services/boardService');
+
+const games = [
+  {
+    game_id: 2,
+    slug: 'krillion',
+    name: 'Krillion',
+    sort_direction: 'higher',
+    rank_basis: 'score',
+    board: 'daily',
+    min_entries: null,
+    guess_cap: null,
+    sort_order: 1,
+  },
+  {
+    game_id: 4,
+    slug: 'wordle',
+    name: 'Wordle',
+    sort_direction: 'lower',
+    rank_basis: 'guesses',
+    board: 'weekly',
+    min_entries: 4,
+    guess_cap: 6,
+    sort_order: 2,
+  },
+];
+
+const standing = (slug) => ({
+  slug,
+  daily_rank: 1,
+  weekly_rank: null,
+  all_time_rank: null,
+  players_today: 4,
+  players_week: 4,
+  players_all: 4,
+  leaders_today: [],
+  leaders_week: [],
+  leaders_all: [],
+  mine_today: null,
+  mine_week: null,
+  mine_all: null,
+});
+
+describe('boardService', () => {
+  beforeEach(() => {
+    query.mockImplementation(async (sql) => {
+      if (sql === groupQueries.listGames) return { rows: games };
+      if (sql === profileQueries.listUserGames) {
+        return { rows: [{ slug: 'wordle', enabled: false, sort_order: 2 }] };
+      }
+      throw new Error(`unexpected sql: ${String(sql).slice(0, 40)}`);
+    });
+    scoreService.globalBoard.mockResolvedValue({
+      standings: () => [standing('krillion'), standing('wordle')],
+      board: (_groupId, game) => ({ slug: game.slug, enabled: game.enabled, entries: [{ rank: 1 }] }),
+    });
+    scoreService.glancePack.mockResolvedValue({
+      main: { standings: () => [standing('krillion'), standing('wordle')] },
+      songlessBoards: {},
+    });
+  });
+
+  test('keeps a turned-off game on the leaderboard', async () => {
+    const user = { user_id: 4, timezone: 'UTC' };
+    const board = await boardService.board(user, { game: 'wordle' });
+    expect(board.games.map((game) => game.slug)).toEqual(['krillion', 'wordle']);
+    expect(board.standings.map((row) => row.slug)).toEqual(['krillion', 'wordle']);
+    expect(board.board).toMatchObject({ slug: 'wordle', entries: [{ rank: 1 }] });
+
+    const glance = await boardService.glance(user);
+    expect(glance.rows.find((row) => row.slug === 'wordle').enabled).toBe(false);
+    expect(glance.rows.find((row) => row.slug === 'krillion').enabled).toBe(true);
+  });
+});

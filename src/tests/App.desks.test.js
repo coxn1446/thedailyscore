@@ -84,6 +84,7 @@ describe('App desks and sign-in', () => {
     expect(await screen.findByTestId('desk-home')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Support' }));
     expect(screen.getByRole('dialog', { name: 'Support' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'How to Play' }));
     expect(screen.getByRole('heading', { name: 'How to Play' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Request A Feature' }));
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
@@ -206,7 +207,7 @@ describe('App desks and sign-in', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Terms and Privacy' });
     expect(dialog).toHaveClass('max-w-sm');
     expect(dialog.parentElement).toHaveClass('items-center', 'justify-center');
-    expect(screen.getByText(/changed on November 16, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/changed on December 7, 2026/)).toBeInTheDocument();
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getByTestId('desk-home')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox'));

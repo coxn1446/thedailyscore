@@ -14,6 +14,7 @@ import {
   formatScore,
 } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
+import { SONGLESS_VIEWS } from '../../helpers/songlessScore';
 
 const SCOPES = [
   { id: 'global', label: 'Global' },
@@ -66,7 +67,7 @@ const Portrait = ({ entry, className = 'h-8 w-8' }) => {
   );
 };
 
-const entryMark = (entry, game) => {
+const entryMark = (entry, game, songlessView) => {
   if (!entry) return '—';
   if (game?.rank_basis === 'guesses') {
     if (entry.layout === 'summary') return formatBestGuesses(entry.best, game.guess_cap);
@@ -81,7 +82,22 @@ const entryMark = (entry, game) => {
     rank_basis: game?.rank_basis,
     guess_cap: game?.guess_cap,
     game,
+    songless_total: game?.slug === 'songless' && songlessView === 'all',
   }) || '—';
+};
+
+const glanceBundle = (row, scope, songlessView) => {
+  if (row.slug === 'songless' && row.boards?.[songlessView]) {
+    const pack = row.boards[songlessView];
+    if (scope === 'friends') {
+      return pack.friends || {
+        leaders: { today: [], week: [], all: [] },
+        mine: { today: null, week: null, all: null },
+      };
+    }
+    return pack.global || scopeBundle(row, scope);
+  }
+  return scopeBundle(row, scope);
 };
 
 const PODIUM_MINE = {
@@ -106,7 +122,8 @@ const scopeBundle = (row, scope) => {
 };
 
 export const GlanceCard = ({ row, period, scope }) => {
-  const bundle = scopeBundle(row, scope);
+  const [songlessView, setSonglessView] = useState('all');
+  const bundle = glanceBundle(row, scope, songlessView);
   const leaders = periodValue(bundle?.leaders, period) || [];
   const mine = periodValue(bundle?.mine, period);
   const best = leaders[0] || null;
@@ -114,7 +131,10 @@ export const GlanceCard = ({ row, period, scope }) => {
   const showYou = Boolean(mine) && !leaders.some((entry) => entry.mine || entry.user_id === mine.user_id);
   const boardHref = `/board?game=${encodeURIComponent(row.slug)}&period=${period}${
     scope === 'friends' ? '&scope=friends' : ''
-  }${row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''}${row.slug === 'songless' ? '&category=top-hits' : ''}`;
+  }${row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''}${
+    row.slug === 'songless' ? `&category=${encodeURIComponent(songlessView)}` : ''
+  }`;
+  const mark = (entry) => entryMark(entry, row, songlessView);
 
   return (
     <article className="flex h-full flex-col border border-border-strong bg-background">
@@ -125,6 +145,21 @@ export const GlanceCard = ({ row, period, scope }) => {
         <GameLogo slug={row.slug} className="h-6 w-6" />
         <span className="font-masthead text-headline-md">{row.name}</span>
       </Link>
+      {row.slug === 'songless' ? (
+        <nav aria-label="Songless category" className="flex flex-wrap gap-space-lg border-b border-border px-space-md">
+          {SONGLESS_VIEWS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={songlessView === item.id}
+              onClick={() => setSonglessView(item.id)}
+              className={tabClass(songlessView === item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      ) : null}
       {best ? (
         best.score_id && best.layout !== 'summary' ? (
           <Link
@@ -139,7 +174,7 @@ export const GlanceCard = ({ row, period, scope }) => {
               {best.mine ? 'You' : nameOf(best)}
             </span>
             <pre className="shrink-0 text-right font-mono text-body-md underline decoration-primary underline-offset-2 whitespace-pre-wrap hover:text-secondary hover:decoration-secondary">
-              {entryMark(best, row)}
+              {mark(best)}
             </pre>
           </Link>
         ) : (
@@ -155,7 +190,7 @@ export const GlanceCard = ({ row, period, scope }) => {
               {best.mine ? 'You' : nameOf(best)}
             </Link>
             <pre className="shrink-0 text-right font-mono text-body-md text-primary whitespace-pre-wrap">
-              {entryMark(best, row)}
+              {mark(best)}
             </pre>
           </div>
         )
@@ -181,7 +216,7 @@ export const GlanceCard = ({ row, period, scope }) => {
                   {entry.mine ? 'You' : nameOf(entry)}
                 </span>
                 <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
-                  {entryMark(entry, row)}
+                  {mark(entry)}
                 </span>
               </Link>
             ) : (
@@ -200,7 +235,7 @@ export const GlanceCard = ({ row, period, scope }) => {
                     {entry.mine ? 'You' : nameOf(entry)}
                   </span>
                 )}
-                <span className="shrink-0 text-right font-mono text-caption text-muted">{entryMark(entry, row)}</span>
+                <span className="shrink-0 text-right font-mono text-caption text-muted">{mark(entry)}</span>
               </div>
             )}
           </li>
@@ -219,7 +254,7 @@ export const GlanceCard = ({ row, period, scope }) => {
                 You
               </span>
               <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
-                {entryMark(mine, row)}
+                {mark(mine)}
               </span>
             </Link>
           ) : (
@@ -237,7 +272,7 @@ export const GlanceCard = ({ row, period, scope }) => {
                 <span className="min-w-0 flex-1 truncate font-sans text-body-md text-primary">You</span>
               )}
               <span className="shrink-0 text-right font-mono text-caption text-muted">
-                {entryMark(mine, row)}
+                {mark(mine)}
               </span>
             </div>
           )}
@@ -284,7 +319,7 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
       fetchBoardGlance()
         .then((data) => {
           if (cancelled || !data) return;
-          const next = data.rows || [];
+          const next = (data.rows || []).filter((row) => row.enabled !== false);
           setRows(user?.user_id ? next : mergeGuestIntoGlance(filterGuestRows(next)));
         })
         .catch((err) => {
@@ -309,7 +344,7 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
   }, [desktop, pinnedSlug, ordered]);
 
   return (
-    <section data-testid="board-glance" className="mt-space-lg border-t-2 border-primary pt-space-md">
+    <section data-testid="board-glance" className="mt-space-lg w-full min-w-0 max-w-full border-t-2 border-primary pt-space-md">
       <div className="flex justify-center bg-inset px-space-md py-space-sm">
         <nav aria-label="Board scope" className="flex gap-space-lg">
           {SCOPES.map((item) => (
@@ -336,7 +371,7 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
         <div
           ref={carouselRef}
           data-testid="board-glance-carousel"
-          className="mt-space-md flex snap-x snap-mandatory gap-space-md overflow-x-auto overscroll-x-contain px-space-md pb-space-sm"
+          className="mt-space-md flex w-full min-w-0 max-w-full snap-x snap-mandatory gap-space-md overflow-x-auto overflow-y-hidden overscroll-x-contain px-space-md pb-space-sm"
         >
           {ordered.map((row) => (
             <div key={row.slug} className="w-4/5 shrink-0 snap-center">

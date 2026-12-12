@@ -46,7 +46,7 @@ const ScoreChart = () => {
         }
         return;
       }
-      Promise.all([fetchArchive(), fetchMyGames().catch(() => ({ games: [] }))])
+      Promise.all([fetchArchive({ view: 'chart' }), fetchMyGames().catch(() => ({ games: [] }))])
         .then(([archive, games]) => {
           if (cancelled) return;
           const enabled = new Set((games.games || []).filter((game) => game.enabled).map((game) => game.slug));

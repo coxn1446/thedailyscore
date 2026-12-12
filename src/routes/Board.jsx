@@ -8,10 +8,11 @@ import BoardRegister from '../components/Board/BoardRegister';
 import Loading from '../components/Loading/Loading';
 import { fetchBoard } from '../helpers/boardHelpers';
 import { mergeGuestIntoBoard } from '../helpers/guestBoard';
-import { guestEnabledSlugs, guestGameOrder } from '../helpers/guestCache';
+import { guestGameOrder } from '../helpers/guestCache';
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import { selectUser } from '../store/auth.reducer';
+import { SONGLESS_VIEWS } from '../helpers/songlessScore';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -34,16 +35,8 @@ const HINTS = [
   { id: 'used', label: 'With hints' },
 ];
 
-const SONGLESS_CATEGORIES = [
-  { id: 'top-hits', label: 'Top Hits' },
-  { id: 'pop', label: 'Pop' },
-  { id: 'rock', label: 'Rock' },
-  { id: 'hip-hop', label: 'Hip Hop' },
-  { id: 'edm', label: 'EDM' },
-];
-
 const songlessCategory = (value) => (
-  SONGLESS_CATEGORIES.some((item) => item.id === value) ? value : 'top-hits'
+  SONGLESS_VIEWS.some((item) => item.id === value) ? value : 'all'
 );
 
 const tabClass = (active) =>
@@ -72,7 +65,7 @@ const Board = () => {
 
   const choose = (key, value) => {
     if (key === 'scope' && value === 'friends' && !user?.user_id) {
-      notifyLoginRequired();
+      notifyLoginRequired('friends_board');
       return;
     }
     const next = new URLSearchParams(searchParams);
@@ -89,7 +82,7 @@ const Board = () => {
         next.delete('hints');
       }
       if (value === 'songless') {
-        if (!next.get('category')) next.set('category', 'top-hits');
+        if (!next.get('category')) next.set('category', 'all');
       } else {
         next.delete('category');
       }
@@ -104,7 +97,7 @@ const Board = () => {
       return undefined;
     }
     if (scope === 'friends' && !user?.user_id) {
-      notifyLoginRequired();
+      notifyLoginRequired('friends_board');
       const next = new URLSearchParams(searchParams);
       next.delete('scope');
       setSearchParams(next, { replace: true });
@@ -127,24 +120,15 @@ const Board = () => {
             setPayload(data);
             return;
           }
-          const enabled = guestEnabledSlugs();
           const rank = new Map(guestGameOrder().map((slug, index) => [slug, index]));
           const byOrder = (list) => [...list].sort(
             (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
           );
-          const filtered = !enabled
-            ? {
-              ...data,
-              games: byOrder(data.games || []),
-              standings: byOrder(data.standings || []),
-            }
-            : {
-              ...data,
-              games: byOrder((data.games || []).filter((game) => enabled.has(game.slug))),
-              standings: byOrder((data.standings || []).filter((row) => enabled.has(row.slug))),
-              board: data.board && enabled.has(data.board.slug) ? data.board : null,
-            };
-          setPayload(mergeGuestIntoBoard(filtered));
+          setPayload(mergeGuestIntoBoard({
+            ...data,
+            games: byOrder(data.games || []),
+            standings: byOrder(data.standings || []),
+          }, undefined, selectedGame === 'songless' ? category : 'all'));
         })
         .catch((err) => {
           if (!cancelled) setLoadError(err.message || 'Could not load the board.');
@@ -169,9 +153,9 @@ const Board = () => {
 
   useEffect(() => {
     if (selectedGame !== 'songless') return undefined;
-    if (SONGLESS_CATEGORIES.some((item) => item.id === searchParams.get('category'))) return undefined;
+    if (SONGLESS_VIEWS.some((item) => item.id === searchParams.get('category'))) return undefined;
     const next = new URLSearchParams(searchParams);
-    next.set('category', 'top-hits');
+    next.set('category', 'all');
     setSearchParams(next, { replace: true });
     return undefined;
   }, [selectedGame, searchParams, setSearchParams]);
@@ -346,7 +330,7 @@ const Board = () => {
         ) : null}
         {selectedGame === 'songless' ? (
           <nav aria-label="Songless category" className="flex flex-wrap gap-space-lg">
-            {SONGLESS_CATEGORIES.map((item) => (
+            {SONGLESS_VIEWS.map((item) => (
               <button
                 key={item.id}
                 type="button"

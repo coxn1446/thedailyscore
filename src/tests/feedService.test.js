@@ -158,6 +158,17 @@ const install = () => {
       comments = comments.filter((row) => !(row.comment_id === commentId && row.user_id === userId));
       return { rows: [] };
     }
+    if (sql === feedQueries.listPlayedSlugs) {
+      const userId = Number(params[0]);
+      const slugs = [...new Set(scores.filter((row) => row.user_id === userId).map((row) => row.slug))];
+      return { rows: slugs.map((slug) => ({ slug })) };
+    }
+    if (sql === scoreQueries.setScoreCaption) {
+      const score = scores.find((row) => row.score_id === Number(params[0]) && row.user_id === Number(params[1]));
+      if (!score) return { rows: [] };
+      score.caption = params[2];
+      return { rows: [{ caption: params[2] }] };
+    }
     if (sql === scoreQueries.setScoreImage) {
       const score = scores.find((row) => row.score_id === Number(params[0]) && row.user_id === Number(params[1]));
       if (!score) return { rows: [] };
@@ -342,6 +353,15 @@ describe('feed service', () => {
     expect(saved.image_url).toContain('/uploads/desk.png');
     const cleared = await feedService.setImage(4, 1, null);
     expect(cleared.image_url).toBeNull();
+    await expect(feedService.setCaption(8, 1, 'sharp')).rejects.toMatchObject({ status: 403, message: 'Not your score' });
+    const captioned = await feedService.setCaption(4, 1, '  sharp  ');
+    expect(captioned.caption).toBe('sharp');
+    expect(scores.find((row) => row.score_id === 1).caption).toBe('sharp');
+    const blank = await feedService.setCaption(4, 1, '   ');
+    expect(blank.caption).toBe('');
+    await expect(feedService.setCaption(4, 1, 'x'.repeat(281))).rejects.toMatchObject({ status: 400, message: 'Caption is too long' });
+    const feed = await feedService.list(4);
+    expect(feed.played).toEqual(['krillion']);
     await expect(feedService.setImage(4, 1, 'https://evil.example/a.png')).rejects.toMatchObject({
       status: 400,
       message: 'Picture is not valid',

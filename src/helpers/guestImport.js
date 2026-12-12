@@ -1,3 +1,4 @@
+import { sendBeacon } from './beacon';
 import { apiJson } from './sessionClient';
 import { saveMyGames, updateProfile } from './profileHelpers';
 import { clearGuest, clearGuestImport, guestPastes, readGuest } from './guestCache';
@@ -22,6 +23,11 @@ export const importGuestIntoAccount = async () => {
     result = await apiJson('/api/scores/import', {
       method: 'POST',
       body: JSON.stringify({ pastes }),
+    });
+    const ids = Array.isArray(result?.score_ids) ? result.score_ids : [];
+    ids.forEach((id) => {
+      const scoreId = Number(id);
+      if (scoreId) sendBeacon({ event: 'score_posted', score_id: scoreId });
     });
   }
   clearGuest();

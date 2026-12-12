@@ -59,7 +59,7 @@ const Home = () => {
   const chooseScope = useCallback(async (next) => {
     if (next === scope || scopePending) return;
     if (next === 'friends' && !user?.user_id) {
-      notifyLoginRequired();
+      notifyLoginRequired('friends_feed');
       return;
     }
     const previous = scope;
@@ -166,17 +166,17 @@ const Home = () => {
   }, [user?.user_id]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-1 flex-col">
-      <div ref={scrollerRef} data-testid="home-scroller" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="mx-auto w-full">
-          <div className="mx-auto w-full lg:max-w-measure">
+    <div className="relative h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden">
+      <div ref={scrollerRef} data-testid="home-scroller" className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain">
+        <div className="mx-auto w-full min-w-0 max-w-full">
+          <div className="mx-auto w-full min-w-0 max-w-full lg:max-w-measure">
             <PasteDesk
               games={games || []}
               onOpenGame={openGame}
             />
           </div>
           <BoardGlance scope={scope} onScopeChange={chooseScope} />
-          <div className="mx-auto w-full lg:max-w-measure">
+          <div className="mx-auto w-full min-w-0 max-w-full lg:max-w-measure">
             <ScoreFeed feedScope={scope === 'friends' ? 'friends' : 'everyone'} />
           </div>
         </div>

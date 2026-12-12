@@ -1,5 +1,6 @@
 import { clientTimezone } from './identity';
 import { guestEnabledSlugs, readGuest } from './guestCache';
+import { songlessTally } from './songlessScore';
 
 const GUEST_USER_ID = 0;
 
@@ -30,6 +31,37 @@ const mondayOn = (iso) => {
   date.setUTCDate(date.getUTCDate() - delta);
   return date.toISOString().slice(0, 10);
 };
+
+const projectSongless = (rows, category = 'all') => rows.flatMap((row) => {
+  if (row?.game?.slug !== 'songless') return [row];
+  const genres = Array.isArray(row.genres) ? row.genres : [];
+  if (!category || category === 'all') {
+    const source = genres.length
+      ? genres
+      : (row.category && row.category !== 'all' ? [{ category: row.category, score: row.score }] : []);
+    const tally = songlessTally(source);
+    return [{
+      ...row,
+      score: tally.points,
+      genres_filed: tally.filed,
+      songless_total: true,
+      category: 'all',
+      snippet: '',
+    }];
+  }
+  if (!genres.length) return [];
+  const genre = genres.find((item) => item.category === category);
+  if (!genre) return [];
+  return [{
+    ...row,
+    score: genre.score,
+    snippet: genre.snippet || row.snippet,
+    category: genre.category,
+    solved: genre.solved !== false,
+    songless_total: false,
+    genres_filed: null,
+  }];
+});
 
 const enabledScores = () => {
   const enabled = guestEnabledSlugs();
@@ -92,15 +124,22 @@ const rerank = (entries, valueOf, direction) => {
   const sorted = [...entries].sort((left, right) => {
     const byValue = compareValues(valueOf(left), valueOf(right), direction);
     if (byValue !== 0) return byValue;
+    const leftFiled = left.genres_filed == null ? null : Number(left.genres_filed);
+    const rightFiled = right.genres_filed == null ? null : Number(right.genres_filed);
+    if (leftFiled != null && rightFiled != null) {
+      if (leftFiled !== rightFiled) return rightFiled - leftFiled;
+      return (Number(left.score_id) || 0) - (Number(right.score_id) || 0);
+    }
     const leftId = Number(left.user_id) || 0;
     const rightId = Number(right.user_id) || 0;
     return leftId - rightId;
   });
+  const strict = sorted.some((entry) => entry.genres_filed != null);
   let rank = 0;
   let previous = null;
   return sorted.map((entry, index) => {
     const value = valueOf(entry);
-    if (index === 0 || compareValues(value, previous, direction) !== 0) {
+    if (strict || index === 0 || compareValues(value, previous, direction) !== 0) {
       rank = index + 1;
       previous = value;
     }
@@ -133,6 +172,8 @@ const dailyEntryFrom = (row, game) => {
     snippet: row.snippet || '',
     puzzle_number: row.puzzle_number ?? null,
     played_on: row.played_on || null,
+    songless_total: row.songless_total === true,
+    genres_filed: row.genres_filed == null ? null : Number(row.genres_filed),
   });
 };
 
@@ -236,9 +277,10 @@ const insertScoreRows = (entries, rows, game) => {
 
 const mineFrom = (entries) => (entries || []).find((entry) => entry.mine) || null;
 
-const mergeBoardGame = (board, scores, today) => {
+const mergeBoardGame = (board, scores, today, category = 'all') => {
   if (!board?.slug) return board;
-  const rows = scores.filter((row) => row.game?.slug === board.slug);
+  const matched = scores.filter((row) => row.game?.slug === board.slug);
+  const rows = board.slug === 'songless' ? projectSongless(matched, category) : matched;
   if (!rows.length) return board;
   const todayRows = rows.filter((row) => row.played_on === today);
   const weekRows = rows.filter((row) => inWeek(row.played_on, today));
@@ -301,12 +343,12 @@ const mergeStanding = (standing, board) => {
   };
 };
 
-export const mergeGuestIntoBoard = (payload, now = new Date()) => {
+export const mergeGuestIntoBoard = (payload, now = new Date(), category = 'all') => {
   if (!payload) return payload;
   const scores = enabledScores();
   if (!scores.length) return payload;
   const today = isoInZone(now, clientTimezone());
-  const board = payload.board ? mergeBoardGame(payload.board, scores, today) : payload.board;
+  const board = payload.board ? mergeBoardGame(payload.board, scores, today, category) : payload.board;
   const standings = Array.isArray(payload.standings)
     ? payload.standings.map((row) => {
       if (board && row.slug === board.slug) return mergeStanding(row, board);
@@ -319,7 +361,7 @@ export const mergeGuestIntoBoard = (payload, now = new Date()) => {
         daily_entries: [],
         weekly_leaderboard: [],
         all_time_leaderboard: [],
-      }, gameScores, today);
+      }, gameScores, today, row.slug === 'songless' ? 'all' : category);
       return mergeStanding(row, stub);
     })
     : payload.standings;
@@ -343,6 +385,8 @@ const presentMine = (entry) => {
     total: entry.total,
     layout: entry.layout,
     snippet: entry.snippet || '',
+    songless_total: entry.songless_total === true,
+    genres_filed: entry.genres_filed == null ? null : Number(entry.genres_filed),
     mine: true,
     local: entry.local === true,
   };
@@ -365,6 +409,8 @@ const presentLeader = (entry) => {
     total: entry.total,
     layout: entry.layout,
     snippet: entry.snippet || '',
+    songless_total: entry.songless_total === true,
+    genres_filed: entry.genres_filed == null ? null : Number(entry.genres_filed),
     mine: entry.mine === true,
     local: entry.local === true,
   };
@@ -396,29 +442,19 @@ const rankPeriodPool = (draft, leaders, gameMeta, kind) => {
   return rerank(pool, valueOf, direction);
 };
 
-const mergeGlanceRow = (row, scores, today) => {
-  const rows = scores.filter((score) => score.game?.slug === row.slug);
-  if (!rows.length) return row;
-  const gameMeta = {
-    slug: row.slug,
-    rank_basis: row.rank_basis,
-    guess_cap: row.guess_cap,
-    sort_direction: row.sort_direction,
-  };
-  const global = row.global || {
-    ranks: row.global_rank,
-    players: row.players,
+const fillGlanceBundle = (bundle, rows, gameMeta, today, rankBasis) => {
+  const base = bundle || {
+    ranks: { today: null, week: null, all: null },
+    players: { today: 0, week: 0, all: 0 },
     leaders: { today: [], week: [], all: [] },
     mine: { today: null, week: null, all: null },
   };
-  const periods = ['today', 'week', 'all'];
-  const leaders = { ...(global.leaders || { today: [], week: [], all: [] }) };
+  const leaders = { ...(base.leaders || { today: [], week: [], all: [] }) };
   const mine = { today: null, week: null, all: null };
-  const ranks = { ...(global.ranks || row.global_rank || {}) };
-  const players = { ...(global.players || row.players || {}) };
-
-  for (const period of periods) {
-    const kind = period === 'today' ? 'today' : period === 'week' && row.rank_basis !== 'guesses' ? 'week-total' : 'all';
+  const ranks = { ...(base.ranks || {}) };
+  const players = { ...(base.players || {}) };
+  for (const period of ['today', 'week', 'all']) {
+    const kind = period === 'today' ? 'today' : period === 'week' && rankBasis !== 'guesses' ? 'week-total' : 'all';
     const draft = glanceMineFor(rows, gameMeta, today, period);
     if (!draft) {
       mine[period] = null;
@@ -429,25 +465,61 @@ const mergeGlanceRow = (row, scores, today) => {
     players[period] = serverPlayers + 1;
     const rankedPool = rankPeriodPool(draft, leaders[period], gameMeta, kind === 'today' ? 'today' : kind);
     const ranked = rankedPool.find((entry) => entry.mine) || null;
-    if (ranked && ranked.rank > 3) {
-      ranked.rank = serverPlayers + 1;
-    }
+    if (ranked && ranked.rank > 3) ranked.rank = serverPlayers + 1;
     mine[period] = presentMine(ranked);
     leaders[period] = rankedPool.slice(0, 3).map(presentLeader);
     ranks[period] = ranked?.rank ?? null;
   }
+  return {
+    ...base,
+    ranks,
+    players,
+    leaders,
+    mine,
+  };
+};
 
+const mergeGlanceRow = (row, scores, today) => {
+  const matched = scores.filter((score) => score.game?.slug === row.slug);
+  if (!matched.length) return row;
+  const gameMeta = {
+    slug: row.slug,
+    rank_basis: row.rank_basis,
+    guess_cap: row.guess_cap,
+    sort_direction: row.sort_direction,
+  };
+  const rowsFor = (category) => (
+    row.slug === 'songless' ? projectSongless(matched, category) : matched
+  );
+  const global = fillGlanceBundle(
+    row.global || {
+      ranks: row.global_rank,
+      players: row.players,
+      leaders: { today: [], week: [], all: [] },
+      mine: { today: null, week: null, all: null },
+    },
+    rowsFor(row.slug === 'songless' ? 'all' : ''),
+    gameMeta,
+    today,
+    row.rank_basis
+  );
+  let boards = row.boards;
+  if (row.slug === 'songless' && boards) {
+    boards = Object.fromEntries(Object.entries(boards).map(([id, pack]) => {
+      const projected = rowsFor(id);
+      if (!projected.length) return [id, pack];
+      return [id, {
+        ...pack,
+        global: fillGlanceBundle(pack?.global, projected, gameMeta, today, row.rank_basis),
+      }];
+    }));
+  }
   return {
     ...row,
-    players,
-    global_rank: ranks,
-    global: {
-      ...global,
-      ranks,
-      players,
-      leaders,
-      mine,
-    },
+    players: global.players,
+    global_rank: global.ranks,
+    global,
+    boards,
   };
 };
 

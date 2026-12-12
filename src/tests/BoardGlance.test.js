@@ -241,6 +241,7 @@ describe('BoardGlance', () => {
     const user = userEvent.setup();
     renderGlance();
     const carousel = await screen.findByTestId('board-glance-carousel');
+    expect(carousel).toHaveClass('w-full', 'min-w-0', 'overflow-x-auto', 'overflow-y-hidden', 'overscroll-x-contain');
     expect(screen.queryByTestId('board-glance-table')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Time period' })).not.toBeInTheDocument();
     const scope = screen.getByRole('navigation', { name: 'Board scope' });
@@ -343,5 +344,90 @@ describe('BoardGlance', () => {
     renderGlance(null);
     const cards = await screen.findByTestId('board-glance-cards');
     expect(within(cards).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/profile');
+  });
+
+  test('switches the Songless card between the podium and a genre', async () => {
+    setDesktop(true);
+    const user = userEvent.setup();
+    const songlessLeaders = (score) => ({
+      ranks: { today: 4, week: null, all: null },
+      players: { today: 2, week: 0, all: 0 },
+      leaders: {
+        today: [leader({
+          user_id: 3,
+          score_id: 30,
+          handle: 'ada',
+          display_name: 'Ada',
+          score,
+          snippet: '',
+          rank: 1,
+        })],
+        week: [],
+        all: [],
+      },
+      mine: { today: null, week: null, all: null },
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            rows: [{
+              slug: 'songless',
+              name: 'Songless',
+              rank_basis: 'score',
+              guess_cap: null,
+              enabled: true,
+              players: { today: 2, week: 0, all: 0 },
+              global_rank: { today: 4, week: null, all: null },
+              global: songlessLeaders(24),
+              friends: null,
+              boards: {
+                all: { global: songlessLeaders(24), friends: null },
+                pop: { global: songlessLeaders(2), friends: null },
+              },
+            }],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    renderGlance();
+    const cards = await screen.findByTestId('board-glance-cards');
+    const card = within(cards).getByRole('article');
+    expect(within(card).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(card).getByRole('link', { name: 'Songless' })).toHaveAttribute(
+      'href',
+      '/board?game=songless&period=today&category=all'
+    );
+    expect(within(card).getByText('24')).toBeInTheDocument();
+
+    await user.click(within(card).getByRole('button', { name: 'Pop' }));
+    expect(within(card).getByRole('button', { name: 'Pop' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(card).getByRole('link', { name: 'Songless' })).toHaveAttribute(
+      'href',
+      '/board?game=songless&period=today&category=pop'
+    );
+    expect(within(card).getByText('2s')).toBeInTheDocument();
+    expect(within(card).queryByText('24')).not.toBeInTheDocument();
+  });
+
+  test('hides a game the reader turned off', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            rows: [{ ...glancePayload.rows[0], slug: 'wordle', name: 'Wordle', enabled: false }],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    renderGlance();
+    expect(await screen.findByText('No games on.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Wordle/ })).not.toBeInTheDocument();
   });
 });

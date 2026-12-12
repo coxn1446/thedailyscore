@@ -261,12 +261,20 @@ const listDayPeers = `
   SELECT
     s.score_id,
     s.user_id,
-    s.score,
+    CASE
+      WHEN ga.slug = 'songless' AND $3 <> 'all' THEN (genre.item->>'score')::numeric
+      ELSE s.score
+    END AS score,
     s.guesses,
     s.solved,
     s.hints,
+    s.genres,
     s.played_on::text AS played_on,
-    s.category,
+    CASE
+      WHEN ga.slug = 'songless' AND $3 <> 'all' THEN genre.item->>'category'
+      WHEN ga.slug = 'songless' THEN 'all'
+      ELSE s.category
+    END AS category,
     ga.slug,
     ga.rank_basis,
     ga.sort_direction,
@@ -274,10 +282,23 @@ const listDayPeers = `
   FROM scores s
   JOIN games ga ON ga.game_id = s.game_id
   JOIN users u ON u.user_id = s.user_id
+  LEFT JOIN LATERAL (
+    SELECT item
+    FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(s.genres) = 'array' THEN s.genres ELSE '[]'::jsonb END
+    ) item
+    WHERE ga.slug = 'songless'
+      AND $3 <> 'all'
+      AND item->>'category' = $3
+  ) genre ON TRUE
   WHERE s.game_id = $1
     AND s.played_on = $2::date
-    AND s.category = $3
     AND u.suspended = FALSE
+    AND (
+      (ga.slug <> 'songless' AND s.category = $3)
+      OR (ga.slug = 'songless' AND $3 = 'all')
+      OR (ga.slug = 'songless' AND $3 <> 'all' AND genre.item IS NOT NULL)
+    )
     AND (
       $4::text IS NULL
       OR ($4 = 'used' AND COALESCE(s.hints, 0) > 0)
@@ -295,8 +316,24 @@ const deletePodiumForDay = `
       OR EXISTS (
         SELECT 1
         FROM scores s
+        JOIN games ga ON ga.game_id = s.game_id
         WHERE s.score_id = ut.source_score_id
-          AND s.category = $3
+          AND (
+            (ga.slug <> 'songless' AND s.category = $3)
+            OR (
+              ga.slug = 'songless'
+              AND (
+                $3 = 'all'
+                OR EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(s.genres) = 'array' THEN s.genres ELSE '[]'::jsonb END
+                  ) g
+                  WHERE g->>'category' = $3
+                )
+              )
+            )
+          )
           AND (
             $4::text IS NULL
             OR ($4 = 'used' AND COALESCE(s.hints, 0) > 0)
@@ -374,6 +411,11 @@ const deleteDayGames = `
   WHERE trophy_id IN ('day_games_bronze', 'day_games_silver', 'day_games_gold', 'polyglot_5')
 `;
 
+const deleteSweep = `
+  DELETE FROM user_trophies
+  WHERE trophy_id = 'daily_sweep'
+`;
+
 const deleteVolume = `
   DELETE FROM user_trophies
   WHERE trophy_id IN (
@@ -418,6 +460,7 @@ const listBackfillScores = `
     s.guesses,
     s.solved,
     s.category,
+    s.genres,
     s.hints,
     s.played_on::text AS played_on,
     s.created_at,
@@ -460,6 +503,7 @@ module.exports = {
   deleteWeekStreak,
   insertDayGame,
   deleteDayGames,
+  deleteSweep,
   deleteVolume,
   listPlayedDays,
   listSlugsOnDay,

@@ -91,6 +91,15 @@ module.exports = () => {
     }
   });
 
+  router.patch('/:scoreId/caption', requireAuth, async (req, res, next) => {
+    try {
+      const payload = await feedService.setCaption(req.user.user_id, scoreIdOf(req.params.scoreId), req.body?.caption);
+      return res.json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.patch('/:scoreId/image', requireAuth, async (req, res, next) => {
     try {
       const payload = await feedService.setImage(req.user.user_id, scoreIdOf(req.params.scoreId), req.body?.image_url);

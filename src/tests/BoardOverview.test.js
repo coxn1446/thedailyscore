@@ -100,4 +100,24 @@ describe('BoardOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Week' }));
     expect(onPeriod).toHaveBeenCalledWith('week');
   });
+
+  test('keeps a game the reader turned off', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            rows: [{ ...glancePayload.rows[0], enabled: false }],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    renderOverview('today');
+    expect(await screen.findByRole('link', { name: 'Wordle' })).toHaveAttribute(
+      'href',
+      '/board?game=wordle&period=today'
+    );
+  });
 });

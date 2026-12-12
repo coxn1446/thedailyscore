@@ -9,6 +9,11 @@ const trophyService = require('../../server/services/trophyService');
 
 let trophies;
 let scores;
+let enabledRows = [
+  { slug: 'map-tap', enabled: true },
+  { slug: 'krillion', enabled: true },
+  { slug: 'wordle', enabled: true },
+];
 
 const games = {
   1: { slug: 'map-tap', name: 'Map Tap' },
@@ -310,24 +315,21 @@ const install = () => {
       return { rows: slugs.map((slug) => ({ slug })) };
     }
     if (sql === trophyQueries.listEnabledSlugs) {
-      return {
-        rows: [
-          { slug: 'map-tap', enabled: true },
-          { slug: 'krillion', enabled: true },
-          { slug: 'wordle', enabled: true },
-        ],
-      };
+      return { rows: enabledRows };
     }
     if (
       sql === trophyQueries.clearAll
       || sql === trophyQueries.deleteDayGames
       || sql === trophyQueries.deleteVolume
+      || sql === trophyQueries.deleteSweep
       || sql === trophyQueries.deleteWeekStreak
     ) {
       if (sql === trophyQueries.deleteDayGames) {
         trophies = trophies.filter((row) => !String(row.trophy_id).startsWith('day_games_') && row.trophy_id !== 'polyglot_5');
       } else if (sql === trophyQueries.deleteWeekStreak) {
         trophies = trophies.filter((row) => row.trophy_id !== 'week_streak_7');
+      } else if (sql === trophyQueries.deleteSweep) {
+        trophies = trophies.filter((row) => row.trophy_id !== 'daily_sweep');
       } else if (sql === trophyQueries.deleteVolume) {
         trophies = trophies.filter((row) => (
           !String(row.trophy_id).startsWith('filed_') && !String(row.trophy_id).startsWith('game_filed_')
@@ -347,6 +349,11 @@ const install = () => {
 beforeEach(() => {
   trophies = [];
   scores = [];
+  enabledRows = [
+    { slug: 'map-tap', enabled: true },
+    { slug: 'krillion', enabled: true },
+    { slug: 'wordle', enabled: true },
+  ];
   install();
 });
 
@@ -649,7 +656,7 @@ describe('trophyService.evaluateAfterScore', () => {
     expect(fifth.map((row) => row.trophy_id)).not.toContain('filed_10');
   });
 
-  test('awards gold for the only hinted Redactle on that board', async () => {
+  test('keeps Redactle podium on the no-hints board and clears a hinted place', async () => {
     scores = [
       {
         user_id: 8,
@@ -670,7 +677,7 @@ describe('trophyService.evaluateAfterScore', () => {
         game_id: 9,
         slug: 'redactle',
         played_on: '2026-12-05',
-        guesses: 40,
+        guesses: 8,
         solved: true,
         hints: 3,
         rank_basis: 'guesses',
@@ -679,7 +686,37 @@ describe('trophyService.evaluateAfterScore', () => {
       },
     ];
     games[9] = { slug: 'redactle', name: 'Redactle' };
-    const awarded = await trophyService.evaluateAfterScore({
+    trophies = [{
+      user_id: 4,
+      trophy_id: 'podium_gold',
+      source_score_id: 2,
+      awarded_at: '2026-12-05T12:00:00.000Z',
+      award_count: 1,
+      game_id: 9,
+      played_on: '2026-12-05',
+    }];
+    const fair = await trophyService.evaluateAfterScore({
+      userId: 8,
+      scoreId: 1,
+      playedOn: '2026-12-05',
+      game: {
+        game_id: 9,
+        slug: 'redactle',
+        name: 'Redactle',
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+      },
+      saved: { score: null, guesses: 20, solved: true, score_id: 1 },
+      historySansCurrent: [],
+      hints: 0,
+      timezone: 'UTC',
+      now: new Date('2026-12-05T18:00:00.000Z'),
+    });
+    expect(fair.map((row) => row.trophy_id)).toContain('podium_gold');
+    expect(trophies.find((row) => row.user_id === 8 && row.trophy_id === 'podium_gold')?.source_score_id).toBe(1);
+    expect(trophies.some((row) => row.user_id === 4 && String(row.trophy_id).startsWith('podium_'))).toBe(false);
+
+    const hinted = await trophyService.evaluateAfterScore({
       userId: 4,
       scoreId: 2,
       playedOn: '2026-12-05',
@@ -687,6 +724,43 @@ describe('trophyService.evaluateAfterScore', () => {
         game_id: 9,
         slug: 'redactle',
         name: 'Redactle',
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+      },
+      saved: { score: null, guesses: 8, solved: true, score_id: 2 },
+      historySansCurrent: [],
+      hints: 3,
+      timezone: 'UTC',
+      now: new Date('2026-12-05T18:00:00.000Z'),
+    });
+    expect(hinted.map((row) => row.trophy_id).some((id) => String(id).startsWith('podium_'))).toBe(false);
+    expect(trophies.find((row) => row.user_id === 8 && row.trophy_id === 'podium_gold')?.source_score_id).toBe(1);
+    expect(trophies.some((row) => row.user_id === 4 && String(row.trophy_id).startsWith('podium_'))).toBe(false);
+  });
+
+  test('awards gold for the only hinted Semantle on that board', async () => {
+    scores = [{
+      user_id: 4,
+      score_id: 2,
+      game_id: 10,
+      slug: 'semantle',
+      played_on: '2026-12-05',
+      guesses: 40,
+      solved: true,
+      hints: 3,
+      rank_basis: 'guesses',
+      sort_direction: 'lower',
+      category: '',
+    }];
+    games[10] = { slug: 'semantle', name: 'Semantle' };
+    const awarded = await trophyService.evaluateAfterScore({
+      userId: 4,
+      scoreId: 2,
+      playedOn: '2026-12-05',
+      game: {
+        game_id: 10,
+        slug: 'semantle',
+        name: 'Semantle',
         rank_basis: 'guesses',
         sort_direction: 'lower',
       },
@@ -789,7 +863,7 @@ describe('trophyService.backfillHistorical', () => {
     expect(trophies.some((row) => row.trophy_id === 'first_filing')).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'new_high_gold' && row.game_id === 1)).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'new_high_gold' && row.game_id === 2)).toBe(true);
-    expect(trophies.some((row) => row.trophy_id === 'daily_sweep')).toBe(true);
+    expect(trophies.some((row) => row.trophy_id === 'daily_sweep')).toBe(false);
     expect(trophies.some((row) => row.trophy_id === 'podium_gold' && row.game_id === 1)).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'day_games_bronze')).toBe(true);
     expect(trophies.some((row) => row.trophy_id === 'day_games_silver')).toBe(false);
@@ -862,6 +936,44 @@ describe('trophyService volume', () => {
     expect(trophies.find((row) => row.trophy_id === 'game_filed_10')?.game_id).toBe(1);
     expect(trophies.find((row) => row.trophy_id === 'game_filed_1' && row.game_id === 2)?.source_score_id).toBe(11);
     expect(result.volume).toBe(5);
+    expect(trophies.some((row) => row.trophy_id === 'daily_sweep')).toBe(false);
+  });
+
+  test('awards Full Desk only after five enabled games are filed that day', async () => {
+    enabledRows = ['map-tap', 'krillion', 'wordle', 'blird', 'fermi'].map((slug) => ({
+      slug,
+      enabled: true,
+    }));
+    const day = '2026-12-06';
+    scores = enabledRows.map((row, index) => ({
+      user_id: 4,
+      score_id: index + 1,
+      game_id: index + 1,
+      slug: row.slug,
+      played_on: day,
+      created_at: `2026-12-06T${String(10 + index).padStart(2, '0')}:00:00.000Z`,
+      score: 10,
+      solved: true,
+      rank_basis: 'score',
+      sort_direction: 'higher',
+    }));
+    const awarded = await trophyService.evaluateAfterScore({
+      userId: 4,
+      scoreId: 5,
+      playedOn: day,
+      game: {
+        game_id: 5,
+        slug: 'fermi',
+        name: 'Fermi',
+        rank_basis: 'score',
+        sort_direction: 'lower',
+      },
+      saved: { score: 10, guesses: null, solved: true, score_id: 5 },
+      historySansCurrent: [],
+      timezone: 'UTC',
+      now: new Date('2026-12-06T18:00:00.000Z'),
+    });
+    expect(awarded.map((row) => row.trophy_id)).toContain('daily_sweep');
   });
 });
 

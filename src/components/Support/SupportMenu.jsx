@@ -61,8 +61,29 @@ const RequestForm = ({
   </KeyboardClearance>
 );
 
+const HowToPlayDialog = ({ onClose }) => (
+  <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-inset px-margin py-space-xl" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="how-to-play-title"
+      className="my-auto w-full max-w-md border border-primary bg-background p-space-lg"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div className="flex items-start justify-between gap-space-md">
+        <h2 id="how-to-play-title" className="font-masthead text-headline-md text-primary">How to Play</h2>
+        <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+          <CloseMark />
+        </button>
+      </div>
+      <HowToPlay />
+    </div>
+  </div>
+);
+
 const SupportDialog = ({ signedIn, onClose }) => {
   const [view, setView] = useState('home');
+  const [howTo, setHowTo] = useState(false);
   const [feature, setFeature] = useState('');
   const [gameName, setGameName] = useState('');
   const [note, setNote] = useState('');
@@ -71,15 +92,20 @@ const SupportDialog = ({ signedIn, onClose }) => {
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape') return;
+      if (howTo) {
+        setHowTo(false);
+        return;
+      }
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [howTo, onClose]);
 
   const openFeature = () => {
     if (!signedIn) {
-      notifyLoginRequired();
+      notifyLoginRequired('feature_request');
       return;
     }
     setView('feature');
@@ -87,7 +113,7 @@ const SupportDialog = ({ signedIn, onClose }) => {
 
   const openGame = () => {
     if (!signedIn) {
-      notifyLoginRequired();
+      notifyLoginRequired('game_request');
       return;
     }
     setView('game');
@@ -124,6 +150,7 @@ const SupportDialog = ({ signedIn, onClose }) => {
   };
 
   return (
+    <>
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-inset px-margin py-space-xl" onClick={onClose}>
       <div
         role="dialog"
@@ -138,17 +165,14 @@ const SupportDialog = ({ signedIn, onClose }) => {
             <CloseMark />
           </button>
         </div>
-        {!filed && view === 'home' ? (
-          <>
-            <h3 className="mt-space-lg font-sans text-kicker uppercase tracking-kicker text-secondary">How to Play</h3>
-            <HowToPlay />
-          </>
-        ) : null}
         {filed ? (
           <p className="mt-space-lg font-sans text-body-md text-primary">Request filed.</p>
         ) : null}
         {!filed && view === 'home' ? (
           <div className="mt-space-lg flex flex-col items-center gap-space-sm">
+            <button type="button" onClick={() => setHowTo(true)} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+              How to Play
+            </button>
             <button type="button" onClick={openFeature} className={`${ruleButtonClass} w-56 justify-center text-center`}>
               Request A Feature
             </button>
@@ -188,6 +212,8 @@ const SupportDialog = ({ signedIn, onClose }) => {
         ) : null}
       </div>
     </div>
+    {howTo ? <HowToPlayDialog onClose={() => setHowTo(false)} /> : null}
+    </>
   );
 };
 

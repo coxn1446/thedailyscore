@@ -528,7 +528,7 @@ describe('Groups', () => {
     expect(within(week).getByText('3/6')).toBeInTheDocument();
     expect(within(week).getByText('4.5')).toBeInTheDocument();
     await user.click(within(week).getByRole('button', { name: 'How this average is calculated' }));
-    expect(within(week).getByRole('tooltip')).toHaveTextContent('miss counts as 7');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('miss counts as 7');
     expect(within(week).queryByText('🟩🟩⬜🟩🟩')).not.toBeInTheDocument();
   });
 
@@ -600,6 +600,6 @@ describe('Groups', () => {
     expect(within(allTime).getByText('40%')).toBeInTheDocument();
     expect(within(allTime).getAllByText('80')).toHaveLength(2);
     await user.click(within(allTime).getAllByRole('button', { name: 'How this average is calculated' })[0]);
-    expect(within(allTime).getByRole('tooltip')).toHaveTextContent('turned on');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('turned on');
   });
 });

@@ -24,6 +24,9 @@ describe('Support', () => {
     const user = userEvent.setup();
     renderSupport(false);
     expect(screen.getByRole('dialog', { name: 'Support' })).toBeInTheDocument();
+    expect(screen.queryByText('Paste your daily game score here')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'How to Play' }));
+    expect(screen.getByRole('dialog', { name: 'How to Play' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'How to Play' })).toBeInTheDocument();
     expect(screen.getByText('Paste your daily game score here')).toBeInTheDocument();
     expect(screen.getByText('What did you play today?')).toBeInTheDocument();
