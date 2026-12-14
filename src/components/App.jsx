@@ -69,7 +69,7 @@ const GuestToastHome = () => {
 const SignInRedirect = () => {
   const location = useLocation();
   useEffect(() => {
-    sendBeacon({ event: 'gate_hit', gate: 'sign_in_redirect', route: location.pathname });
+    sendBeacon({ event: 'element_click', element: 'Gate Hit', gate: 'sign_in_redirect', route: location.pathname });
   }, [location.pathname]);
   const target = signedOutLoginTarget(location.pathname, location.search);
   return <Navigate to={target.to} replace state={target.state || undefined} />;

@@ -71,8 +71,6 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
             <a
               key={game.slug}
               href={game.href}
-              data-track="Open game"
-              data-track-game={game.slug}
               data-game={game.slug}
               target="_blank"
               rel="noreferrer"

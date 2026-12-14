@@ -32,7 +32,7 @@ const Register = () => {
     finished.current = true;
     dispatch(setUser(nextUser));
     setBeaconUser(nextUser);
-    if (nextUser?.handle) sendBeacon({ event: 'profile_created', route: '/register' });
+    if (nextUser?.handle) sendBeacon({ event: 'element_click', element: 'Profile Created', route: '/register' });
     markGuestImport(nextUser?.user_id);
     try {
       await importGuestIntoAccount();

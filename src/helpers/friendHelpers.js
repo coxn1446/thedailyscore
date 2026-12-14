@@ -6,9 +6,17 @@ export const fetchFriends = () => request('/api/friends');
 export const searchFriends = (handle) =>
   request(`/api/friends/search?q=${encodeURIComponent(handle)}`);
 
+const CLICKS = {
+  friend_requested: 'Friend Requested',
+  friend_accepted: 'Friend Accepted',
+};
+
 const noted = (event, friendshipId, data) => {
   const id = Number(data?.friendship_id || friendshipId);
-  sendBeacon({ event, friendship_id: id || undefined });
+  const element = CLICKS[event];
+  sendBeacon(element
+    ? { event: 'element_click', element, friendship_id: id || undefined }
+    : { event, friendship_id: id || undefined });
   return data;
 };
 

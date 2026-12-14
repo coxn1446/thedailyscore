@@ -15,8 +15,9 @@ describe('beacon', () => {
   });
 
   test('a guest payload names the gate and leaves the paste out', () => {
-    const payload = buildPayload({ event: 'gate_hit', gate: 'like', paste: 'Wordle 1 4/6' });
-    expect(payload.event).toBe('gate_hit');
+    const payload = buildPayload({ event: 'element_click', element: 'Gate Hit', gate: 'like', paste: 'Wordle 1 4/6' });
+    expect(payload.event).toBe('element_click');
+    expect(payload.element).toBe('Gate Hit');
     expect(payload.gate).toBe('like');
     expect(payload.paste).toBeUndefined();
     expect(payload.user_id).toBeUndefined();
@@ -26,7 +27,8 @@ describe('beacon', () => {
 
   test('a profile payload carries the account number and not the handle', () => {
     setBeaconUser({ user_id: 4, handle: 'will' });
-    const payload = buildPayload({ event: 'score_posted', score_id: 9 });
+    const payload = buildPayload({ event: 'element_click', element: 'Score Posted', score_id: 9 });
+    expect(payload.element).toBe('Score Posted');
     expect(payload.user_id).toBe(4);
     expect(payload.has_handle).toBe(true);
     expect(payload.handle).toBeUndefined();
@@ -56,14 +58,15 @@ describe('beacon', () => {
   });
 
   test('a visit end and a product action name the event and leave the paste out', () => {
-    ['visit_ended', 'bug_reported', 'game_requested', 'feature_requested', 'games_saved'].forEach((event) => {
+    ['visit_ended', 'bug_reported', 'game_requested', 'feature_requested'].forEach((event) => {
       const payload = buildPayload({ event, paste: 'Wordle 1 4/6' });
       expect(payload.event).toBe(event);
       expect(payload.paste).toBeUndefined();
       expect(payload.client_id).toMatch(/^[0-9a-f-]{36}$/i);
     });
-    const opened = buildPayload({ event: 'game_opened', game_slug: 'wordle', paste: 'Wordle 1 4/6' });
-    expect(opened.event).toBe('game_opened');
+    const opened = buildPayload({ event: 'element_click', element: 'Game Opened', game_slug: 'wordle', paste: 'Wordle 1 4/6' });
+    expect(opened.event).toBe('element_click');
+    expect(opened.element).toBe('Game Opened');
     expect(opened.game_slug).toBe('wordle');
     expect(opened.paste).toBeUndefined();
   });

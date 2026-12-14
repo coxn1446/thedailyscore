@@ -10,7 +10,6 @@ import GamePicker from '../Games/GamePicker';
 import SupportMenu from '../Support/SupportMenu';
 import { markAccountDeleted } from '../../helpers/accountDeleted';
 import { logout } from '../../helpers/authHelpers';
-import { sendBeacon } from '../../helpers/beacon';
 import { ensurePushRegistration } from '../../helpers/pushRegistration';
 import { guestNight, setGuestNight } from '../../helpers/guestCache';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
@@ -129,7 +128,6 @@ export const SettingsDialog = ({
             target="_blank"
             rel="noreferrer"
             data-track="TikTok"
-            onClick={() => sendBeacon({ event: 'tiktok_link' })}
             className={`${ruleButtonClass} w-44 items-center justify-center gap-space-xs`}
           >
             <TikTokMark className="h-4 w-4" />

@@ -11,7 +11,7 @@ export const saveFeedScope = (scope) =>
 export const fetchPost = (scoreId) => request(`/api/feed/${scoreId}`);
 
 export const likeScore = (scoreId) => request(`/api/feed/${scoreId}/like`, { method: 'POST' }).then((data) => {
-  sendBeacon({ event: 'score_liked', score_id: Number(scoreId) });
+  sendBeacon({ event: 'element_click', element: 'Score Liked', score_id: Number(scoreId) });
   return data;
 });
 
@@ -29,7 +29,8 @@ export const postComment = (scoreId, body, imageUrl) =>
   }).then((data) => {
     const commentId = Number(data?.comment?.comment_id);
     sendBeacon({
-      event: 'comment_posted',
+      event: 'element_click',
+      element: 'Comment Posted',
       score_id: Number(scoreId),
       comment_id: commentId || undefined,
     });

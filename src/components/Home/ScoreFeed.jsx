@@ -546,7 +546,8 @@ const ScoreCaption = ({ post, mine, played, onChange, editing = false, onEditing
           setRevealed(true);
           const scoreId = Number(post.score_id);
           sendBeacon({
-            event: 'caption_unblurred',
+            event: 'element_click',
+            element: 'Caption Unblurred',
             score_id: Number.isInteger(scoreId) && scoreId > 0 ? scoreId : undefined,
             game_slug: post.game?.slug || undefined,
           });

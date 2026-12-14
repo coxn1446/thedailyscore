@@ -72,7 +72,7 @@ const GamePicker = ({ onClose, onSaved }) => {
       setGames(saved.games || next);
       onSaved?.();
       window.dispatchEvent(new Event('ds:games'));
-      sendBeacon({ event: 'games_saved' });
+      sendBeacon({ event: 'element_click', element: 'Games Saved' });
       setPending(false);
       return;
     }
@@ -81,7 +81,7 @@ const GamePicker = ({ onClose, onSaved }) => {
       setGames(saved.games || next);
       onSaved?.();
       window.dispatchEvent(new Event('ds:games'));
-      sendBeacon({ event: 'games_saved' });
+      sendBeacon({ event: 'element_click', element: 'Games Saved' });
     } catch (err) {
       setGames(previous);
       const message = err.message || 'Could not save games.';

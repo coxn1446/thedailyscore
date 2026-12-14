@@ -27,7 +27,7 @@ export const importGuestIntoAccount = async () => {
     const ids = Array.isArray(result?.score_ids) ? result.score_ids : [];
     ids.forEach((id) => {
       const scoreId = Number(id);
-      if (scoreId) sendBeacon({ event: 'score_posted', score_id: scoreId });
+      if (scoreId) sendBeacon({ event: 'element_click', element: 'Score Posted', score_id: scoreId });
     });
   }
   clearGuest();

@@ -118,10 +118,10 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
       if (signedIn && !saved?.updated) {
         const scoreId = Number(saved?.score_id);
         const slug = saved?.game?.slug || data?.game?.slug || '';
-        if (scoreId) sendBeacon({ event: 'score_posted', score_id: scoreId, game_slug: slug || undefined, route: '/' });
+        if (scoreId) sendBeacon({ event: 'element_click', element: 'Score Posted', score_id: scoreId, game_slug: slug || undefined, route: '/' });
       } else if (!signedIn && !saved?.updated) {
         const slug = data?.game?.slug || saved?.game?.slug || '';
-        sendBeacon({ event: 'guest_score_filed', game_slug: slug || undefined, route: '/' });
+        sendBeacon({ event: 'element_click', element: 'Guest Score Filled', game_slug: slug || undefined, route: '/' });
       }
       const personal = saved?.personal || {};
       const ranked = signedIn && saved?.global_rank != null;
@@ -160,7 +160,8 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
       if (abandonRef.current || filedRef.current || !pasteRef.current.trim()) return;
       abandonRef.current = true;
       sendBeacon({
-        event: 'paste_abandoned',
+        event: 'element_click',
+        element: 'Paste Abandoned',
         route: '/',
         game_slug: previewRef.current?.game?.slug || undefined,
       });

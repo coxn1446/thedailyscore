@@ -152,7 +152,7 @@ export const fetchArchive = ({ game, sort, offset, limit, view } = {}) => {
 };
 
 export const deleteScore = (scoreId) => request(`/api/scores/${scoreId}`, { method: 'DELETE' }).then((data) => {
-  sendBeacon({ event: 'score_deleted', score_id: Number(scoreId) });
+  sendBeacon({ event: 'element_click', element: 'Score Deleted', score_id: Number(scoreId) });
   return data;
 });
 
