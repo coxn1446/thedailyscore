@@ -14,6 +14,7 @@ import { pathFromIncomingAppUrl, stripOAuthHandoffFromInternalPath } from '../ut
 import { safeInternalPath } from '../utils/internalPath';
 import { signedOutLoginTarget } from '../helpers/accountDeleted';
 import { noteBackground, noteEntry, sendBeacon, setBeaconUser } from '../helpers/beacon';
+import { bindElementTracker, noteTrackerRoute } from '../helpers/elementTracker';
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import PolicyAcceptanceDialog from './Auth/PolicyAcceptanceDialog';
 import ContentArea from './Layout/ContentArea';
@@ -112,6 +113,12 @@ const App = () => {
   const user = useSelector(selectUser);
   const authLoading = useSelector(selectAuthLoading);
   const lastHandledAppUrlRef = useRef(null);
+
+  useEffect(() => bindElementTracker(), []);
+
+  useEffect(() => {
+    noteTrackerRoute(location.pathname);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (authLoading) return;

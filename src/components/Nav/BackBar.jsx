@@ -188,6 +188,7 @@ const BackBar = ({
   const button = (
     <button
       type="button"
+      data-track="Back"
       onClick={dismissSheet}
       className="block w-full py-space-sm text-left font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
     >

@@ -2,16 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import PublishForm from './PublishForm';
 import CopyModal from './CopyModal';
-import GameLogo from '../Brand/GameLogo';
 import { CheckMark, CopyMark } from '../Brand/Marks';
 import GameMenu from './GameMenu';
+import { MastheadSlot } from '../Layout/MastheadSlot';
+import { fieldClass, labelClass } from '../Auth/AuthPageLayout';
 import { sendBeacon } from '../../helpers/beacon';
 import { fileGuestScore, guestTodayPayload } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
-import { SCORE_POSTED, fetchTodayScores, formatResult, postScore, previewScore } from '../../helpers/scoreHelpers';
+import { SCORE_POSTED, fetchTodayScores, postScore, previewScore } from '../../helpers/scoreHelpers';
 import { selectIsAuthenticated } from '../../store/auth.reducer';
 import { reportBug } from '../../helpers/bugHelpers';
 
@@ -28,22 +28,6 @@ const savedPaste = () => {
   }
 };
 
-const ResultBlock = ({ result }) => (
-  <div>
-    <p className="flex items-center gap-space-sm font-sans text-kicker uppercase tracking-kicker text-secondary">
-      <GameLogo slug={result.game?.slug} />
-      {result.game.name}
-    </p>
-    <p className="mt-space-xs font-mono text-caption text-muted">#{result.puzzle_number}</p>
-    <p className="mt-space-sm font-mono text-headline-md text-primary">{formatResult(result)}</p>
-    {result.snippet ? (
-      <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap border border-border bg-inset p-space-sm font-mono text-caption text-primary">
-        {result.snippet}
-      </pre>
-    ) : null}
-  </div>
-);
-
 const PasteError = ({ message, signedIn, onReport }) => {
   if (!message) return null;
   if (message === 'Unrecognized result') {
@@ -51,16 +35,16 @@ const PasteError = ({ message, signedIn, onReport }) => {
       <p role="alert" className="mt-space-sm font-sans text-body-md text-error">
         Game not recognized.{' '}
         {signedIn ? (
-          <Link to="/request-game" className={linkClass}>
+          <Link to="/request-game" data-track="Request a game" className={linkClass}>
             Submit a request for a new game?
           </Link>
         ) : (
-          <button type="button" onClick={() => notifyLoginRequired('game_request')} className={linkClass}>
+          <button type="button" data-track="Request a game" onClick={() => notifyLoginRequired('game_request')} className={linkClass}>
             Submit a request for a new game?
           </button>
         )}
         {' '}
-        <button type="button" onClick={signedIn ? onReport : () => notifyLoginRequired('bug_report')} className={linkClass}>
+        <button type="button" data-track="Report a bug" onClick={signedIn ? onReport : () => notifyLoginRequired('bug_report')} className={linkClass}>
           Report a bug
         </button>
       </p>
@@ -80,9 +64,7 @@ const rowButtonClass = (ready) =>
 
 const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   const signedIn = useSelector(selectIsAuthenticated);
-  const [phase, setPhase] = useState('empty');
   const [paste, setPaste] = useState(savedPaste);
-  const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
@@ -94,9 +76,9 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   const filedRef = useRef(false);
   const abandonRef = useRef(false);
   const pasteRef = useRef(paste);
-  const previewRef = useRef(preview);
+  const previewRef = useRef(null);
+  const captionRef = useRef(null);
   pasteRef.current = paste;
-  previewRef.current = preview;
   const scores = Array.isArray(today?.scores) ? today.scores : [];
 
   const rememberToday = (data) => {
@@ -115,40 +97,30 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     });
   };
 
-  const submit = async () => {
-    if (pending || !paste.trim()) return;
-    setPending(true);
-    setError('');
-    try {
-      const data = await previewScore(paste, clientTimezone());
-      setPreview(data);
-      setPhase('preview');
-    } catch (err) {
-      setPreview(null);
-      setPhase('empty');
-      setError(err.message || 'Unrecognized result');
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const confirm = async () => {
+  const post = async () => {
     if (pending) return;
+    const raw = pasteRef.current;
+    if (!raw.trim()) {
+      toast.error('Paste a result.');
+      return;
+    }
+    const note = caption.trim();
     setPending(true);
     setError('');
     try {
-      const note = caption.trim();
+      const data = await previewScore(raw, clientTimezone());
+      previewRef.current = data;
       const saved = signedIn
-        ? await postScore(paste, [], undefined, note)
-        : fileGuestScore(paste, preview, new Date(), note);
+        ? await postScore(raw, [], undefined, note)
+        : fileGuestScore(raw, data, new Date(), note);
       filedRef.current = true;
       const filed = Array.isArray(saved?.results) && saved.results.length ? saved.results : [saved];
       if (signedIn && !saved?.updated) {
         const scoreId = Number(saved?.score_id);
-        const slug = saved?.game?.slug || preview?.game?.slug || '';
+        const slug = saved?.game?.slug || data?.game?.slug || '';
         if (scoreId) sendBeacon({ event: 'score_posted', score_id: scoreId, game_slug: slug || undefined, route: '/' });
       } else if (!signedIn && !saved?.updated) {
-        const slug = preview?.game?.slug || saved?.game?.slug || '';
+        const slug = data?.game?.slug || saved?.game?.slug || '';
         sendBeacon({ event: 'guest_score_filed', game_slug: slug || undefined, route: '/' });
       }
       const personal = saved?.personal || {};
@@ -160,15 +132,14 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
       setPaste('');
       setCaption('');
       setCaptionOpen(false);
-      setPreview(null);
-      setPhase('empty');
+      previewRef.current = null;
       if (signedIn && saved?.global_rank != null) toast.success(`Rank ${saved.global_rank}`);
       const unlocked = Array.isArray(saved?.trophies_awarded) ? saved.trophies_awarded : [];
       unlocked.forEach((trophy) => {
         if (trophy?.title) toast.success(`Trophy: ${trophy.title}.`);
       });
       filed.forEach((row) => {
-        const slug = row?.slug || row?.game?.slug || preview?.game?.slug || '';
+        const slug = row?.slug || row?.game?.slug || data?.game?.slug || '';
         if (slug) window.dispatchEvent(new CustomEvent(SCORE_POSTED, { detail: { slug } }));
       });
       if (onPosted) onPosted(saved);
@@ -181,8 +152,7 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
 
   actionRef.current = () => {
     if (pending) return;
-    if (phase === 'preview') confirm();
-    else submit();
+    post();
   };
 
   useEffect(() => {
@@ -231,11 +201,6 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const edit = () => {
-    setPhase('empty');
-    setError('');
-  };
-
   const report = async () => {
     if (pending) return;
     setPending(true);
@@ -249,8 +214,9 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     }
   };
 
+  const hasPaste = paste.trim().length > 0;
   const canCopy = scores.length > 0 && !pending;
-  const canSubmit = paste.trim().length > 0 && !pending;
+  const canPost = hasPaste && !pending;
 
   const openCopy = () => {
     if (pending) return;
@@ -261,98 +227,108 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
     setCopyOpen(true);
   };
 
+  const openCaption = () => {
+    if (pending) return;
+    setCaptionOpen(true);
+    captionRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (captionOpen) captionRef.current?.focus();
+  }, [captionOpen]);
+
   return (
     <section data-testid="desk-home" className="w-full animate-fade-up lg:max-w-measure">
-      <h1 className="font-masthead text-headline-xl-mobile text-primary text-balance md:text-headline-lg">
-        What did you play today?
-      </h1>
-      {phase === 'empty' ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <div className="mt-space-md border border-border-strong bg-background focus-within:border-primary">
-            <textarea
-              id="result-paste"
-              aria-label="Result"
-              value={paste}
-              onChange={(event) => {
-                setPaste(event.target.value);
-                if (error) setError('');
-              }}
-              spellCheck={false}
-              autoCapitalize="off"
-              rows={3}
-              placeholder="copy and paste your score from any daily game here."
-              className="w-full resize-none bg-background px-space-sm pt-space-sm font-mono text-base text-primary outline-none"
-            />
-            <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm">
-              <GameMenu
-                games={games}
-                filedSlugs={filedSlugs}
-                onOpen={onOpenGame || (() => {})}
-                buttonClassName={rowButtonClass(true)}
+      <div className="flex items-center justify-between gap-space-sm">
+        <h1 className="min-w-0 font-masthead text-headline-xl-mobile text-primary text-balance md:text-headline-lg">
+          What did you play today?
+        </h1>
+        <MastheadSlot />
+      </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          post();
+        }}
+      >
+        <div className="mt-space-md border border-border-strong bg-background focus-within:border-primary">
+          <textarea
+            id="result-paste"
+            aria-label="Result"
+            value={paste}
+            onChange={(event) => {
+              const next = event.target.value;
+              setPaste(next);
+              if (!next.trim()) {
+                setCaption('');
+                setCaptionOpen(false);
+              }
+              if (error) setError('');
+            }}
+            spellCheck={false}
+            autoCapitalize="off"
+            rows={3}
+            placeholder="copy and paste your score from any daily game here."
+            className="w-full resize-none bg-background px-space-sm pt-space-sm font-mono text-base text-primary outline-none"
+          />
+          {hasPaste && captionOpen ? (
+            <div className="border-t border-border px-space-sm py-space-sm">
+              <label htmlFor="score-caption" className={labelClass}>Caption</label>
+              <textarea
+                ref={captionRef}
+                id="score-caption"
+                value={caption}
+                onChange={(event) => setCaption(event.target.value)}
+                maxLength={280}
+                rows={2}
+                className={`${fieldClass} font-sans`}
               />
+            </div>
+          ) : null}
+          <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm">
+            <GameMenu
+              games={games}
+              filedSlugs={filedSlugs}
+              onOpen={onOpenGame || (() => {})}
+              buttonClassName={rowButtonClass(true)}
+            />
+            {hasPaste ? (
               <button
                 type="button"
+                data-track="Add caption"
+                onClick={openCaption}
+                className={`${rowButtonClass(!pending)} min-w-0 flex-1 whitespace-normal text-center`}
+              >
+                <span className="min-w-0">Add caption</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-track="Copy"
                 onClick={openCopy}
                 className={`${rowButtonClass(canCopy)} min-w-0 flex-1`}
               >
                 Copy
                 <CopyMark className="h-4 w-4" />
               </button>
-              <button
-                type="submit"
-                onClick={(event) => {
-                  if (canSubmit || pending) return;
-                  event.preventDefault();
-                  toast.error('Paste a result.');
-                }}
-                className={`${rowButtonClass(canSubmit)} min-w-0 flex-1`}
-              >
-                Submit
-                <CheckMark className="h-4 w-4" />
-              </button>
-            </div>
+            )}
+            <button
+              type="submit"
+              data-track="Post"
+              onClick={(event) => {
+                if (canPost || pending) return;
+                event.preventDefault();
+                toast.error('Paste a result.');
+              }}
+              className={`${rowButtonClass(canPost)} min-w-0 flex-1`}
+            >
+              Post
+              <CheckMark className="h-4 w-4" />
+            </button>
           </div>
-          <PasteError message={error} signedIn={signedIn} onReport={report} />
-        </form>
-      ) : null}
-
-      {phase === 'preview' && preview ? (
-        <form
-          className="mt-space-md"
-          onSubmit={(event) => {
-            event.preventDefault();
-            confirm();
-          }}
-        >
-          <div className="border border-border-strong bg-background">
-            <div className="space-y-space-md px-space-sm pt-space-sm">
-              {(Array.isArray(preview.results) && preview.results.length
-                ? preview.results
-                : [preview]
-              ).map((result) => (
-                <ResultBlock
-                  key={`${result.game?.slug || result.slug}-${result.puzzle_number}`}
-                  result={result}
-                />
-              ))}
-            </div>
-            <PublishForm
-              pending={pending}
-              error={error}
-              onEdit={edit}
-              caption={caption}
-              onCaption={setCaption}
-              captionOpen={captionOpen}
-              onAddCaption={() => setCaptionOpen(true)}
-            />
-          </div>
-        </form>
-      ) : null}
+        </div>
+        <PasteError message={error} signedIn={signedIn} onReport={report} />
+      </form>
       {copyOpen ? (
         <CopyModal on={today?.on || ''} scores={scores} onClose={() => setCopyOpen(false)} />
       ) : null}

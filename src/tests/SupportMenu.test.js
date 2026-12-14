@@ -33,7 +33,8 @@ describe('Support', () => {
     expect(screen.getByText('Opens a modal with links to games')).toBeInTheDocument();
     expect(screen.getByText('Copies the scores you select')).toBeInTheDocument();
     expect(screen.getByText('Shares your Daily Score to Instagram')).toBeInTheDocument();
-    expect(screen.getByText('Submit your score after pasting it from a daily game')).toBeInTheDocument();
+    expect(screen.getByText('Replaces Copy once a score is pasted')).toBeInTheDocument();
+    expect(screen.getByText('Posts your score')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Request A Feature' }));
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.queryByLabelText('Feature')).not.toBeInTheDocument();

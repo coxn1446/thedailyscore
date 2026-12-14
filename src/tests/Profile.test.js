@@ -124,15 +124,14 @@ describe('Profile bests', () => {
   });
 
   test('shows one stats grid for each game', async () => {
-    const user = userEvent.setup();
     renderProfile();
     expect(await screen.findByText('230')).toBeInTheDocument();
     expect(screen.getByText('2/6')).toBeInTheDocument();
     expect(screen.getByText('35')).toBeInTheDocument();
     expect(screen.getByText('55.5')).toBeInTheDocument();
-    expect(screen.queryByText('5m19s · 2 hints · 1 give-up')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Score details' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent('5m19s · 2 hints · 1 give-up');
+    expect(screen.getByText('5m19s · 2 hints · 1 give-up')).toBeInTheDocument();
+    expect(screen.getAllByText('Guesses').length).toBeGreaterThan(0);
+    expect(screen.getByText('Points')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Best Score')).toBeInTheDocument();
     expect(screen.getByText('Average Score')).toBeInTheDocument();
@@ -140,7 +139,6 @@ describe('Profile bests', () => {
     expect(screen.queryByText('Day')).not.toBeInTheDocument();
     expect(screen.queryByText('Profile desk')).not.toBeInTheDocument();
     expect(screen.getByText('Krillion')).toBeInTheDocument();
-    expect(screen.queryByText(/points/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Unarchive' })).not.toBeInTheDocument();
   });
 
@@ -265,7 +263,7 @@ describe('Profile bests', () => {
     expect(screen.queryByText('Notices')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
-    expect(screen.getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/support');
+    expect(screen.queryByRole('link', { name: 'Support' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     const handle = screen.getByLabelText('Handle');
     await user.clear(handle);

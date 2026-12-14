@@ -1,10 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import GameLogo from '../Brand/GameLogo';
 import { guestArchiveRows, guestEnabledSlugs, guestGameOrder } from '../../helpers/guestCache';
 import { SCORE_POSTED, fetchArchive } from '../../helpers/scoreHelpers';
 import { fetchMyGames } from '../../helpers/profileHelpers';
-import { buildScoreLines, orderSeries } from '../../helpers/scoreChart';
+import { buildScoreLines, chartDay, inChartSpan, orderSeries } from '../../helpers/scoreChart';
 import { selectUser } from '../../store/auth.reducer';
 
 const SERIES = {
@@ -25,10 +25,12 @@ const PAD_X = 28;
 const PAD_TOP = 16;
 const PAD_BOTTOM = 28;
 
-const ScoreChart = () => {
+const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   const user = useSelector(selectUser);
-  const [chart, setChart] = useState(null);
+  const [rows, setRows] = useState(null);
+  const [order, setOrder] = useState([]);
   const [hidden, setHidden] = useState(() => new Set());
+  const [focus, setFocus] = useState(null);
   const [active, setActive] = useState(null);
   const [tip, setTip] = useState(null);
   const nameRef = useRef(null);
@@ -41,8 +43,8 @@ const ScoreChart = () => {
         const enabled = guestEnabledSlugs();
         const scores = guestArchiveRows().filter((row) => !enabled || enabled.has(row.game?.slug));
         if (!cancelled) {
-          const built = buildScoreLines(scores);
-          setChart({ ...built, series: orderSeries(built.series, guestGameOrder()) });
+          setRows(scores);
+          setOrder(guestGameOrder());
         }
         return;
       }
@@ -51,12 +53,14 @@ const ScoreChart = () => {
           if (cancelled) return;
           const enabled = new Set((games.games || []).filter((game) => game.enabled).map((game) => game.slug));
           const scores = (archive.scores || []).filter((row) => !enabled.size || enabled.has(row.game?.slug));
-          const built = buildScoreLines(scores);
-          const order = (games.games || []).map((game) => game.slug);
-          setChart({ ...built, series: orderSeries(built.series, order) });
+          setRows(scores);
+          setOrder((games.games || []).map((game) => game.slug));
         })
         .catch(() => {
-          if (!cancelled) setChart({ series: [], start: '', end: '' });
+          if (!cancelled) {
+            setRows([]);
+            setOrder([]);
+          }
         });
     };
     load();
@@ -66,6 +70,13 @@ const ScoreChart = () => {
       window.removeEventListener(SCORE_POSTED, load);
     };
   }, [user?.user_id]);
+
+  const chart = useMemo(() => {
+    if (!rows) return null;
+    const scores = rows.filter((row) => inChartSpan(chartDay(row), span, timeZone));
+    const built = buildScoreLines(scores);
+    return { ...built, series: orderSeries(built.series, order) };
+  }, [rows, order, span, timeZone]);
 
   useLayoutEffect(() => {
     if (!active || !nameRef.current || !detailRef.current || !chart) {
@@ -120,8 +131,14 @@ const ScoreChart = () => {
             const { cx, cy } = pointAt(point);
             return `${cx},${cy}`;
           }).join(' ');
+          const dimmed = focus && focus !== series.slug;
           return (
-            <g key={series.slug}>
+            <g
+              key={series.slug}
+              className={dimmed ? 'opacity-20' : undefined}
+              onMouseEnter={() => setFocus(series.slug)}
+              onMouseLeave={() => setFocus(null)}
+            >
               {series.points.length > 1 ? (
                 <polyline
                   points={line}
@@ -171,6 +188,7 @@ const ScoreChart = () => {
               <button
                 type="button"
                 aria-pressed={shown}
+                data-track={`Chart · ${series.name}`}
                 onClick={() => {
                   setHidden((current) => {
                     const next = new Set(current);
@@ -180,9 +198,11 @@ const ScoreChart = () => {
                   });
                   setActive((point) => (point?.name === series.name ? null : point));
                 }}
+                onMouseEnter={() => setFocus(series.slug)}
+                onMouseLeave={() => setFocus(null)}
                 className={`chart-pill inline-flex items-center gap-space-xs whitespace-nowrap border px-space-sm py-space-xs font-sans text-caption ${
                   shown ? 'border-primary bg-inset text-primary' : 'border-border bg-background text-muted'
-                }`}
+                } ${focus && focus !== series.slug ? 'opacity-20' : ''}`}
               >
                 <GameLogo slug={series.slug} className="h-4 w-4" />
                 {series.name}

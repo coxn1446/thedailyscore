@@ -35,18 +35,21 @@ const HowToPlay = () => (
         <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm text-primary">
           <span className={`${sampleButton} min-w-0 flex-1`}>Play<PlusMark className="h-4 w-4" /></span>
           <span className={`${quietButton} min-w-0 flex-1`}>Copy<CopyMark className="h-4 w-4" /></span>
-          <span className={`${sampleButton} min-w-0 flex-1`}>Submit<CheckMark className="h-4 w-4" /></span>
+          <span className={`${sampleButton} min-w-0 flex-1`}>Post<CheckMark className="h-4 w-4" /></span>
         </div>
       </div>
     </div>
     <ul className="mt-space-sm grid gap-space-sm">
       <Note mark={<span className={sampleButton}>Play</span>}>Opens a modal with links to games</Note>
       <Note mark={<span className={sampleButton}>Copy</span>}>Copies the scores you select</Note>
+      <Note mark={<span className={sampleButton}>Add caption</span>}>
+        Replaces Copy once a score is pasted
+      </Note>
       <Note mark={<img src={instagramLogo} alt="" className="h-4 w-4 object-contain" />}>
         Shares your Daily Score to Instagram
       </Note>
-      <Note mark={<span className={sampleButton}>Submit</span>}>
-        Submit your score after pasting it from a daily game
+      <Note mark={<span className={sampleButton}>Post</span>}>
+        Posts your score
       </Note>
     </ul>
   </figure>

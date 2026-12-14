@@ -45,12 +45,13 @@ const LoginForm = ({ onSubmit, isSubmitting }) => {
           required
         />
       </div>
-      <button type="submit" className={primaryButtonClass} disabled={isSubmitting}>
+      <button type="submit" data-track="Sign in" className={primaryButtonClass} disabled={isSubmitting}>
         Sign in
       </button>
       <p className="text-center font-sans text-caption text-muted">
         <button
           type="button"
+          data-track="Forgot password"
           onClick={() => toast('Reach Out to Will')}
           className="underline decoration-primary underline-offset-2 hover:text-secondary"
         >
@@ -60,7 +61,7 @@ const LoginForm = ({ onSubmit, isSubmitting }) => {
       <OAuthButtons />
       <p className="text-center font-sans text-body-md text-primary">
         No account?{' '}
-        <Link to="/register" className="underline decoration-primary underline-offset-2 hover:text-secondary">
+        <Link to="/register" data-track="Create account" className="underline decoration-primary underline-offset-2 hover:text-secondary">
           Create one
         </Link>
       </p>

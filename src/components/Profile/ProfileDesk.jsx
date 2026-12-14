@@ -7,9 +7,8 @@ import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { fetchProfile } from '../../helpers/profileHelpers';
 import { fetchFriends } from '../../helpers/friendHelpers';
 import { formatBestGuesses, formatMetrics } from '../../helpers/scoreHelpers';
-import WeightTip from '../Groups/WeightTip';
-import LegalLinks from '../Legal/LegalLinks';
 import GameLogo from '../Brand/GameLogo';
+import { MastheadSlot } from '../Layout/MastheadSlot';
 import PublicProfile from './PublicProfile';
 import ScoreChart from './ScoreChart';
 import EditProfileModal from './EditProfileModal';
@@ -17,6 +16,7 @@ import FriendsModal from './FriendsModal';
 import TrophyCase from './TrophyCase';
 import GameArchive from './GameArchive';
 import { guestStats } from '../../helpers/guestCache';
+import { clientTimezone } from '../../helpers/identity';
 import { selectUser, setUser } from '../../store/auth.reducer';
 
 const tabClass = (active) =>
@@ -140,20 +140,23 @@ const ProfileDesk = () => {
 
   if (viewingOther) {
     return (
-      <section data-testid="desk-profile" className="mx-auto w-full max-w-measure border-t-2 border-primary pt-space-md">
+      <section data-testid="desk-profile" className="mx-auto w-full max-w-measure pt-space-md">
         <PublicProfile handle={routeHandle} />
       </section>
     );
   }
 
   return (
-    <section data-testid="desk-profile" className="mx-auto w-full max-w-measure border-t-2 border-primary pt-space-md">
-      <h1 className="font-masthead text-headline-lg text-primary text-balance">{guest ? 'Guest' : displayName}</h1>
+    <section data-testid="desk-profile" className="mx-auto w-full max-w-measure pt-space-md">
+      <div className="flex items-center justify-between gap-space-sm">
+        <h1 className="min-w-0 font-masthead text-headline-lg text-primary text-balance">{guest ? 'Guest' : displayName}</h1>
+        <MastheadSlot />
+      </div>
 
       {guest ? (
         <div className="mt-space-lg flex flex-col items-center gap-space-sm">
-          <Link to="/login" className={`${inkButtonClass} w-44 justify-center`}>Log In</Link>
-          <Link to="/register" className={`${ruleButtonClass} w-44 justify-center`}>Create account</Link>
+          <Link to="/login" data-track="Log In" className={`${inkButtonClass} w-44 justify-center`}>Log In</Link>
+          <Link to="/register" data-track="Create account" className={`${ruleButtonClass} w-44 justify-center`}>Create account</Link>
         </div>
       ) : (
         <>
@@ -168,10 +171,10 @@ const ProfileDesk = () => {
                 {initial}
               </div>
             )}
-            <button type="button" onClick={() => setEditOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
+            <button type="button" data-track="Edit Profile" onClick={() => setEditOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
               Edit Profile
             </button>
-            <button type="button" onClick={() => setFriendsOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
+            <button type="button" data-track="Friends" onClick={() => setFriendsOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
               {`Friends (${friendCount})`}
             </button>
             <TrophyCase trophies={trophies} empty />
@@ -209,8 +212,7 @@ const ProfileDesk = () => {
       )}
 
       <div className="mt-space-lg">
-        <ScoreChart />
-        <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
+        <nav aria-label="Stats period" className="flex gap-space-lg">
           {[
             { id: 'today', label: 'Today' },
             { id: 'week', label: 'Weekly' },
@@ -221,6 +223,7 @@ const ProfileDesk = () => {
               key={item.id}
               type="button"
               aria-pressed={span === item.id}
+              data-track={`Stats · ${item.label}`}
               onClick={() => setSpan(item.id)}
               className={tabClass(span === item.id)}
             >
@@ -228,6 +231,7 @@ const ProfileDesk = () => {
             </button>
           ))}
         </nav>
+        <ScoreChart span={span} timeZone={user?.timezone || clientTimezone()} />
         {stats.length ? (
           <div className="mt-space-md">
             <div className="grid grid-cols-4 gap-space-md border-b border-border py-space-sm">
@@ -248,14 +252,19 @@ const ProfileDesk = () => {
                 return (
                   <li key={game.slug} className="border-b border-border py-space-sm">
                     <div className="grid grid-cols-4 items-baseline gap-space-md">
-                      <span className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
-                        <GameLogo slug={game.slug} />
-                        {game.name}
+                      <span className="flex min-w-0 flex-col gap-space-xs">
+                        <span className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
+                          <GameLogo slug={game.slug} />
+                          {game.name}
+                        </span>
+                        <span className="font-sans text-kicker uppercase tracking-kicker text-muted">
+                          {game.rank_basis === 'guesses' ? 'Guesses' : 'Points'}
+                        </span>
                       </span>
                       <span className="text-right font-mono text-body-md text-primary">{formatBest(game)}</span>
-                      <span className="inline-flex items-center justify-end gap-space-xs text-right font-mono text-body-md text-primary">
-                        <span>{formatAverage(game)}</span>
-                        {detail ? <WeightTip text={detail} label="Score details" /> : null}
+                      <span className="flex flex-col items-end text-right">
+                        <span className="font-mono text-body-md text-primary">{formatAverage(game)}</span>
+                        {detail ? <span className="font-mono text-caption text-muted">{detail}</span> : null}
                       </span>
                       <span className="text-right font-mono text-body-md text-primary">{game.played}</span>
                     </div>
@@ -270,10 +279,6 @@ const ProfileDesk = () => {
       <div className="mt-space-lg min-w-0">
         <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Games</p>
         <GameArchive timeZone={user?.timezone} />
-      </div>
-
-      <div className="mt-space-lg">
-        <LegalLinks />
       </div>
 
       <EditProfileModal open={editOpen} onClose={() => setEditOpen(false)} />

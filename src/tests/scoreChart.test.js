@@ -1,4 +1,4 @@
-import { buildScoreLines } from '../helpers/scoreChart';
+import { buildScoreLines, inChartSpan } from '../helpers/scoreChart';
 
 const score = (overrides) => ({
   score_id: 1,
@@ -43,5 +43,17 @@ describe('score chart', () => {
     expect(wordle.points[1].label).toBe('6/6');
     expect(krillion.points[0].x).toBe(0);
     expect(krillion.points[1].x).toBe(1);
+  });
+
+  test('keeps a score in today, the Monday week, or the calendar month', () => {
+    const now = new Date('2026-12-13T18:00:00Z');
+    const zone = 'America/New_York';
+    expect(inChartSpan('2026-12-13', 'today', zone, now)).toBe(true);
+    expect(inChartSpan('2026-12-12', 'today', zone, now)).toBe(false);
+    expect(inChartSpan('2026-12-07', 'week', zone, now)).toBe(true);
+    expect(inChartSpan('2026-12-06', 'week', zone, now)).toBe(false);
+    expect(inChartSpan('2026-12-01', 'month', zone, now)).toBe(true);
+    expect(inChartSpan('2026-11-30', 'month', zone, now)).toBe(false);
+    expect(inChartSpan('2026-01-01', 'all', zone, now)).toBe(true);
   });
 });

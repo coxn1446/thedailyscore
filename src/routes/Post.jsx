@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import BackBar from '../components/Nav/BackBar';
+import { MastheadSlot } from '../components/Layout/MastheadSlot';
 import { PencilMark } from '../components/Brand/Marks';
 import { ScoreCard } from '../components/Home/ScoreFeed';
 import { selectUser } from '../store/auth.reducer';
@@ -48,17 +49,22 @@ const Post = () => {
       <BackBar
         fallback="/"
         sheet
-        action={mine ? (
-          <button
-            type="button"
-            aria-label="Edit caption"
-            onClick={() => setEditingCaption((open) => !open)}
-            className="inline-flex shrink-0 items-center gap-space-xs py-space-sm font-sans text-body-md text-primary hover:text-secondary"
-          >
-            <PencilMark />
-            Edit
-          </button>
-        ) : null}
+        action={(
+          <div className="flex shrink-0 items-center gap-space-sm">
+            <MastheadSlot />
+            {mine ? (
+              <button
+                type="button"
+                aria-label="Edit caption"
+                onClick={() => setEditingCaption((open) => !open)}
+                className="inline-flex shrink-0 items-center gap-space-xs py-space-sm font-sans text-body-md text-primary hover:text-secondary"
+              >
+                <PencilMark />
+                Edit
+              </button>
+            ) : null}
+          </div>
+        )}
       >
         {error ? <p role="alert" className="mt-space-lg shrink-0 font-sans text-body-md text-error">{error}</p> : null}
         {post ? (

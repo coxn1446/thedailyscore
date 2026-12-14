@@ -88,7 +88,7 @@ describe('BoardOverview', () => {
     const user = userEvent.setup();
     renderOverview('today', onPeriod);
     const table = await screen.findByTestId('board-overview-table');
-    expect(within(table).getByRole('columnheader', { name: 'Top' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Leader' })).toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/post/10');
     expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
       'href',

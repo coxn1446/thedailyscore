@@ -95,7 +95,7 @@ const RegisterForm = ({ onSubmit, isSubmitting }) => {
           .
         </span>
       </label>
-      <button type="submit" className={primaryButtonClass} disabled={isSubmitting}>
+      <button type="submit" data-track="Create account" className={primaryButtonClass} disabled={isSubmitting}>
         Create account
       </button>
       <OAuthButtons />

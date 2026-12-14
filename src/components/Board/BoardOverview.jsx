@@ -9,6 +9,7 @@ import { guestGameOrder } from '../../helpers/guestCache';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { ordinal } from '../../utils/ordinal';
+import { MastheadSlot } from '../Layout/MastheadSlot';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -104,13 +105,14 @@ const BoardOverview = ({ period, onPeriod }) => {
 
   return (
     <section data-testid="board-overview" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-space-lg bg-inset px-space-md py-space-sm">
-        <nav aria-label="Time period" className="flex flex-wrap gap-space-lg">
+      <div className="flex shrink-0 items-center justify-between gap-space-sm bg-inset px-space-md py-space-sm">
+        <nav aria-label="Time period" className="flex min-w-0 flex-1 flex-wrap gap-space-lg">
           {PERIODS.map((item) => (
             <button
               key={item.id}
               type="button"
               aria-pressed={item.id === period}
+              data-track={`Board · ${item.label}`}
               onClick={() => onPeriod(item.id)}
               className={tabClass(item.id === period)}
             >
@@ -118,6 +120,7 @@ const BoardOverview = ({ period, onPeriod }) => {
             </button>
           ))}
         </nav>
+        <MastheadSlot />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error ? (
@@ -132,7 +135,7 @@ const BoardOverview = ({ period, onPeriod }) => {
             <thead>
               <tr className="border-b border-border">
                 <th className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Game</th>
-                <th className="px-space-md py-space-sm text-center font-sans text-kicker uppercase tracking-kicker text-muted">Top</th>
+                <th className="px-space-md py-space-sm text-center font-sans text-kicker uppercase tracking-kicker text-muted">Leader</th>
                 <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Global</th>
                 <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Friends</th>
               </tr>
@@ -157,6 +160,8 @@ const BoardOverview = ({ period, onPeriod }) => {
                         to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${
                           row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''
                         }${row.slug === 'songless' ? '&category=all' : ''}`}
+                        data-track="Open board"
+                        data-track-game={row.slug}
                         className="inline-flex items-center gap-space-sm text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
                       >
                         <GameLogo slug={row.slug} className="h-6 w-6" />
@@ -172,6 +177,8 @@ const BoardOverview = ({ period, onPeriod }) => {
                               : (top.handle ? `/profile/${top.handle}` : '/profile')
                           }
                           aria-label={nameOf(top)}
+                          data-track="Leader"
+                          data-track-game={row.slug}
                           className="inline-flex"
                         >
                           <Portrait entry={top} />

@@ -172,7 +172,7 @@ const GamePicker = ({ onClose, onSaved }) => {
       >
         <div className="flex items-start justify-between gap-space-md">
           <h2 id="select-games-title" className="font-masthead text-headline-md text-primary">Select Your Games</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+          <button type="button" aria-label="Close" data-track="Select Your Games · Close" onClick={onClose} className="text-primary">
             <CloseMark />
           </button>
         </div>
@@ -182,6 +182,7 @@ const GamePicker = ({ onClose, onSaved }) => {
               <button
                 type="button"
                 aria-label={`Reorder ${game.name}`}
+                data-track={`Reorder ${game.name}`}
                 disabled={pending}
                 onPointerDown={(event) => startDrag(event, game.slug)}
                 className="cursor-grab touch-none text-muted hover:text-primary active:cursor-grabbing"
@@ -195,6 +196,8 @@ const GamePicker = ({ onClose, onSaved }) => {
               <button
                 type="button"
                 aria-pressed={game.enabled}
+                data-track={`Game · ${game.name}`}
+                data-track-game={game.slug}
                 disabled={pending}
                 onClick={() => toggle(game.slug)}
                 className="relative h-6 w-10 shrink-0 overflow-hidden border border-primary bg-background"
@@ -208,7 +211,7 @@ const GamePicker = ({ onClose, onSaved }) => {
         {error ? (
           <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p>
         ) : null}
-        <button type="button" onClick={onClose} className={`${inkButtonClass} mt-space-lg`}>
+        <button type="button" data-track="Select Your Games · Done" onClick={onClose} className={`${inkButtonClass} mt-space-lg`}>
           Done
         </button>
       </div>

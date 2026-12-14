@@ -11,6 +11,7 @@ import {
   notifyNotificationsChanged,
 } from '../helpers/notificationHelpers';
 import { relativeTime } from '../utils/relativeTime';
+import { MastheadSlot } from '../components/Layout/MastheadSlot';
 
 const nameOf = (actor) => actor?.display_name || actor?.handle || 'Someone';
 
@@ -130,8 +131,11 @@ const Notifications = () => {
   };
 
   return (
-    <section data-testid="desk-notifications" className="max-w-measure border-t-2 border-primary pt-space-md">
-      <h1 className="font-masthead text-headline-lg text-primary">Notifications</h1>
+    <section data-testid="desk-notifications" className="max-w-measure pt-space-md">
+      <div className="flex items-center justify-between gap-space-sm">
+        <h1 className="min-w-0 font-masthead text-headline-lg text-primary">Notifications</h1>
+        <MastheadSlot />
+      </div>
       {error ? <p role="alert" className="mt-space-md font-sans text-body-md text-error">{error}</p> : null}
       {items && !items.length ? (
         <h2 className="mt-space-lg font-masthead text-headline-md text-primary">No notifications.</h2>

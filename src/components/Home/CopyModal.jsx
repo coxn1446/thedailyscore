@@ -7,6 +7,7 @@ import { CloseMark, CopyMark } from '../Brand/Marks';
 import GameLogo from '../Brand/GameLogo';
 import StoryShare from '../Share/StoryShare';
 import { formatResult, formatTodayCopy } from '../../helpers/scoreHelpers';
+import { sendBeacon } from '../../helpers/beacon';
 import { copyText } from '../../utils/copyText';
 
 const iosApp = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
@@ -41,6 +42,14 @@ const CopyModal = ({ on = '', scores = [], onClose }) => {
     if (!chosen.length) return;
     try {
       await copyText(formatTodayCopy({ on, scores: chosen }));
+      chosen.forEach((row) => {
+        sendBeacon({
+          event: 'element_click',
+          element: 'Copy score',
+          game_slug: row.slug || undefined,
+          score_id: row.score_id || undefined,
+        });
+      });
       toast.success('Copied');
       onClose();
     } catch (err) {
@@ -59,7 +68,7 @@ const CopyModal = ({ on = '', scores = [], onClose }) => {
       >
         <div className="flex shrink-0 items-start justify-between gap-space-md">
           <h2 className="font-masthead text-headline-md text-primary">Copy</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+          <button type="button" aria-label="Close" data-track="Copy · Close" onClick={onClose} className="text-primary">
             <CloseMark />
           </button>
         </div>
@@ -85,7 +94,7 @@ const CopyModal = ({ on = '', scores = [], onClose }) => {
             );
           })}
         </ul>
-        <button type="button" disabled={!chosen.length} onClick={copyChosen} className={`${rowButtonClass(chosen.length > 0)} mt-space-lg shrink-0`}>
+        <button type="button" data-track="Copy today's scores" disabled={!chosen.length} onClick={copyChosen} className={`${rowButtonClass(chosen.length > 0)} mt-space-lg shrink-0`}>
           Copy
           <CopyMark className="h-4 w-4" />
         </button>

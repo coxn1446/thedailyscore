@@ -32,6 +32,8 @@ describe('night mode', () => {
     expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#111111');
     expect(document.querySelector('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
     expect(document.body.style.backgroundColor).toBe('rgb(17, 17, 17)');
+    expect(document.getElementById('theme-band-top').style.backgroundColor).toBe('rgb(17, 17, 17)');
+    expect(document.getElementById('theme-band-bottom')).toBeTruthy();
 
     await applyNightMode(false);
     expect(document.documentElement).not.toHaveClass('night');
@@ -46,6 +48,12 @@ describe('night mode', () => {
     await applyNightMode(true);
     expect(StatusBar.setStyle).toHaveBeenCalledWith({ style: Style.Dark });
     expect(StatusBar.setBackgroundColor).toHaveBeenCalledWith({ color: '#111111' });
+  });
+
+  test('the installed shell uses paper instead of white', () => {
+    const manifest = fs.readFileSync(path.join(__dirname, '../../public/site.webmanifest'), 'utf8');
+    expect(manifest).not.toContain('#ffffff');
+    expect(manifest).toContain('#FBF9F5');
   });
 
   test('the first paint reads the saved account', () => {

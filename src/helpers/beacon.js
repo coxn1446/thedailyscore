@@ -78,6 +78,7 @@ export function buildPayload(input = {}) {
     payload.user_id = Number(currentUser.user_id);
     payload.has_handle = Boolean(currentUser.handle);
   }
+  if (input.element) payload.element = String(input.element).slice(0, 80);
   if (input.game_slug) payload.game_slug = input.game_slug;
   if (input.score_id) payload.score_id = Number(input.score_id);
   if (input.comment_id) payload.comment_id = Number(input.comment_id);

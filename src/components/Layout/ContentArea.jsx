@@ -5,6 +5,7 @@ import { selectAuthLoading, selectIsAuthenticated, selectUser } from '../../stor
 import { needsHandle } from '../../helpers/identity';
 import Loading from '../Loading/Loading';
 import Masthead from './Masthead';
+import { MastheadSlotProvider } from './MastheadSlot';
 import { MobileTabBar } from '../Nav/DeskNav';
 
 const GUEST_PATHS = new Set([
@@ -60,13 +61,15 @@ const ContentArea = ({ children }) => {
     || (pathname.startsWith('/groups') && !pathname.endsWith('/governance'));
 
   return (
-    <div data-testid="content-pane" className="app-shell bg-background">
-      <Masthead />
-      <main className={`flex min-h-0 w-full min-w-0 flex-1 flex-col px-margin py-space-lg md:px-margin-desktop ${fill ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}>
-        <div className={fill ? 'flex h-full min-h-0 flex-col' : undefined}>{children}</div>
-      </main>
-      <MobileTabBar />
-    </div>
+    <MastheadSlotProvider>
+      <div data-testid="content-pane" className="app-shell bg-background">
+        <Masthead />
+        <main className={`flex min-h-0 w-full min-w-0 flex-1 flex-col px-margin py-space-lg md:px-margin-desktop ${fill ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}>
+          <div className={fill ? 'flex h-full min-h-0 flex-col' : undefined}>{children}</div>
+        </main>
+        <MobileTabBar />
+      </div>
+    </MastheadSlotProvider>
   );
 };
 

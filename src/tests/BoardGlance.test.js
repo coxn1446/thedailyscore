@@ -287,7 +287,8 @@ describe('BoardGlance', () => {
     expect(within(cards).getByText('400')).toBeInTheDocument();
     expect(within(cards).queryByText('🦐')).not.toBeInTheDocument();
     expect(within(cards).getByText('2.')).toBeInTheDocument();
-    expect(within(cards).queryByText('1.')).not.toBeInTheDocument();
+    expect(within(cards).getAllByText('1.').length).toBeGreaterThan(0);
+    expect(within(cards).queryByText('1st')).not.toBeInTheDocument();
     expect(within(cards).getByText('7.')).toBeInTheDocument();
     expect(within(cards).getByRole('link', { name: /You/ })).toHaveAttribute('href', '/post/10');
     expect(within(cards).getByText('5/6')).toBeInTheDocument();

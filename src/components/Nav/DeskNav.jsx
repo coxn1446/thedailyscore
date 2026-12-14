@@ -157,6 +157,7 @@ export const DeskNav = ({ className = '' }) => {
           to={link.to}
           end={link.end}
           className={desktopClass}
+          data-track={`Nav · ${link.label}`}
           onClick={deskClick(link, pathname, signedIn)}
         >
           {link.label}
@@ -193,6 +194,7 @@ export const MobileTabBar = () => {
             to={link.to}
             end={link.end}
             className={tabClass}
+            data-track={`Nav · ${link.label}`}
             onClick={deskClick(link, pathname, signedIn)}
           >
             <span className="relative">

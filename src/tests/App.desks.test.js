@@ -62,8 +62,8 @@ describe('App desks and sign-in', () => {
     expect(await screen.findByTestId('desk-home')).toBeInTheDocument();
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Log In' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Support' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Support' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 
@@ -82,8 +82,8 @@ describe('App desks and sign-in', () => {
     });
     renderApp('/');
     expect(await screen.findByTestId('desk-home')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Support' }));
-    expect(screen.getByRole('dialog', { name: 'Support' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'How to Play' }));
     expect(screen.getByRole('heading', { name: 'How to Play' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Request A Feature' }));
@@ -166,7 +166,7 @@ describe('App desks and sign-in', () => {
     renderApp('/');
     expect(await screen.findByTestId('masthead')).toBeInTheDocument();
     expect(screen.queryByText('The Social Broadsheet of Daily Games')).not.toBeInTheDocument();
-    expect(screen.getByText('YOUR DAILY GAMES. ONE SCORE.')).toBeInTheDocument();
+    expect(screen.queryByText('YOUR DAILY GAMES. ONE SCORE.')).not.toBeInTheDocument();
     expect(screen.queryByText(/Latest sync/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('colophon')).not.toBeInTheDocument();
     const tabs = screen.getByTestId('mobile-tab-bar');

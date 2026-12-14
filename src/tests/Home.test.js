@@ -84,7 +84,7 @@ describe('Home paste desk', () => {
     toast.error.mockClear();
   });
 
-  test('starts empty, previews, posts, and edits back', async () => {
+  test('posts a pasted score in one tap and offers a caption', async () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {
       if (String(url).includes('/api/scores/preview')) {
@@ -101,45 +101,44 @@ describe('Home paste desk', () => {
     );
     expect(screen.queryByText(/Log today's result/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/We'll take care of the rest/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add caption' })).not.toBeInTheDocument();
 
     await user.click(screen.getByLabelText('Result'));
     await user.paste(krillionPaste);
-    await user.keyboard('{Control>}{Enter}{/Control}');
-
-    expect(await screen.findByText('#74')).toBeInTheDocument();
-    expect(screen.getAllByText('Krillion')).toHaveLength(1);
-    expect(screen.getByText('#74')).toBeInTheDocument();
-    expect(screen.getByText('355')).toBeInTheDocument();
-    expect(screen.getByText('🐟🫧🏮')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+    expect(screen.queryByText('🐟🫧🏮')).not.toBeInTheDocument();
     const postButton = screen.getByRole('button', { name: 'Post' });
     const captionButton = screen.getByRole('button', { name: 'Add caption' });
-    const rowButtons = [...postButton.parentElement.parentElement.querySelectorAll('button')].map((node) => node.textContent);
-    expect(rowButtons).toEqual(['Edit', 'Add caption', 'Post']);
+    const rowButtons = [...postButton.parentElement.querySelectorAll('button')].map((node) => node.textContent);
+    expect(rowButtons).toEqual(['Play', 'Add caption', 'Post']);
     expect(captionButton.nextElementSibling).toBe(postButton);
-    expect(postButton.parentElement.className).toContain('ml-auto');
     expect(screen.queryByLabelText('Caption')).not.toBeInTheDocument();
-    await user.click(postButton);
+
+    await user.keyboard('{Control>}{Enter}{/Control}');
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Saved');
     });
     expect(screen.queryByRole('button', { name: 'Paste another' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Result')).toHaveValue('');
-    const post = global.fetch.mock.calls.find((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST');
-    expect(JSON.parse(post[1].body).groups).toEqual([]);
-    expect(JSON.parse(post[1].body).caption).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    const posts = global.fetch.mock.calls.filter((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0][1].body).groups).toEqual([]);
+    expect(JSON.parse(posts[0][1].body).caption).toBeUndefined();
 
     await user.click(screen.getByLabelText('Result'));
     await user.paste(krillionPaste);
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(screen.getByLabelText('Result')).toHaveValue(krillionPaste);
+    await user.click(screen.getByRole('button', { name: 'Add caption' }));
+    expect(screen.getByLabelText('Caption')).toHaveFocus();
+    await user.clear(screen.getByLabelText('Result'));
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Caption')).not.toBeInTheDocument();
   });
 
-  test('posts a caption typed after submit', async () => {
+  test('posts a caption typed before posting', async () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {
       if (String(url).includes('/api/scores/preview')) {
@@ -151,8 +150,7 @@ describe('Home paste desk', () => {
     renderHome(reader);
     await user.click(screen.getByLabelText('Result'));
     await user.paste(krillionPaste);
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await user.click(await screen.findByRole('button', { name: 'Add caption' }));
+    await user.click(screen.getByRole('button', { name: 'Add caption' }));
     const field = await screen.findByLabelText('Caption');
     expect(field).toHaveFocus();
     await user.type(field, '  sharp  ');
@@ -176,8 +174,7 @@ describe('Home paste desk', () => {
     renderHome(reader);
     await user.click(screen.getByLabelText('Result'));
     await user.paste(krillionPaste);
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await user.click(await screen.findByRole('button', { name: 'Add caption' }));
+    await user.click(screen.getByRole('button', { name: 'Add caption' }));
     await user.type(await screen.findByLabelText('Caption'), '   ');
     await user.click(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => {
@@ -199,14 +196,13 @@ describe('Home paste desk', () => {
     renderHome(reader);
     await user.click(screen.getByLabelText('Result'));
     await user.paste(krillionPaste);
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await user.click(await screen.findByRole('button', { name: 'Post' }));
+    await user.click(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Best this week.');
     });
   });
 
-  test('renews the session and shows the preview', async () => {
+  test('renews the session and posts', async () => {
     const user = userEvent.setup();
     let previews = 0;
     global.fetch.mockImplementation(async (url) => {
@@ -225,9 +221,11 @@ describe('Home paste desk', () => {
 
     renderHome({ user_id: 4, handle: 'ada', needs_handle: false });
     await user.type(screen.getByLabelText('Result'), 'Krillion');
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(screen.getByRole('button', { name: 'Post' }));
 
-    expect(await screen.findByText('355')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Result')).toHaveValue('');
+    });
     expect(screen.queryByText('Not authenticated')).not.toBeInTheDocument();
     expect(previews).toBe(2);
   });
@@ -237,6 +235,8 @@ describe('Home paste desk', () => {
     global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ scores: [] }) });
     renderHome({ user_id: 4, handle: 'ada' });
     expect(screen.getByLabelText('Result')).toHaveValue(krillionPaste);
+    expect(screen.getByRole('button', { name: 'Add caption' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
   });
 
   test('shows an error for an unrecognized paste and does not post', async () => {
@@ -250,7 +250,7 @@ describe('Home paste desk', () => {
 
     renderHome();
     await user.type(screen.getByLabelText('Result'), 'nope');
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(screen.getByRole('button', { name: 'Post' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Game not recognized.');
     await user.click(screen.getByRole('button', { name: 'Submit a request for a new game?' }));
@@ -278,8 +278,6 @@ describe('Home paste desk', () => {
 
     renderHome(reader);
     await user.type(screen.getByLabelText('Result'), 'Krillion #74');
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByRole('button', { name: 'Post' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => {
@@ -302,9 +300,8 @@ describe('Home paste desk', () => {
 
     renderHome(reader);
     await user.type(screen.getByLabelText('Result'), 'Krillion');
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
     expect(screen.queryByRole('button', { name: 'Select All' })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Post' }));
+    await user.click(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Rank 1');
     });
@@ -348,10 +345,10 @@ describe('Home paste desk', () => {
     expect(screen.getByRole('heading', { name: 'What did you play today?' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy' })).toHaveClass('bg-module');
-    expect(screen.getByRole('button', { name: 'Submit' })).toHaveClass('bg-module');
+    expect(screen.getByRole('button', { name: 'Post' })).toHaveClass('bg-module');
     await user.click(screen.getByRole('button', { name: 'Copy' }));
     expect(toast.error).toHaveBeenCalledWith('Nothing filed today.');
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(toast.error).toHaveBeenCalledWith('Paste a result.');
     expect(screen.queryByRole('button', { name: 'Share to Instagram' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('gazette')).not.toBeInTheDocument();
@@ -587,8 +584,7 @@ describe('Home paste desk', () => {
     });
     renderHome();
     await user.type(screen.getByLabelText('Result'), krillionPaste);
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await user.click(await screen.findByRole('button', { name: 'Add caption' }));
+    await user.click(screen.getByRole('button', { name: 'Add caption' }));
     await user.type(await screen.findByLabelText('Caption'), 'On the shelf');
     await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('On the shelf')).toBeInTheDocument();
@@ -609,8 +605,7 @@ describe('Home paste desk', () => {
     });
     renderHome();
     await user.type(screen.getByLabelText('Result'), krillionPaste);
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await user.click(await screen.findByRole('button', { name: 'Post' }));
+    await user.click(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Best all time.');
     });
@@ -618,8 +613,7 @@ describe('Home paste desk', () => {
     expect(screen.getByTestId('board-glance')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Result'), krillionPaste);
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await user.click(await screen.findByRole('button', { name: 'Post' }));
+    await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("you've already uploaded this score");
   });
 });

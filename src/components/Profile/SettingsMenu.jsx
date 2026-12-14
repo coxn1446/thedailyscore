@@ -4,17 +4,21 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
-import { CloseMark } from '../Brand/Marks';
+import { CloseMark, TikTokMark } from '../Brand/Marks';
+import LegalLinks from '../Legal/LegalLinks';
 import GamePicker from '../Games/GamePicker';
+import SupportMenu from '../Support/SupportMenu';
 import { markAccountDeleted } from '../../helpers/accountDeleted';
 import { logout } from '../../helpers/authHelpers';
+import { sendBeacon } from '../../helpers/beacon';
 import { ensurePushRegistration } from '../../helpers/pushRegistration';
 import { guestNight, setGuestNight } from '../../helpers/guestCache';
+import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { deleteAccount, exportScores, updateProfile } from '../../helpers/profileHelpers';
 import { clearUser, selectUser, setUser } from '../../store/auth.reducer';
 import { applyNightMode } from '../../utils/nightMode';
 
-const SlideToggle = ({ on, label, disabled, onClick }) => (
+const SlideToggle = ({ on, label, disabled, onClick, track }) => (
   <div className="flex items-center justify-between gap-space-md border border-border px-space-sm py-space-sm">
     <span className="font-sans text-body-md text-primary">{label}</span>
     <button
@@ -22,6 +26,7 @@ const SlideToggle = ({ on, label, disabled, onClick }) => (
       role="switch"
       aria-checked={on}
       aria-label={label}
+      data-track={track || label}
       disabled={disabled}
       onClick={onClick}
       className="relative h-6 w-10 shrink-0 overflow-hidden border border-primary bg-background"
@@ -43,32 +48,38 @@ export const SettingsDialog = ({
   onDelete,
   onSignOut,
   onGames,
+  onHowTo,
+  onFeature,
+  onGame,
   onClose,
+  lockEscape = false,
 }) => {
   useEffect(() => {
+    if (lockEscape) return undefined;
     const onKey = (event) => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, lockEscape]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin py-space-lg" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-settings-title"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
+        className="flex max-h-full min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-space-md">
+        <div className="flex shrink-0 items-start justify-between gap-space-md p-space-lg">
           <h2 id="profile-settings-title" className="font-masthead text-headline-md text-primary">Settings</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+          <button type="button" aria-label="Close" data-track="Settings · Close" onClick={onClose} className="text-primary">
             <CloseMark />
           </button>
         </div>
-        <div className="mt-space-lg flex flex-col gap-space-sm">
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-space-lg pb-space-lg">
+        <div className="flex flex-col gap-space-sm">
           {account ? (
             <SlideToggle
               label="Notifications"
@@ -85,22 +96,47 @@ export const SettingsDialog = ({
           />
         </div>
         <div className="mt-space-lg flex flex-col items-center gap-space-sm">
-          <button type="button" onClick={onGames} className={`${ruleButtonClass} w-44 justify-center`}>
+          <button type="button" data-track="Select Your Games" onClick={onGames} className={`${ruleButtonClass} w-44 justify-center`}>
             Select Your Games
           </button>
           {account ? (
             <>
-              <button type="button" onClick={onExport} className={`${ruleButtonClass} w-44 justify-center`}>
+              <button type="button" data-track="Export CSV" onClick={onExport} className={`${ruleButtonClass} w-44 justify-center`}>
                 Export CSV
               </button>
-              <button type="button" onClick={onDelete} className={`${ruleButtonClass} w-44 justify-center`}>
+              <button type="button" data-track="Delete Profile" onClick={onDelete} className={`${ruleButtonClass} w-44 justify-center`}>
                 Delete Profile
               </button>
-              <button type="button" onClick={onSignOut} className={`${ruleButtonClass} w-44 justify-center`}>
+              <button type="button" data-track="Sign Out" onClick={onSignOut} className={`${ruleButtonClass} w-44 justify-center`}>
                 Sign Out
               </button>
             </>
           ) : null}
+        </div>
+        <div className="mt-space-lg flex flex-col items-center gap-space-sm">
+          <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Support</p>
+          <button type="button" data-track="Support · How to Play" onClick={onHowTo} className={`${ruleButtonClass} w-44 justify-center`}>
+            How to Play
+          </button>
+          <button type="button" data-track="Support · Request a Feature" onClick={onFeature} className={`${ruleButtonClass} w-44 justify-center`}>
+            Request A Feature
+          </button>
+          <button type="button" data-track="Support · Request a Game" onClick={onGame} className={`${ruleButtonClass} w-44 justify-center`}>
+            Request A Game
+          </button>
+          <a
+            href="https://www.tiktok.com/@thedailyscore.site"
+            target="_blank"
+            rel="noreferrer"
+            data-track="TikTok"
+            onClick={() => sendBeacon({ event: 'tiktok_link' })}
+            className={`${ruleButtonClass} w-44 items-center justify-center gap-space-xs`}
+          >
+            <TikTokMark className="h-4 w-4" />
+            TikTok
+          </a>
+        </div>
+        <LegalLinks />
         </div>
       </div>
     </div>
@@ -133,10 +169,10 @@ export const DeleteAccountDialog = ({ pending, onCancel, onConfirm }) => {
           Deleting your account is permanent and cannot be reversed.
         </p>
         <div className="mt-space-lg flex gap-space-sm">
-          <button type="button" onClick={onConfirm} disabled={pending} className={inkButtonClass}>
+          <button type="button" data-track="Delete account" onClick={onConfirm} disabled={pending} className={inkButtonClass}>
             Delete account
           </button>
-          <button type="button" onClick={onCancel} disabled={pending} className={ruleButtonClass}>
+          <button type="button" data-track="Delete account · Cancel" onClick={onCancel} disabled={pending} className={ruleButtonClass}>
             Cancel
           </button>
         </div>
@@ -157,6 +193,7 @@ const SettingsMenu = ({ open, onClose }) => {
   const [notifyPending, setNotifyPending] = useState(false);
   const [nightPending, setNightPending] = useState(false);
   const [guestNightOn, setGuestNightOn] = useState(() => guestNight());
+  const [supportPanel, setSupportPanel] = useState(null);
   const notificationsOn = user?.notifications !== false;
   const nightOn = guest ? guestNightOn : user?.night_mode === true;
 
@@ -240,7 +277,23 @@ const SettingsMenu = ({ open, onClose }) => {
     if (!deleting) setConfirmingDelete(false);
   };
 
-  if (!open && !gamesOpen && !confirmingDelete) return null;
+  if (!open && !gamesOpen && !confirmingDelete && !supportPanel) return null;
+
+  const openFeature = () => {
+    if (guest) {
+      notifyLoginRequired('feature_request');
+      return;
+    }
+    setSupportPanel('feature');
+  };
+
+  const openGame = () => {
+    if (guest) {
+      notifyLoginRequired('game_request');
+      return;
+    }
+    setSupportPanel('game');
+  };
 
   return (
     <>
@@ -260,7 +313,19 @@ const SettingsMenu = ({ open, onClose }) => {
             setGamesOpen(true);
             onClose();
           }}
+          onHowTo={() => setSupportPanel('how')}
+          onFeature={openFeature}
+          onGame={openGame}
           onClose={onClose}
+          lockEscape={Boolean(supportPanel)}
+        />
+      ) : null}
+      {supportPanel ? (
+        <SupportMenu
+          open
+          signedIn={!guest}
+          panel={supportPanel}
+          onClose={() => setSupportPanel(null)}
         />
       ) : null}
       {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}

@@ -816,6 +816,8 @@ export const ScoreCard = ({
           <button
             type="button"
             aria-label={likeLabel}
+            data-track="Like"
+            data-track-score={post.score_id}
             aria-pressed={post.liked}
             onClick={toggleLike}
             className={`inline-flex items-center gap-space-xs font-mono text-caption ${post.liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
@@ -829,7 +831,7 @@ export const ScoreCard = ({
               {post.comment_count}
             </span>
           ) : (
-            <Link to={`/post/${post.score_id}`} aria-label={commentLabel} className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary">
+            <Link to={`/post/${post.score_id}`} aria-label={commentLabel} data-track="Comment" data-track-score={post.score_id} className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary">
               <CommentMark />
               {post.comment_count}
             </Link>
@@ -838,6 +840,9 @@ export const ScoreCard = ({
             <button
               type="button"
               aria-label="Copy score"
+              data-track="Copy score"
+              data-track-game={post.game?.slug || post.slug || undefined}
+              data-track-score={post.score_id}
               onClick={shareScore}
               className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary"
             >

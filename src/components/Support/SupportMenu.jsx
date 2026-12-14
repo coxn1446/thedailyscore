@@ -50,10 +50,10 @@ const RequestForm = ({
         </div>
       ) : null}
       <div className="flex flex-col items-center gap-space-sm">
-        <button type="submit" disabled={pending} className={`${inkButtonClass} w-56 justify-center text-center`}>
+        <button type="submit" data-track="Support · Submit" disabled={pending} className={`${inkButtonClass} w-56 justify-center text-center`}>
           Submit
         </button>
-        <button type="button" onClick={onBack} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+        <button type="button" data-track="Support · Back" onClick={onBack} className={`${ruleButtonClass} w-56 justify-center text-center`}>
           {title}
         </button>
       </div>
@@ -72,7 +72,7 @@ const HowToPlayDialog = ({ onClose }) => (
     >
       <div className="flex items-start justify-between gap-space-md">
         <h2 id="how-to-play-title" className="font-masthead text-headline-md text-primary">How to Play</h2>
-        <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+        <button type="button" aria-label="Close" data-track="How to Play · Close" onClick={onClose} className="text-primary">
           <CloseMark />
         </button>
       </div>
@@ -81,9 +81,9 @@ const HowToPlayDialog = ({ onClose }) => (
   </div>
 );
 
-const SupportDialog = ({ signedIn, onClose }) => {
-  const [view, setView] = useState('home');
-  const [howTo, setHowTo] = useState(false);
+const SupportDialog = ({ signedIn, onClose, panel = 'home' }) => {
+  const [view, setView] = useState(panel === 'feature' || panel === 'game' ? panel : 'home');
+  const [howTo, setHowTo] = useState(panel === 'how');
   const [feature, setFeature] = useState('');
   const [gameName, setGameName] = useState('');
   const [note, setNote] = useState('');
@@ -95,13 +95,14 @@ const SupportDialog = ({ signedIn, onClose }) => {
       if (event.key !== 'Escape') return;
       if (howTo) {
         setHowTo(false);
+        if (panel === 'how') onClose();
         return;
       }
       onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [howTo, onClose]);
+  }, [howTo, onClose, panel]);
 
   const openFeature = () => {
     if (!signedIn) {
@@ -161,7 +162,7 @@ const SupportDialog = ({ signedIn, onClose }) => {
       >
         <div className="flex items-start justify-between gap-space-md">
           <h2 id="support-title" className="font-masthead text-headline-md text-primary">Support</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+          <button type="button" aria-label="Close" data-track="Support · Close" onClick={onClose} className="text-primary">
             <CloseMark />
           </button>
         </div>
@@ -170,13 +171,13 @@ const SupportDialog = ({ signedIn, onClose }) => {
         ) : null}
         {!filed && view === 'home' ? (
           <div className="mt-space-lg flex flex-col items-center gap-space-sm">
-            <button type="button" onClick={() => setHowTo(true)} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+            <button type="button" data-track="Support · How to Play" onClick={() => setHowTo(true)} className={`${ruleButtonClass} w-56 justify-center text-center`}>
               How to Play
             </button>
-            <button type="button" onClick={openFeature} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+            <button type="button" data-track="Support · Request a Feature" onClick={openFeature} className={`${ruleButtonClass} w-56 justify-center text-center`}>
               Request A Feature
             </button>
-            <button type="button" onClick={openGame} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+            <button type="button" data-track="Support · Request a Game" onClick={openGame} className={`${ruleButtonClass} w-56 justify-center text-center`}>
               Request A Game
             </button>
           </div>
@@ -191,7 +192,7 @@ const SupportDialog = ({ signedIn, onClose }) => {
             pending={pending}
             onValue={setFeature}
             onSubmit={fileFeature}
-            onBack={() => setView('home')}
+            onBack={() => (panel === 'home' ? setView('home') : onClose())}
           />
         ) : null}
         {!filed && view === 'game' ? (
@@ -207,19 +208,26 @@ const SupportDialog = ({ signedIn, onClose }) => {
             onValue={setGameName}
             onNote={setNote}
             onSubmit={fileGame}
-            onBack={() => setView('home')}
+            onBack={() => (panel === 'home' ? setView('home') : onClose())}
           />
         ) : null}
       </div>
     </div>
-    {howTo ? <HowToPlayDialog onClose={() => setHowTo(false)} /> : null}
+    {howTo ? (
+      <HowToPlayDialog onClose={() => {
+        setHowTo(false);
+        if (panel === 'how') onClose();
+      }}
+      />
+    ) : null}
     </>
   );
 };
 
-const SupportMenu = ({ open, signedIn, onClose }) => {
+const SupportMenu = ({ open, signedIn, onClose, panel = 'home' }) => {
   if (!open) return null;
-  return <SupportDialog signedIn={signedIn} onClose={onClose} />;
+  if (panel === 'how') return <HowToPlayDialog onClose={onClose} />;
+  return <SupportDialog signedIn={signedIn} onClose={onClose} panel={panel} />;
 };
 
 export default SupportMenu;

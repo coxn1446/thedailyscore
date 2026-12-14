@@ -1,4 +1,45 @@
-const dayOf = (row) => {
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export const zonedISODate = (timeZone, now = new Date()) => {
+  const zone = timeZone || 'UTC';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+  }
+};
+
+const shiftISO = (iso, days) => {
+  const [year, month, day] = iso.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+};
+
+const weekdayOf = (iso) => {
+  const [year, month, day] = iso.split('-').map(Number);
+  const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day, 12))
+  );
+  return WEEKDAYS.indexOf(name);
+};
+
+const weekStart = (iso) => shiftISO(iso, -((weekdayOf(iso) + 6) % 7));
+
+const monthEnd = (iso) => {
+  const [year, month] = iso.split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+};
+
+export const chartDay = (row) => {
   if (typeof row?.played_on === 'string' && /^\d{4}-\d{2}-\d{2}/.test(row.played_on)) {
     return row.played_on.slice(0, 10);
   }
@@ -7,6 +48,24 @@ const dayOf = (row) => {
   }
   return '';
 };
+
+export const inChartSpan = (day, span, timeZone, now = new Date()) => {
+  if (!day) return false;
+  if (!span || span === 'all') return true;
+  const today = zonedISODate(timeZone, now);
+  if (span === 'today') return day === today;
+  if (span === 'week') {
+    const start = weekStart(today);
+    return day >= start && day <= shiftISO(start, 6);
+  }
+  if (span === 'month') {
+    const start = `${today.slice(0, 7)}-01`;
+    return day >= start && day <= monthEnd(today);
+  }
+  return true;
+};
+
+const dayOf = chartDay;
 
 const stampOf = (iso) => Date.parse(`${iso}T00:00:00Z`);
 

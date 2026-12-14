@@ -13,6 +13,7 @@ import { notifyLoginRequired } from '../helpers/loginRequired';
 import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import { selectUser } from '../store/auth.reducer';
 import { SONGLESS_VIEWS } from '../helpers/songlessScore';
+import { MastheadSlot } from '../components/Layout/MastheadSlot';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -227,7 +228,7 @@ const Board = () => {
 
   if (!selectedGame) {
     return (
-      <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col border-t-2 border-primary pt-space-md">
+      <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col pt-space-md">
         <BoardOverview
           period={overviewPeriod}
           onPeriod={(next) => choose('period', next)}
@@ -237,7 +238,7 @@ const Board = () => {
   }
 
   return (
-    <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col border-t-2 border-primary pt-space-md">
+    <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col pt-space-md">
       <div className="flex shrink-0 flex-col gap-space-md">
         {games.length ? (
           <nav ref={gameRow} aria-label="Games" className="w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain bg-module">
@@ -247,6 +248,8 @@ const Board = () => {
                   key={game.slug}
                   type="button"
                   aria-pressed={game.slug === selectedGame}
+                  data-track="Board game"
+                  data-track-game={game.slug}
                   onClick={() => choose('game', game.slug)}
                   className={`${tabClass(game.slug === selectedGame)} shrink-0 whitespace-nowrap`}
                 >
@@ -258,19 +261,23 @@ const Board = () => {
           </nav>
         ) : null}
         <div className="flex flex-col gap-space-md bg-inset px-space-md py-space-sm">
-          <nav aria-label="Time period" className="flex flex-wrap gap-space-lg">
-            {PERIODS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={item.id === period}
-                onClick={() => choose('period', item.id)}
-                className={tabClass(item.id === period)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
+          <div className="flex items-center justify-between gap-space-sm">
+            <nav aria-label="Time period" className="flex min-w-0 flex-1 flex-wrap gap-space-lg">
+              {PERIODS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={item.id === period}
+                  data-track={`Board · ${item.label}`}
+                  onClick={() => choose('period', item.id)}
+                  className={tabClass(item.id === period)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+            <MastheadSlot />
+          </div>
           {period === 'custom' ? (
             <div className="flex gap-space-sm">
               <label className="font-sans text-kicker uppercase tracking-kicker text-muted">
@@ -306,6 +313,7 @@ const Board = () => {
               key={item.id}
               type="button"
               aria-pressed={scope === item.id}
+              data-track={`Scope · ${item.label}`}
               onClick={() => choose('scope', item.id === 'global' ? '' : item.id)}
               className={tabClass(scope === item.id)}
             >
@@ -320,6 +328,7 @@ const Board = () => {
                 key={item.id}
                 type="button"
                 aria-pressed={hints === item.id}
+                data-track={`Hints · ${item.label}`}
                 onClick={() => choose('hints', item.id)}
                 className={tabClass(hints === item.id)}
               >
@@ -335,6 +344,7 @@ const Board = () => {
                 key={item.id}
                 type="button"
                 aria-pressed={category === item.id}
+                data-track={`Songless · ${item.label}`}
                 onClick={() => choose('category', item.id)}
                 className={tabClass(category === item.id)}
               >

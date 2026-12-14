@@ -140,6 +140,8 @@ export const GlanceCard = ({ row, period, scope }) => {
     <article className="flex h-full flex-col border border-border-strong bg-background">
       <Link
         to={boardHref}
+        data-track="Open board"
+        data-track-game={row.slug}
         className="flex items-center gap-space-sm border-b border-border px-space-md py-space-sm text-primary hover:text-secondary"
       >
         <GameLogo slug={row.slug} className="h-6 w-6" />
@@ -152,6 +154,7 @@ export const GlanceCard = ({ row, period, scope }) => {
               key={item.id}
               type="button"
               aria-pressed={songlessView === item.id}
+              data-track={`Songless · ${item.label}`}
               onClick={() => setSonglessView(item.id)}
               className={tabClass(songlessView === item.id)}
             >
@@ -164,34 +167,28 @@ export const GlanceCard = ({ row, period, scope }) => {
         best.score_id && best.layout !== 'summary' ? (
           <Link
             to={`/post/${best.score_id}`}
-            className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-md text-primary ${podiumMineClass({ ...best, rank: 1 })}`}
+            className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-sm text-primary ${podiumMineClass({ ...best, rank: 1 })}`}
           >
-            <span className="shrink-0 font-mono text-caption uppercase tracking-kicker text-secondary">
-              1st
-            </span>
-            <Portrait entry={best} className="h-10 w-10" />
+            <span className="w-8 shrink-0 font-mono text-body-md">1.</span>
+            <Portrait entry={best} />
             <span className="min-w-0 flex-1 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
               {best.mine ? 'You' : nameOf(best)}
             </span>
-            <pre className="shrink-0 text-right font-mono text-body-md underline decoration-primary underline-offset-2 whitespace-pre-wrap hover:text-secondary hover:decoration-secondary">
+            <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
               {mark(best)}
-            </pre>
+            </span>
           </Link>
         ) : (
-          <div className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-md ${podiumMineClass({ ...best, rank: 1 })}`}>
-            <span className="shrink-0 font-mono text-caption uppercase tracking-kicker text-secondary">
-              1st
-            </span>
-            <Portrait entry={best} className="h-10 w-10" />
+          <div className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-sm ${podiumMineClass({ ...best, rank: 1 })}`}>
+            <span className="w-8 shrink-0 font-mono text-body-md text-primary">1.</span>
+            <Portrait entry={best} />
             <Link
               to={best.handle ? (best.mine ? '/profile' : `/profile/${best.handle}`) : '/profile'}
               className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
             >
               {best.mine ? 'You' : nameOf(best)}
             </Link>
-            <pre className="shrink-0 text-right font-mono text-body-md text-primary whitespace-pre-wrap">
-              {mark(best)}
-            </pre>
+            <span className="shrink-0 text-right font-mono text-caption text-muted">{mark(best)}</span>
           </div>
         )
       ) : (
@@ -352,6 +349,7 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
               key={item.id}
               type="button"
               aria-pressed={item.id === activeScope}
+              data-track={`Scope · ${item.label}`}
               onClick={() => onScopeChange?.(item.id)}
               className={tabClass(item.id === activeScope)}
             >

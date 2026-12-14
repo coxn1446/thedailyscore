@@ -54,6 +54,7 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
         ref={buttonRef}
         type="button"
         aria-expanded={open}
+        data-track="Play"
         onClick={() => setOpen((value) => !value)}
         className={buttonClassName}
       >
@@ -70,6 +71,8 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
             <a
               key={game.slug}
               href={game.href}
+              data-track="Open game"
+              data-track-game={game.slug}
               data-game={game.slug}
               target="_blank"
               rel="noreferrer"
