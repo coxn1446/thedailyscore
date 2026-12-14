@@ -124,7 +124,7 @@ const App = () => {
     if (authLoading) return;
     applyNightMode(user ? user.night_mode === true : guestNight());
     setBeaconUser(user);
-    sendBeacon({ event: 'screen_view', route: location.pathname });
+    sendBeacon({ event: 'route_impression', route: location.pathname });
   }, [authLoading, user, location.pathname]);
 
   useEffect(() => {
@@ -188,13 +188,13 @@ const App = () => {
         }
         const nextPath = stripOAuthHandoffFromInternalPath(path);
         noteEntry({ arrival: 'oauth', arrival_path: nextPath });
-        sendBeacon({ event: 'screen_view', route: nextPath });
+        sendBeacon({ event: 'route_impression', route: nextPath });
         navigate(nextPath, { replace: true });
         return;
       }
 
       noteEntry({ arrival: 'app_link', arrival_path: path });
-      sendBeacon({ event: 'screen_view', route: path });
+      sendBeacon({ event: 'route_impression', route: path });
       navigate(path, { replace: true });
     };
 
@@ -240,7 +240,7 @@ const App = () => {
           const path = safeInternalPath(event?.notification?.data?.path);
           if (!path) return;
           noteEntry({ arrival: 'push', arrival_path: path });
-          sendBeacon({ event: 'screen_view', route: path });
+          sendBeacon({ event: 'route_impression', route: path });
           navigate(path);
         });
         if (removed) listener.remove();

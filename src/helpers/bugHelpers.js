@@ -6,6 +6,6 @@ export const reportBug = async (message, detail) => {
     method: 'POST',
     body: JSON.stringify({ message, detail }),
   });
-  sendBeacon({ event: 'bug_reported' });
+  sendBeacon({ event: 'element_click', element: 'Bug Submission' });
   return data;
 };
