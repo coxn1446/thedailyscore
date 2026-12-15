@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-09
+Last Updated: 2026-12-15
 
 Local database name: `thedailyscore`.
 
@@ -98,7 +98,9 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Blird — `lower`, `guesses`, `daily`, `guess_cap` 5, resets `00:00`. Fewer guesses rank higher. A miss counts as 6 in a longer-range average. No shared puzzle number; files on the upload day.
   - Krillion (NYC) — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. #1 is 2 December 2026.
   - Songless — `lower`, `score`, `daily`, resets `00:00`. Each list stores seconds of audio. The podium sums 0.1s as 1, 0.5s as 2, 2s as 3, 8s as 5, 15s as 7, a give-up as 13, and a missing list as 20. Lower wins. The same total goes to whoever filed more lists, then to whoever filed first. Genre lists (Top Hits, Pop, Rock, Hip Hop, EDM) share this slug. `?category=all` is that total. A genre value ranks that list by seconds. A multi-category share files one score per list on the same row. Give-up stores 16. #1 is 29 August 2025.
-- **Last Modified**: 2026-12-09
+  - Closest To The Pin — `higher`, `score`, `daily`, resets `00:00`. The total out of 300 is the score. Higher wins. The printed month and day is the puzzle day, and the puzzle number is that date as YYYYMMDD. A month and day still ahead of the reader uses the previous year.
+  - Scorillion — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. The share keeps its puzzle number and files on the upload day.
+- **Last Modified**: 2026-12-15
 
 ### groups
 
@@ -179,7 +181,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - hints (INTEGER) — hints used. Null when the share does not report hints. Redactle sums every hint count on the line. `Hints: none` is 0.
   - category (TEXT NOT NULL DEFAULT '') — empty. Older Songless rows may still name one genre until `050_songless_genres.sql` folds them.
   - genres (JSONB NOT NULL DEFAULT `[]`) — Songless only. Each item is `{ category, score, snippet, solved }` for `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`. The board still filters with `?category=`. The row’s `score` stays the first genre filed.
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. Closest To The Pin uses the printed month and day. The puzzle number is that date as YYYYMMDD. Dec 14 filed on 14 December 2026 is 20261214. Scorillion keeps the printed puzzle number and files on the upload day. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
@@ -201,8 +203,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Foreign Keys**:
   - user_id → users(user_id)
   - game_id → games(game_id)
-- **Triggers**: `scores_set_updated_at` via `set_updated_at()`
-- **Last Modified**: 2026-12-11
+- **Triggers**: `scores_set_updated_at` via `set_scores_updated_at()`. `updated_at` changes when a gameplay column changes. A caption-only or picture-only update keeps the previous stamp, so editing a caption does not count as filing today.
+- **Last Modified**: 2026-12-15
 
 ### score_publications
 
@@ -453,6 +455,22 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Triggers**: None
 - **Last Modified**: 2026-12-01
 
+### score_mentions
+
+- **Purpose**: Accepted friends tagged with `@handle` in a score caption. Used so a later edit notifies only a friend who was not already tagged, and so deleting the score drops the tags.
+- **Columns**:
+  - score_id (INTEGER NOT NULL) — the score
+  - mentioned_user_id (INTEGER NOT NULL) — the friend who was tagged
+- **Indexes**:
+  - PRIMARY KEY (score_id, mentioned_user_id)
+  - score_mentions_user_idx — mentions of one reader
+- **Checks**: None
+- **Foreign Keys**:
+  - score_id → scores(score_id) ON DELETE CASCADE
+  - mentioned_user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-14
+
 ### user_trophies
 
 - **Purpose**: Permanent trophy awards for a signed-in reader. Global trophies (`first_filing`, `daily_sweep`, `filed_1`, `filed_10`, `filed_100`, `filed_250`, `filed_1000`) use `game_id` null and `played_on` null. Seven Straight (`week_streak_7`) is one row per reader per Monday week, with `game_id` null and `played_on` set to that Monday; `source_score_id` is the post that filed the seventh day. Day-game metals (`day_games_bronze`, `day_games_silver`, `day_games_gold`) are one row per reader per local filing day, with `game_id` null and `played_on` set. Per-game volume (`game_filed_*`) sets `game_id` and leaves `played_on` null. New High is per game and metal. Podium is one place per reader per game per day (`played_on`); same-day posts demote or clear that day’s row. Case listings aggregate podium rows, day-game rows, and Seven Straight rows into one win count. Repeatable non-podium awards refresh `awarded_at` / `source_score_id` and increment `award_count`.
@@ -530,6 +548,24 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 054_scorillion.sql
+
+- Added Scorillion to `games` as a daily score board. Higher printed points win. The share keeps its puzzle number and files on the upload day
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-15
+
+### 053_closest_to_the_pin.sql
+
+- Added Closest To The Pin to `games` as a daily score board. Higher total out of 300 wins. The printed month and day is the puzzle day
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-14
+
+### 052_score_mentions.sql
+
+- Created `score_mentions` for friends tagged in a score caption
+- `scores_set_updated_at` now uses `set_scores_updated_at()`. Caption-only and picture-only updates keep `updated_at`
+- **Last Modified**: 2026-12-14
 
 ### 047_request_hidden.sql
 

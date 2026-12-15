@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import GamePicker, { reorderGames } from '../components/Games/GamePicker';
@@ -44,5 +45,43 @@ describe('GamePicker', () => {
       'krillion',
     ]);
     expect(reorderGames(games, 'wordle', 'wordle')).toBe(games);
+  });
+
+  test('flips a signed-in game before the save returns', async () => {
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (String(url).includes('/api/profile/games') && options.method === 'PUT') {
+        await gate;
+        return { ok: true, status: 200, json: async () => ({ games: [] }) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          games: [
+            { slug: 'map-tap', name: 'Map Tap', enabled: true },
+            { slug: 'wordle', name: 'Wordle', enabled: true },
+          ],
+        }),
+      };
+    });
+    const user = userEvent.setup();
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: { auth: { user: { user_id: 4 }, isAuthenticated: true, isLoading: false } },
+    });
+    render(
+      <Provider store={store}>
+        <GamePicker onClose={() => {}} />
+      </Provider>
+    );
+    const ons = await screen.findAllByRole('button', { name: 'On' });
+    await user.click(ons[0]);
+    expect(await screen.findByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'false');
+    expect(global.fetch.mock.calls.some((call) => call[1]?.method === 'PUT')).toBe(true);
+    release();
   });
 });

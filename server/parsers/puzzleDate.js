@@ -14,6 +14,7 @@
 // Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026.
 // Songless #1 is 29 August 2025, so #464 is 5 December 2026.
 // World Warp and Blird have no shared puzzle number and file on the upload day.
+// Scorillion keeps the printed puzzle number and files on the upload day.
 
 const addDays = (iso, days) => {
   const [year, month, day] = iso.split('-').map(Number);

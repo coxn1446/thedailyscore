@@ -82,6 +82,7 @@ const presentPost = (row, extras = {}) => ({
   },
   featured_trophies: Array.isArray(extras.featured_trophies) ? extras.featured_trophies : [],
   earned_trophies: Array.isArray(extras.earned_trophies) ? extras.earned_trophies : [],
+  viewer_played: flagged(row.viewer_played),
 });
 
 const presentComment = (row) => ({
@@ -235,6 +236,48 @@ const notifyAuthor = async (kind, score, userId, { commentId = null } = {}) => {
   }
 };
 
+const notifyCaptionMentions = async (score, actorId, friends) => {
+  if (!friends.length) return;
+  try {
+    const actor = await one(feedQueries.findUser, [actorId]);
+    const label = {
+      scoreId: score.score_id,
+      actor,
+      gameName: score.game_name || null,
+      puzzleNumber: score.puzzle_number == null ? null : Number(score.puzzle_number),
+    };
+    await Promise.all(friends.map(async (friend) => {
+      await pushService.notifyMention({ ...label, userId: friend.user_id });
+      await notificationService.record({
+        userId: friend.user_id,
+        actorId,
+        kind: 'mention',
+        scoreId: score.score_id,
+      });
+    }));
+  } catch (err) {
+    console.error('Caption mention failed:', err.message);
+  }
+};
+
+const syncCaptionMentions = async (userId, score, caption) => {
+  const scoreId = Number(score?.score_id);
+  if (!scoreId) return;
+  const handles = mentionHandles(caption);
+  let friends = [];
+  if (handles.length) {
+    const listed = await query(feedQueries.findFriendsByHandles, [userId, handles]);
+    friends = listed.rows.filter((row) => Number(row.user_id) !== Number(userId));
+  }
+  const existing = await query(feedQueries.listScoreMentions, [scoreId]);
+  const previous = new Set(existing.rows.map((row) => Number(row.mentioned_user_id)));
+  const ids = friends.map((row) => Number(row.user_id));
+  await query(feedQueries.deleteScoreMentionsExcept, [scoreId, ids]);
+  await Promise.all(friends.map((friend) => query(feedQueries.insertScoreMention, [scoreId, friend.user_id])));
+  const fresh = friends.filter((friend) => !previous.has(Number(friend.user_id)));
+  await notifyCaptionMentions(score, userId, fresh);
+};
+
 const notifyMentions = async (score, actorId, commentId, friends) => {
   if (!friends.length) return;
   try {
@@ -332,6 +375,7 @@ const setCaption = async (userId, scoreId, text) => {
   const caption = readCaption(text);
   const saved = await one(scoreQueries.setScoreCaption, [scoreId, userId, caption]);
   if (!saved) httpError(404, 'Score not found');
+  await syncCaptionMentions(userId, score, saved.caption || '');
   return { caption: saved.caption || '' };
 };
 
@@ -354,5 +398,6 @@ module.exports = {
   removeComment,
   setImage,
   setCaption,
+  syncCaptionMentions,
   mentionHandles,
 };

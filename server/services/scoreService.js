@@ -367,7 +367,21 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
       console.error('Standings note failed:', err.message);
     }
   }
+  await noteCaptionMentions(userId, posted, game, options.caption);
   return posted;
+};
+
+const noteCaptionMentions = async (userId, posted, game, caption) => {
+  if (!caption || !posted?.score_id) return;
+  try {
+    await require('./feedService').syncCaptionMentions(userId, {
+      score_id: posted.score_id,
+      game_name: game?.name || null,
+      puzzle_number: posted.puzzle_number,
+    }, caption);
+  } catch (err) {
+    console.error('Caption mention failed:', err.message);
+  }
 };
 
 const parseGenres = (value) => {
@@ -581,6 +595,7 @@ const confirmSongless = async (userId, recognized, trimmed, now, groupIds, timez
       console.error('Standings note failed:', err.message);
     }
   }
+  await noteCaptionMentions(userId, posted, game, options.caption);
   return posted;
 };
 

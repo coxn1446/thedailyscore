@@ -22,11 +22,11 @@ export const reorderGames = (games, fromSlug, toSlug) => {
 const GamePicker = ({ onClose, onSaved }) => {
   const signedIn = useSelector(selectIsAuthenticated);
   const [games, setGames] = useState([]);
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState('');
   const [ghost, setGhost] = useState(null);
   const gamesRef = useRef([]);
+  const saveSeq = useRef(0);
   const dragRef = useRef(null);
   const listRef = useRef(null);
   const ghostRef = useRef(null);
@@ -58,42 +58,38 @@ const GamePicker = ({ onClose, onSaved }) => {
     };
   }, [signedIn]);
 
+  const publish = (next) => {
+    setGames(next);
+    gamesRef.current = next;
+    window.dispatchEvent(new CustomEvent('ds:games', { detail: { games: next } }));
+  };
+
   const persist = async (next, previous = games) => {
     if (!next.some((game) => game.enabled)) {
       setError('Select a game');
       return;
     }
-    setPending(true);
     setError('');
-    setGames(next);
+    publish(next);
+    const seq = saveSeq.current + 1;
+    saveSeq.current = seq;
     const payload = next.map((game) => ({ slug: game.slug, enabled: game.enabled }));
-    if (!signedIn) {
-      const saved = saveGuestGames(payload);
-      setGames(saved.games || next);
-      onSaved?.();
-      window.dispatchEvent(new Event('ds:games'));
-      sendBeacon({ event: 'element_click', element: 'Games Saved' });
-      setPending(false);
-      return;
-    }
     try {
-      const saved = await saveMyGames(payload);
-      setGames(saved.games || next);
+      const saved = signedIn ? await saveMyGames(payload) : saveGuestGames(payload);
+      if (saveSeq.current !== seq) return;
+      publish(saved.games || next);
       onSaved?.();
-      window.dispatchEvent(new Event('ds:games'));
       sendBeacon({ event: 'element_click', element: 'Games Saved' });
     } catch (err) {
-      setGames(previous);
+      if (saveSeq.current !== seq) return;
+      publish(previous);
       const message = err.message || 'Could not save games.';
       setError(message);
       toast.error(message);
-    } finally {
-      setPending(false);
     }
   };
 
   const toggle = (slug) => {
-    if (pending) return;
     const next = games.map((game) => (game.slug === slug ? { ...game, enabled: !game.enabled } : game));
     persist(next);
   };
@@ -134,7 +130,7 @@ const GamePicker = ({ onClose, onSaved }) => {
   };
 
   const startDrag = (event, slug) => {
-    if (pending || dragRef.current) return;
+    if (dragRef.current) return;
     event.preventDefault();
     const game = gamesRef.current.find((item) => item.slug === slug);
     dragRef.current = { slug, moved: false, origin: gamesRef.current, x: event.clientX, y: event.clientY };
@@ -183,7 +179,6 @@ const GamePicker = ({ onClose, onSaved }) => {
                 type="button"
                 aria-label={`Reorder ${game.name}`}
                 data-track={`Reorder ${game.name}`}
-                disabled={pending}
                 onPointerDown={(event) => startDrag(event, game.slug)}
                 className="cursor-grab touch-none text-muted hover:text-primary active:cursor-grabbing"
               >
@@ -198,7 +193,6 @@ const GamePicker = ({ onClose, onSaved }) => {
                 aria-pressed={game.enabled}
                 data-track={`Game · ${game.name}`}
                 data-track-game={game.slug}
-                disabled={pending}
                 onClick={() => toggle(game.slug)}
                 className="relative h-6 w-10 shrink-0 overflow-hidden border border-primary bg-background"
               >

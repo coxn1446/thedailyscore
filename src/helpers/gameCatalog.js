@@ -34,6 +34,8 @@ export const GAME_LINKS = [
   { slug: 'blird', name: 'Blird', mark: '🐦', href: 'https://app.academy.allaboutbirds.org/blird', logo: blirdLogo },
   { slug: 'krillion-nyc', name: 'Krillion (NYC)', mark: '🗽', href: 'https://www.newyorkcillion.com/', logo: krillionNycLogo },
   { slug: 'songless', name: 'Songless', mark: '🎵', href: 'https://lessgames.com/songless', logo: songlessLogo },
+  { slug: 'closest-to-the-pin', name: 'Closest To The Pin', mark: '⛳', href: 'https://closest2thepin.app' },
+  { slug: 'scorillion', name: 'Scorillion', mark: '🏟️', href: 'https://scorillion.io' },
 ];
 
 export const gameMark = (slug) => GAME_LINKS.find((game) => game.slug === slug)?.mark || '';

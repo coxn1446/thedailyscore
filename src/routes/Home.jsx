@@ -127,7 +127,14 @@ const Home = () => {
   useEffect(() => {
     if (user?.user_id) return undefined;
     setGames(guestHomeGames());
-    const loadGames = () => setGames(guestHomeGames());
+    const loadGames = (event) => {
+      const listed = event?.detail?.games;
+      if (Array.isArray(listed) && listed.length) {
+        setGames(gamesFromPayload({ games: listed }));
+        return;
+      }
+      setGames(guestHomeGames());
+    };
     window.addEventListener('ds:games', loadGames);
     return () => window.removeEventListener('ds:games', loadGames);
   }, [user?.user_id]);
@@ -135,7 +142,12 @@ const Home = () => {
   useEffect(() => {
     if (!user?.user_id) return undefined;
     let cancelled = false;
-    const loadGames = () => {
+    const loadGames = (event) => {
+      const listed = event?.detail?.games;
+      if (Array.isArray(listed) && listed.length) {
+        if (!cancelled) setGames(gamesFromPayload({ games: listed }));
+        return;
+      }
       fetchMyGames()
         .then((data) => {
           if (!cancelled) setGames(gamesFromPayload(data));

@@ -14,7 +14,6 @@ const Post = () => {
   const [post, setPost] = useState(null);
   const [viewerScore, setViewerScore] = useState(null);
   const [dayAverage, setDayAverage] = useState(null);
-  const [playedSlugs, setPlayedSlugs] = useState([]);
   const [editingCaption, setEditingCaption] = useState(false);
   const [error, setError] = useState('');
 
@@ -31,7 +30,6 @@ const Post = () => {
           setPost(data.post || null);
           setViewerScore(data.viewer_score || null);
           setDayAverage(data.day_average || null);
-          setPlayedSlugs(Array.isArray(data.played) ? data.played : []);
         }
       })
       .catch((err) => {
@@ -76,7 +74,6 @@ const Post = () => {
               viewer={user}
               viewerScore={viewerScore}
               dayAverage={dayAverage}
-              playedSlugs={playedSlugs}
               editingCaption={editingCaption}
               onEditingCaption={setEditingCaption}
               onChange={setPost}

@@ -281,6 +281,14 @@ export const updateGuestCaption = (localId, caption) => {
   return note;
 };
 
+export const guestFiledPuzzle = (slug, puzzleNumber) => {
+  const number = Number(puzzleNumber);
+  if (!slug || !Number.isInteger(number)) return false;
+  return readGuest().scores.some((row) => (
+    row.game?.slug === slug && Number(row.puzzle_number) === number
+  ));
+};
+
 export const guestPlayedSlugs = () => {
   const slugs = new Set();
   readGuest().scores.forEach((row) => {

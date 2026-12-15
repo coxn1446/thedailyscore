@@ -153,13 +153,41 @@ describe('Home paste desk', () => {
     await user.click(screen.getByRole('button', { name: 'Add caption' }));
     const field = await screen.findByLabelText('Caption');
     expect(field).toHaveFocus();
+    expect(screen.getByText('0/280')).toBeInTheDocument();
     await user.type(field, '  sharp  ');
+    expect(screen.getByText('9/280')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Saved');
     });
     const post = global.fetch.mock.calls.find((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST');
     expect(JSON.parse(post[1].body).caption).toBe('sharp');
+  });
+
+  test('inserts a friend mention while counting the caption', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/friends')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ friends: [{ user_id: 8, handle: 'bea', display_name: 'Bea' }] }),
+        };
+      }
+      if (String(url).includes('/api/scores/preview')) {
+        return { ok: true, status: 200, json: async () => previewPayload };
+      }
+      return { ok: true, status: 200, json: async () => ({ scores: [] }) };
+    });
+    renderHome(reader);
+    await user.click(screen.getByLabelText('Result'));
+    await user.paste(krillionPaste);
+    await user.click(screen.getByRole('button', { name: 'Add caption' }));
+    const field = await screen.findByLabelText('Caption');
+    await user.type(field, '@be');
+    await user.click(await screen.findByRole('button', { name: /Bea/ }));
+    expect(field).toHaveValue('@bea ');
+    expect(screen.getByText('5/280')).toBeInTheDocument();
   });
 
   test('leaves a blank caption off the post', async () => {
@@ -377,6 +405,8 @@ describe('Home paste desk', () => {
         ['Blird', 'https://app.academy.allaboutbirds.org/blird'],
         ['Krillion (NYC)', 'https://www.newyorkcillion.com/'],
         ['Songless', 'https://lessgames.com/songless'],
+        ['⛳Closest To The Pin', 'https://closest2thepin.app'],
+        ['🏟️Scorillion', 'https://scorillion.io'],
       ]);
     });
   });

@@ -81,7 +81,17 @@ const BoardOverview = ({ period, onPeriod }) => {
 
   useEffect(() => {
     let cancelled = false;
-    const load = () => {
+    const load = (event) => {
+      const listed = event?.detail?.games;
+      if (Array.isArray(listed) && listed.length) {
+        const order = new Map(listed.map((game, index) => [game.slug, index]));
+        setRows((current) => (
+          Array.isArray(current)
+            ? [...current].sort((a, b) => (order.get(a.slug) ?? order.size) - (order.get(b.slug) ?? order.size))
+            : current
+        ));
+        return;
+      }
       setError('');
       fetchBoardGlance()
         .then((data) => {

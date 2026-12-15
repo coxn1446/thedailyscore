@@ -15,6 +15,8 @@ const medRare = require('./medRare');
 const blird = require('./blird');
 const krillionNyc = require('./krillionNyc');
 const songless = require('./songless');
+const closestToThePin = require('./closestToThePin');
+const scorillion = require('./scorillion');
 
 // A later game is a catalog row plus one module added here.
 const parsers = new Map([
@@ -35,6 +37,8 @@ const parsers = new Map([
   [blird.slug, blird],
   [krillionNyc.slug, krillionNyc],
   [songless.slug, songless],
+  [closestToThePin.slug, closestToThePin],
+  [scorillion.slug, scorillion],
 ]);
 
 const otherGameMatch = (text, options = {}) => {

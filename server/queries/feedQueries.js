@@ -1,3 +1,13 @@
+const viewerPlayed = `
+  EXISTS (
+    SELECT 1
+    FROM scores mine
+    WHERE mine.user_id = $1
+      AND mine.game_id = s.game_id
+      AND mine.puzzle_number = s.puzzle_number
+      AND mine.score_id <> s.score_id
+  ) AS viewer_played`;
+
 const listFeed = `
   SELECT
     s.score_id,
@@ -23,7 +33,8 @@ const listFeed = `
     EXISTS (
       SELECT 1 FROM score_likes l WHERE l.score_id = s.score_id AND l.user_id = $1
     ) AS liked,
-    (SELECT COUNT(*)::int FROM score_comments c WHERE c.score_id = s.score_id) AS comment_count
+    (SELECT COUNT(*)::int FROM score_comments c WHERE c.score_id = s.score_id) AS comment_count,
+    ${viewerPlayed}
   FROM scores s
   JOIN users u ON u.user_id = s.user_id
   JOIN games ga ON ga.game_id = s.game_id
@@ -57,7 +68,8 @@ const listFriendsFeed = `
     EXISTS (
       SELECT 1 FROM score_likes l WHERE l.score_id = s.score_id AND l.user_id = $1
     ) AS liked,
-    (SELECT COUNT(*)::int FROM score_comments c WHERE c.score_id = s.score_id) AS comment_count
+    (SELECT COUNT(*)::int FROM score_comments c WHERE c.score_id = s.score_id) AS comment_count,
+    ${viewerPlayed}
   FROM scores s
   JOIN users u ON u.user_id = s.user_id
   JOIN games ga ON ga.game_id = s.game_id
@@ -149,7 +161,8 @@ const findPost = `
     EXISTS (
       SELECT 1 FROM score_likes l WHERE l.score_id = s.score_id AND l.user_id = $1
     ) AS liked,
-    (SELECT COUNT(*)::int FROM score_comments c WHERE c.score_id = s.score_id) AS comment_count
+    (SELECT COUNT(*)::int FROM score_comments c WHERE c.score_id = s.score_id) AS comment_count,
+    ${viewerPlayed}
   FROM scores s
   JOIN users u ON u.user_id = s.user_id
   JOIN games ga ON ga.game_id = s.game_id
@@ -236,6 +249,24 @@ const findUser = `
 
 const insertMention = `
   INSERT INTO comment_mentions (comment_id, mentioned_user_id)
+  VALUES ($1, $2)
+  ON CONFLICT DO NOTHING
+`;
+
+const listScoreMentions = `
+  SELECT mentioned_user_id
+  FROM score_mentions
+  WHERE score_id = $1
+`;
+
+const deleteScoreMentionsExcept = `
+  DELETE FROM score_mentions
+  WHERE score_id = $1
+    AND NOT (mentioned_user_id = ANY($2::int[]))
+`;
+
+const insertScoreMention = `
+  INSERT INTO score_mentions (score_id, mentioned_user_id)
   VALUES ($1, $2)
   ON CONFLICT DO NOTHING
 `;
@@ -355,6 +386,9 @@ module.exports = {
   deleteComment,
   findUser,
   insertMention,
+  listScoreMentions,
+  deleteScoreMentionsExcept,
+  insertScoreMention,
   findFriendsByHandles,
   puzzleRank,
   listSonglessPeers,

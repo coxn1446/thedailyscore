@@ -252,14 +252,9 @@ const ProfileDesk = () => {
                 return (
                   <li key={game.slug} className="border-b border-border py-space-sm">
                     <div className="grid grid-cols-4 items-baseline gap-space-md">
-                      <span className="flex min-w-0 flex-col gap-space-xs">
-                        <span className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
-                          <GameLogo slug={game.slug} />
-                          {game.name}
-                        </span>
-                        <span className="font-sans text-kicker uppercase tracking-kicker text-muted">
-                          {game.rank_basis === 'guesses' ? 'Guesses' : 'Points'}
-                        </span>
+                      <span className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
+                        <GameLogo slug={game.slug} />
+                        {game.name}
                       </span>
                       <span className="text-right font-mono text-body-md text-primary">{formatBest(game)}</span>
                       <span className="flex flex-col items-end text-right">

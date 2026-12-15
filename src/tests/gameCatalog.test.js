@@ -20,6 +20,8 @@ describe('gameCatalog', () => {
       ['blird', '🐦', 'https://app.academy.allaboutbirds.org/blird'],
       ['krillion-nyc', '🗽', 'https://www.newyorkcillion.com/'],
       ['songless', '🎵', 'https://lessgames.com/songless'],
+      ['closest-to-the-pin', '⛳', 'https://closest2thepin.app'],
+      ['scorillion', '🏟️', 'https://scorillion.io'],
     ]);
     expect(gameMark('krillion')).toBe('🦐');
     expect(gameMark('missing')).toBe('');

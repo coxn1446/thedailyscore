@@ -73,6 +73,18 @@ describe('ScoreFeed', () => {
     expect(await screen.findByText('No scores yet.')).toBeInTheDocument();
   });
 
+  test('abbreviates Closest To The Pin and keeps the portrait from shrinking', async () => {
+    const pin = {
+      ...post,
+      game: { slug: 'closest-to-the-pin', name: 'Closest To The Pin', rank_basis: 'score', guess_cap: null },
+    };
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [pin] }) });
+    renderFeed();
+    expect(await screen.findByText('CTTP')).toBeInTheDocument();
+    expect(screen.queryByText('Closest To The Pin')).not.toBeInTheDocument();
+    expect(document.querySelector('.portrait')).toHaveClass('shrink-0');
+  });
+
   test('reloads and puts a newly posted score at the top', async () => {
     const newer = {
       ...post,
@@ -424,21 +436,36 @@ describe('ScoreFeed', () => {
     });
     renderFeed({ user_id: 4, handle: 'ada' });
     const hidden = await screen.findByRole('button', { name: 'Show caption' });
-    expect(hidden.querySelector('span')).toHaveClass('blur-sm');
+    expect(hidden.querySelector('span')).toHaveClass('blur-lg');
+    expect(hidden.querySelector('span')).toHaveAttribute('aria-hidden', 'true');
     await user.click(hidden);
     expect(screen.getByText('Spoiler shelf')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show caption' })).not.toBeInTheDocument();
   });
 
-  test('shows a caption when the reader has played the game', async () => {
-    const captioned = { ...post, caption: 'Spoiler shelf' };
+  test('keeps a caption blurred when the reader filed that game on another puzzle', async () => {
+    const captioned = { ...post, caption: 'Spoiler shelf', viewer_played: false };
     global.fetch.mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({ posts: [captioned], played: ['krillion'] }),
     });
     renderFeed({ user_id: 4, handle: 'ada' });
-    expect(await screen.findByText('Spoiler shelf')).toBeInTheDocument();
+    const hidden = await screen.findByRole('button', { name: 'Show caption' });
+    expect(hidden.querySelector('span')).toHaveTextContent('Spoiler shelf');
+    expect(hidden.querySelector('span')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('shows a caption when the reader has filed that puzzle', async () => {
+    const captioned = { ...post, caption: 'Hey @bea', viewer_played: true };
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ posts: [captioned], played: [] }),
+    });
+    renderFeed({ user_id: 4, handle: 'ada' });
+    expect(await screen.findByText('Hey')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '@bea' })).toHaveAttribute('href', '/profile/bea');
     expect(screen.queryByRole('button', { name: 'Show caption' })).not.toBeInTheDocument();
   });
 

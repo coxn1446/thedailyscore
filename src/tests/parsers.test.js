@@ -23,6 +23,8 @@ describe('score parsers', () => {
       'blird',
       'krillion-nyc',
       'songless',
+      'closest-to-the-pin',
+      'scorillion',
     ]);
   });
 
@@ -534,6 +536,51 @@ describe('score parsers', () => {
         category: 'pop',
       }),
     ]);
+  });
+
+  test('reads Closest To The Pin from the printed date and drops the link', () => {
+    const parsed = parsePaste(
+      '⛳ Closest To The Pin · Dec 14 🏈 NFL: 83 🏀 NBA: 0 ⚾ MLB: 99 Total: 182 / 300 https://closest2thepin.app',
+      { now: new Date('2026-12-14T18:00:00.000Z') }
+    );
+    expect(parsed).toMatchObject({
+      slug: 'closest-to-the-pin',
+      puzzle_number: 20261214,
+      played_on: '2026-12-14',
+      score: 182,
+      guesses: null,
+      solved: true,
+    });
+    expect(parsed.snippet).toBe('🏈 NFL: 83\n🏀 NBA: 0\n⚾ MLB: 99');
+    expect(parsed.snippet).not.toMatch(/closest2thepin/);
+    const ahead = parsePaste(
+      'Closest To The Pin · Dec 20\nNFL: 1\nNBA: 0\nMLB: 0\nTotal: 1 / 300',
+      { now: new Date('2026-12-14T18:00:00.000Z') }
+    );
+    expect(ahead.played_on).toBe('2025-12-20');
+    expect(ahead.puzzle_number).toBe(20251220);
+  });
+
+  test('reads a Scorillion share and files it on the upload day', () => {
+    const paste = 'SCORILLION #11 🏟️ 🔥🔥👀🧱👀🫣🥱 330 pts https://scorillion.io';
+    const parsed = parsePaste(paste, { now });
+    expect(parsed).toMatchObject({
+      slug: 'scorillion',
+      puzzle_number: 11,
+      played_on: '2026-09-27',
+      score: 330,
+      guesses: null,
+      solved: true,
+      snippet: '🔥🔥👀🧱👀🫣🥱',
+    });
+    expect(parsed.snippet).not.toMatch(/scorillion\.io/);
+    expect(puzzleDate('scorillion', 11)).toBeNull();
+    const evening = parsePaste(paste, {
+      now: new Date('2026-09-28T02:00:00.000Z'),
+      timezone: 'America/New_York',
+    });
+    expect(evening.played_on).toBe('2026-09-27');
+    expect(parsePaste('SCORILLION #11 🏟️ 🔥🔥👀🧱👀🫣🥱 https://scorillion.io', { now })).toBeNull();
   });
 
   test('rejects a nonsense string', () => {

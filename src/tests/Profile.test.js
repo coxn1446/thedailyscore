@@ -130,8 +130,8 @@ describe('Profile bests', () => {
     expect(screen.getByText('35')).toBeInTheDocument();
     expect(screen.getByText('55.5')).toBeInTheDocument();
     expect(screen.getByText('5m19s · 2 hints · 1 give-up')).toBeInTheDocument();
-    expect(screen.getAllByText('Guesses').length).toBeGreaterThan(0);
-    expect(screen.getByText('Points')).toBeInTheDocument();
+    expect(screen.queryByText('Guesses')).not.toBeInTheDocument();
+    expect(screen.queryByText('Points')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Best Score')).toBeInTheDocument();
     expect(screen.getByText('Average Score')).toBeInTheDocument();

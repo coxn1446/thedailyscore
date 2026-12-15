@@ -27,6 +27,7 @@ let likes;
 let comments;
 let nextComment;
 let feedScope;
+let scoreMentions;
 
 const install = () => {
   query.mockImplementation(async (sql, params) => {
@@ -98,6 +99,24 @@ const install = () => {
       return { rows: [{ rank: 1 }] };
     }
     if (sql === feedQueries.findFriendsByHandles) {
+      return { rows: [] };
+    }
+    if (sql === feedQueries.listScoreMentions) {
+      const scoreId = Number(params[0]);
+      return { rows: scoreMentions.filter((row) => row.score_id === scoreId) };
+    }
+    if (sql === feedQueries.deleteScoreMentionsExcept) {
+      const scoreId = Number(params[0]);
+      const keep = new Set((params[1] || []).map(Number));
+      scoreMentions = scoreMentions.filter((row) => row.score_id !== scoreId || keep.has(row.mentioned_user_id));
+      return { rows: [] };
+    }
+    if (sql === feedQueries.insertScoreMention) {
+      const row = { score_id: Number(params[0]), mentioned_user_id: Number(params[1]) };
+      const known = scoreMentions.some((item) => (
+        item.score_id === row.score_id && item.mentioned_user_id === row.mentioned_user_id
+      ));
+      if (!known) scoreMentions.push(row);
       return { rows: [] };
     }
     if (sql === feedQueries.insertMention) {
@@ -217,11 +236,13 @@ describe('feed service', () => {
     likes = [];
     comments = [];
     nextComment = 1;
+    scoreMentions = [];
     feedScope = 'everyone';
     users[4].suspended = false;
     users[8].suspended = false;
     pushService.notifyLike.mockClear();
     pushService.notifyComment.mockClear();
+    pushService.notifyMention.mockClear();
     install();
   });
 
@@ -336,6 +357,28 @@ describe('feed service', () => {
       scoreId: 1,
     }));
     expect(pushService.notifyComment).not.toHaveBeenCalled();
+  });
+
+  test('notifies a friend tagged in a caption once', async () => {
+    const base = query.getMockImplementation();
+    query.mockImplementation(async (sql, params) => {
+      if (sql === feedQueries.findFriendsByHandles) {
+        const handles = params[1] || [];
+        return { rows: handles.includes('bea') ? [users[8]] : [] };
+      }
+      return base(sql, params);
+    });
+    await feedService.setCaption(4, 1, 'nice @bea');
+    expect(pushService.notifyMention).toHaveBeenCalledTimes(1);
+    expect(pushService.notifyMention).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 8,
+      scoreId: 1,
+    }));
+    pushService.notifyMention.mockClear();
+    await feedService.setCaption(4, 1, 'nice @bea still');
+    expect(pushService.notifyMention).not.toHaveBeenCalled();
+    await feedService.setCaption(4, 1, 'cleared');
+    expect(scoreMentions.filter((row) => row.score_id === 1)).toEqual([]);
   });
 
   test('keeps the comment when the push fails', async () => {

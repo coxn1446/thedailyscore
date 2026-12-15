@@ -7,12 +7,12 @@ import GameLogo from '../Brand/GameLogo';
 import TrophyTip from '../Brand/TrophyTip';
 import wordmark from '../../assets/the-daily-score-wordmark.png';
 import { CloseMark, CommentMark, CopyMark, GifMark, LikeMark, MediaMark } from '../Brand/Marks';
-import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import { inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import UploadMeter from '../Loading/UploadMeter';
 import PhotoViewer from './PhotoViewer';
 import GifPicker from './GifPicker';
 import { sendBeacon } from '../../helpers/beacon';
-import { guestFeedPosts, guestPlayedSlugs, updateGuestCaption } from '../../helpers/guestCache';
+import { guestFeedPosts, guestFiledPuzzle, updateGuestCaption } from '../../helpers/guestCache';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { SCORE_POSTED, formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
@@ -38,6 +38,7 @@ import {
   mentionQueryAt,
   renderMentionParts,
 } from '../../helpers/commentMentions';
+import CaptionField from './CaptionField';
 
 const linkClass =
   'font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
@@ -59,9 +60,9 @@ export const Portrait = ({ user, className = 'h-8 w-8' }) => {
   );
 };
 
-const CommentBody = ({ body }) => (
-  <p className="font-sans text-body-md text-primary">
-    {renderMentionParts(body).map((part, index) => (
+const MentionText = ({ text, className }) => (
+  <p className={className}>
+    {renderMentionParts(text).map((part, index) => (
       part.type === 'mention' ? (
         <Link
           key={`${part.handle}-${index}`}
@@ -75,6 +76,10 @@ const CommentBody = ({ body }) => (
       )
     ))}
   </p>
+);
+
+const CommentBody = ({ body }) => (
+  <MentionText text={body} className="font-sans text-body-md text-primary" />
 );
 
 const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost = null }) => {
@@ -518,14 +523,7 @@ const ScoreCaption = ({ post, mine, played, onChange, editing = false, onEditing
     return (
       <form onSubmit={save} className="mt-space-md" onClick={(event) => event.stopPropagation()}>
         <label htmlFor={fieldId} className={labelClass}>Caption</label>
-        <textarea
-          id={fieldId}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          maxLength={280}
-          rows={2}
-          className={`${fieldClass} font-sans`}
-        />
+        <CaptionField id={fieldId} value={draft} onChange={setDraft} />
         <div className="mt-space-sm flex gap-space-sm">
           <button type="submit" disabled={pending || !draft.trim()} className={inkButtonClass}>Save</button>
           <button type="button" onClick={() => onEditingChange?.(false)} className={ruleButtonClass}>Cancel</button>
@@ -554,13 +552,13 @@ const ScoreCaption = ({ post, mine, played, onChange, editing = false, onEditing
         }}
         className="mt-space-md block max-w-full text-left"
       >
-        <span className="block font-sans text-body-md text-primary blur-sm">{caption}</span>
+        <span aria-hidden="true" className="block select-none font-sans text-body-md text-primary blur-lg">{caption}</span>
       </button>
     );
   }
 
   return (
-    <p className="mt-space-md font-sans text-body-md text-primary whitespace-pre-wrap">{caption}</p>
+    <MentionText text={caption} className="mt-space-md font-sans text-body-md text-primary whitespace-pre-wrap" />
   );
 };
 
@@ -634,7 +632,6 @@ export const ScoreCard = ({
   detail = false,
   viewerScore = null,
   dayAverage = null,
-  playedSlugs = [],
   onChange,
   editingCaption = false,
   onEditingCaption,
@@ -705,7 +702,7 @@ export const ScoreCard = ({
   const featured = Array.isArray(post.featured_trophies) ? post.featured_trophies.slice(0, 3) : [];
   const slug = post.game?.slug || '';
   const mine = Boolean(post.local) || (viewerId != null && Number(post.user?.user_id) === Number(viewerId));
-  const played = playedSlugs.includes(slug) || (!viewerId && guestPlayedSlugs().has(slug));
+  const played = Boolean(post.viewer_played) || (!viewerId && guestFiledPuzzle(slug, post.puzzle_number));
   const caption = (
     <ScoreCaption
       post={post}
@@ -725,17 +722,18 @@ export const ScoreCard = ({
   );
 
   const face = post.local ? (
-    <Portrait user={post.user} />
+    <Portrait user={post.user} className="h-8 w-8 shrink-0" />
   ) : (
     <Link
       to={`/post/${post.score_id}`}
       aria-label={nameOf(post.user)}
-      className="inline-flex"
+      className="inline-flex shrink-0"
       onClick={(event) => event.stopPropagation()}
     >
-      <Portrait user={post.user} />
+      <Portrait user={post.user} className="h-8 w-8 shrink-0" />
     </Link>
   );
+  const feedName = slug === 'closest-to-the-pin' ? 'CTTP' : post.game?.name;
 
   const likeLabel = `${post.liked ? 'Liked' : 'Like'} ${post.like_count}`;
   const commentLabel = `Comment ${post.comment_count}`;
@@ -770,7 +768,7 @@ export const ScoreCard = ({
             className="inline-flex items-center gap-space-sm text-secondary underline decoration-secondary underline-offset-2 hover:text-primary"
           >
             <span className="text-right">
-              <span className="block font-sans text-kicker uppercase tracking-kicker">{post.game?.name}</span>
+              <span className="block font-sans text-kicker uppercase tracking-kicker">{feedName}</span>
               <span className="block font-mono text-caption text-muted no-underline">#{post.puzzle_number}</span>
             </span>
             <GameLogo slug={post.game?.slug} className="h-8 w-8" />
@@ -896,7 +894,6 @@ const mergePosts = (serverPosts, includeLocal) => {
 const ScoreFeed = ({ feedScope = 'everyone' }) => {
   const user = useSelector(selectUser);
   const [posts, setPosts] = useState(null);
-  const [playedSlugs, setPlayedSlugs] = useState([]);
   const [error, setError] = useState('');
   const activeScope = feedScope === 'friends' ? 'friends' : 'everyone';
 
@@ -908,7 +905,6 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
         .then((data) => {
           if (!cancelled) {
             setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], includeLocal));
-            setPlayedSlugs(Array.isArray(data?.played) ? data.played : []);
             setError('');
           }
         })
@@ -944,7 +940,6 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
           key={post.score_id}
           post={post}
           viewerId={user?.user_id}
-          playedSlugs={playedSlugs}
           onChange={replace}
         />
       ))}

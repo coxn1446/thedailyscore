@@ -6,7 +6,8 @@ import CopyModal from './CopyModal';
 import { CheckMark, CopyMark } from '../Brand/Marks';
 import GameMenu from './GameMenu';
 import { MastheadSlot } from '../Layout/MastheadSlot';
-import { fieldClass, labelClass } from '../Auth/AuthPageLayout';
+import { labelClass } from '../Auth/AuthPageLayout';
+import CaptionField from './CaptionField';
 import { sendBeacon } from '../../helpers/beacon';
 import { fileGuestScore, guestTodayPayload } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
@@ -275,14 +276,11 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
           {hasPaste && captionOpen ? (
             <div className="border-t border-border px-space-sm py-space-sm">
               <label htmlFor="score-caption" className={labelClass}>Caption</label>
-              <textarea
+              <CaptionField
                 ref={captionRef}
                 id="score-caption"
                 value={caption}
-                onChange={(event) => setCaption(event.target.value)}
-                maxLength={280}
-                rows={2}
-                className={`${fieldClass} font-sans`}
+                onChange={setCaption}
               />
             </div>
           ) : null}

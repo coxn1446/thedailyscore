@@ -35,13 +35,22 @@ const periodValue = (bag, period) => {
   return bag.today;
 };
 
-const filterGuestRows = (rows) => {
+const applyGames = (current, games) => {
+  if (!Array.isArray(current) || !Array.isArray(games) || !games.length) return current;
+  const order = new Map(games.map((game, index) => [game.slug, index]));
+  const enabled = new Map(games.map((game) => [game.slug, game.enabled !== false]));
+  return [...current]
+    .map((row) => (enabled.has(row.slug) ? { ...row, enabled: enabled.get(row.slug) } : row))
+    .sort((a, b) => (order.get(a.slug) ?? order.size) - (order.get(b.slug) ?? order.size));
+};
+
+const stampGuestGames = (rows) => {
   const enabled = guestEnabledSlugs();
-  const rank = new Map(guestGameOrder().map((slug, index) => [slug, index]));
-  const listed = enabled ? rows.filter((row) => enabled.has(row.slug)) : rows;
-  return [...listed].sort(
-    (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
-  );
+  const games = guestGameOrder().map((slug) => ({
+    slug,
+    enabled: !enabled || enabled.has(slug),
+  }));
+  return applyGames(rows, games);
 };
 
 const nameOf = (entry) => entry?.display_name || entry?.handle || 'Reader';
@@ -312,12 +321,17 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
     const load = (event) => {
       const slug = event?.detail?.slug;
       if (typeof slug === 'string' && slug) setPinnedSlug(slug);
+      const listed = event?.detail?.games;
+      if (Array.isArray(listed) && listed.length) {
+        setRows((current) => applyGames(current, listed));
+        return;
+      }
       setError('');
       fetchBoardGlance()
         .then((data) => {
           if (cancelled || !data) return;
-          const next = (data.rows || []).filter((row) => row.enabled !== false);
-          setRows(user?.user_id ? next : mergeGuestIntoGlance(filterGuestRows(next)));
+          const next = data.rows || [];
+          setRows(user?.user_id ? next : mergeGuestIntoGlance(stampGuestGames(next)));
         })
         .catch((err) => {
           if (!cancelled) setError(err.message || 'Could not load the board.');
@@ -333,7 +347,10 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
     };
   }, [user?.user_id]);
 
-  const ordered = useMemo(() => pinRows(rows, pinnedSlug), [rows, pinnedSlug]);
+  const ordered = useMemo(
+    () => pinRows((rows || []).filter((row) => row.enabled !== false), pinnedSlug),
+    [rows, pinnedSlug]
+  );
 
   useEffect(() => {
     if (desktop || !pinnedSlug || !carouselRef.current) return;
@@ -362,7 +379,7 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
         <p role="alert" className="mt-space-md font-sans text-body-md text-error">{error}</p>
       ) : null}
       {!rows && !error ? <Loading label="Setting type…" /> : null}
-      {rows && rows.length === 0 && !error ? (
+      {rows && ordered.length === 0 && !error ? (
         <p className="mt-space-md font-sans text-body-md text-muted">No games on.</p>
       ) : null}
       {ordered.length && !desktop ? (

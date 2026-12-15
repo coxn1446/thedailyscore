@@ -251,6 +251,24 @@ const fixtures = [
       "Play Today's Game: https://less.gg/songless",
     ].join('\n'),
   },
+  {
+    slug: 'closest-to-the-pin',
+    puzzle_number: 20261214,
+    score: 182,
+    guesses: null,
+    solved: true,
+    now: new Date('2026-12-14T18:00:00.000Z'),
+    paste: '⛳ Closest To The Pin · Dec 14 🏈 NFL: 83 🏀 NBA: 0 ⚾ MLB: 99 Total: 182 / 300 https://closest2thepin.app',
+  },
+  {
+    slug: 'scorillion',
+    puzzle_number: 11,
+    score: 330,
+    guesses: null,
+    solved: true,
+    now,
+    paste: 'SCORILLION #11 🏟️ 🔥🔥👀🧱👀🫣🥱 330 pts https://scorillion.io',
+  },
 ];
 
 module.exports = { now, fixtures };

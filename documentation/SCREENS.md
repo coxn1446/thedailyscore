@@ -8,7 +8,7 @@ No edition line and no latest-sync clock. On a phone the gear sits on the home h
 
 ## Home empty
 
-Headline “What did you play today?”, monospace textarea with placeholder “copy and paste your score from any daily game here.” Play, Copy, and Post sit in that row. ⌘/Ctrl+Enter posts. Copy stays until the box has a score, then that button reads Add caption and opens a caption stored with the score. Post files the paste in one tap. On a wide screen the paste desk is centered in the pane. No kicker and no deck under the headline. Map Tap, Krillion, Size it Up, Wordle, Redactle, Time Guesser, Semantle, Farflung, Eraly, Fermi, Hivemind, Noillirk, World Warp, MedRare, Blird, Krillion (NYC), and Songless stay linked along the bottom of the screen. An older puzzle backfills that day. A repeated puzzle is rejected. An unrecognized paste says “Game not recognized.” and links to Request a game.
+Headline “What did you play today?”, monospace textarea with placeholder “copy and paste your score from any daily game here.” Play, Copy, and Post sit in that row. ⌘/Ctrl+Enter posts. Copy stays until the box has a score, then that button reads Add caption and opens a caption stored with the score. Post files the paste in one tap. On a wide screen the paste desk is centered in the pane. No kicker and no deck under the headline. Map Tap, Krillion, Size it Up, Wordle, Redactle, Time Guesser, Semantle, Farflung, Eraly, Fermi, Hivemind, Noillirk, World Warp, MedRare, Blird, Krillion (NYC), Songless, Closest To The Pin, and Scorillion stay linked along the bottom of the screen. An older puzzle backfills that day. A repeated puzzle is rejected. An unrecognized paste says “Game not recognized.” and links to Request a game.
 
 ## Home posted
 

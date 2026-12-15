@@ -21,8 +21,22 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
       const menu = menuRef.current;
       if (!button || !menu) return;
       const rect = button.getBoundingClientRect();
-      menu.style.top = `${rect.bottom + 8}px`;
+      const gutter = 8;
+      const roomBelow = Math.max(0, window.innerHeight - rect.bottom - gutter);
+      const roomAbove = Math.max(0, rect.top - gutter);
+      const openUp = roomBelow < 240 && roomAbove > roomBelow;
+      const maxHeight = openUp ? roomAbove : roomBelow;
+      menu.style.maxHeight = `${maxHeight}px`;
+      const list = menu.querySelector('[data-game-list]');
+      if (list) list.style.maxHeight = `${maxHeight}px`;
       menu.style.left = `${rect.left}px`;
+      if (openUp) {
+        menu.style.top = 'auto';
+        menu.style.bottom = `${window.innerHeight - rect.top + gutter}px`;
+      } else {
+        menu.style.bottom = 'auto';
+        menu.style.top = `${rect.bottom + gutter}px`;
+      }
     };
     place();
     const onKey = (event) => {
@@ -65,8 +79,9 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
         <nav
           ref={menuRef}
           aria-label="Games"
-          className="fixed z-40 flex w-max flex-col gap-space-sm border border-primary bg-background p-space-md"
+          className="fixed z-40 flex min-h-0 w-max max-w-full flex-col overflow-hidden border border-primary bg-background"
         >
+          <div data-game-list className="flex min-h-0 flex-col gap-space-sm overflow-y-auto overscroll-contain p-space-md">
           {games.map((game) => (
             <a
               key={game.slug}
@@ -89,6 +104,7 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
               ) : null}
             </a>
           ))}
+          </div>
         </nav>,
         document.body
       ) : null}
