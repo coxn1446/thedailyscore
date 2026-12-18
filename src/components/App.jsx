@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import toast, { Toaster } from 'react-hot-toast';
@@ -258,20 +259,26 @@ const App = () => {
 
   return (
     <>
-      <Toaster
-        position="top-center"
-        containerStyle={{ top: 'calc(env(safe-area-inset-top, 0px) + 0.75rem)' }}
-        toastOptions={{
-          style: {
-            background: 'var(--color-background)',
-            color: 'var(--color-primary)',
-            border: '1px solid var(--color-primary)',
-            borderRadius: 0,
-            boxShadow: 'none',
-            fontFamily: 'var(--font-sans)',
-          },
-        }}
-      />
+      {createPortal(
+        <Toaster
+          position="top-center"
+          containerStyle={{
+            top: 'calc(env(safe-area-inset-top, 0px) + 0.75rem)',
+            zIndex: 9999,
+          }}
+          toastOptions={{
+            style: {
+              background: 'var(--color-background)',
+              color: 'var(--color-primary)',
+              border: '1px solid var(--color-primary)',
+              borderRadius: 0,
+              boxShadow: 'none',
+              fontFamily: 'var(--font-sans)',
+            },
+          }}
+        />,
+        document.body
+      )}
       <SocketWatcher />
       <PushWatcher />
       <ContentArea>

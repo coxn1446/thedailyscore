@@ -175,54 +175,6 @@ const Board = () => {
     else if (end > row.scrollLeft + row.clientWidth) row.scrollLeft = end - row.clientWidth;
   }, [selectedGame, games.length]);
 
-  useEffect(() => {
-    const row = gameRow.current;
-    if (!row) return undefined;
-    let originX = 0;
-    let originY = 0;
-    let originLeft = 0;
-    let axis = '';
-    let suppressClick = false;
-    const begin = (event) => {
-      if (event.touches.length !== 1) return;
-      originX = event.touches[0].clientX;
-      originY = event.touches[0].clientY;
-      originLeft = row.scrollLeft;
-      axis = '';
-    };
-    const drag = (event) => {
-      if (event.touches.length !== 1) return;
-      const dx = event.touches[0].clientX - originX;
-      const dy = event.touches[0].clientY - originY;
-      if (!axis && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-      if (!axis) axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
-      if (axis !== 'x') return;
-      row.scrollLeft = originLeft - dx;
-      if (Math.abs(dx) > 8) suppressClick = true;
-      event.preventDefault();
-    };
-    const finish = () => {
-      axis = '';
-    };
-    const swallowClick = (event) => {
-      if (!suppressClick) return;
-      suppressClick = false;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    row.addEventListener('touchstart', begin, { passive: true });
-    row.addEventListener('touchmove', drag, { passive: false });
-    row.addEventListener('touchend', finish);
-    row.addEventListener('touchcancel', finish);
-    row.addEventListener('click', swallowClick, true);
-    return () => {
-      row.removeEventListener('touchstart', begin);
-      row.removeEventListener('touchmove', drag);
-      row.removeEventListener('touchend', finish);
-      row.removeEventListener('touchcancel', finish);
-      row.removeEventListener('click', swallowClick, true);
-    };
-  }, [games.length]);
   const standing = (payload?.standings || []).find((row) => row.slug === selectedGame) || null;
   const board = payload?.board?.slug === selectedGame ? payload.board : null;
 
@@ -241,7 +193,7 @@ const Board = () => {
     <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col pt-space-md">
       <div className="flex shrink-0 flex-col gap-space-md">
         {games.length ? (
-          <nav ref={gameRow} aria-label="Games" className="w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain bg-module">
+          <nav ref={gameRow} aria-label="Games" className="w-full min-w-0 touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain bg-module">
             <div className="flex w-max gap-space-lg px-space-md py-space-sm">
               {games.map((game) => (
                 <button
@@ -354,7 +306,7 @@ const Board = () => {
           </nav>
         ) : null}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto">
       {loadError ? (
         <p role="alert" className="mt-space-lg font-sans text-body-md text-error">{loadError}</p>
       ) : null}
@@ -365,6 +317,7 @@ const Board = () => {
           standing={standing}
           period={period}
           view={view}
+          scope={scope}
           onView={(next) => choose('view', next)}
         />
       ) : null}

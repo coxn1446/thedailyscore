@@ -16,7 +16,7 @@ A successful post clears the paste field. Today’s global rank is a toast. Shar
 
 ## Board
 
-One register for the selected game. Play Game sits at the right of the game title. Global and Friends are the two scopes. Directory of groups is gone. The game filter sits on a module ground and shows each game’s logo. The time period sits on an inset ground: Today, Week, All time, or Custom. Redactle and Semantle add No hints / With hints. Songless adds Top Hits / Pop / Rock / Hip Hop / EDM. On a phone those filters stack. Week and All time toggle Scores and Leaderboard. The reader’s rank sits above the list. Friends adds a handle field, incoming requests, outgoing requests, and accepted friends above the register. An empty friends list reads “No friends yet.”
+One register for the selected game. Play Game sits at the right of the game title. Global and Friends are the two scopes. Directory of groups is gone. The game filter sits on a module ground and shows each game’s logo. The time period sits on an inset ground: Today, Week, All time, or Custom. Redactle and Semantle add No hints / With hints. Songless adds Top Hits / Pop / Rock / Hip Hop / EDM. On a phone those filters stack. Week and All time toggle Scores and Leaderboard. The reader’s rank sits above the list. Friends adds a handle field, incoming requests, outgoing requests, and accepted friends above the register. An empty friends list reads “No friends yet.” The game line scrolls. Dragging it does not move the register.
 
 ## Groups
 

@@ -1,8 +1,15 @@
 const { isDbHealthy, query } = require('../db');
 const feedQueries = require('../queries/feedQueries');
+const blockQueries = require('../queries/blockQueries');
 const scoreQueries = require('../queries/scoreQueries');
 const pushService = require('./pushService');
 const notificationService = require('./notificationService');
+const {
+  COMMENT_REPORT_DETAILS_MAX,
+  COMMENT_REPORT_OTHER,
+  COMMENT_REPORT_OTHER_MIN,
+  isReasonCode,
+} = require('../constants/commentReportReasons');
 const { normalizeImageUrl } = require('../utils/imageUrl');
 const { songless } = require('../parsers');
 
@@ -90,6 +97,8 @@ const presentComment = (row) => ({
   body: row.body,
   image_url: row.image_url || null,
   created_at: row.created_at,
+  like_count: Number(row.like_count) || 0,
+  liked: flagged(row.liked),
   user: presentUser(row),
 });
 
@@ -322,16 +331,94 @@ const setLike = async (userId, scoreId, liked) => {
   };
 };
 
-const comments = async (scoreId) => {
+const blockedPair = async (leftId, rightId) => {
+  if (!leftId || !rightId || Number(leftId) === Number(rightId)) return false;
+  const row = await one(blockQueries.pair, [leftId, rightId]);
+  return Boolean(row);
+};
+
+const comments = async (scoreId, viewerId = null) => {
   requireDb();
-  await requireScore(scoreId);
-  const listed = await query(feedQueries.listComments, [scoreId]);
+  const score = await requireScore(scoreId);
+  if (await blockedPair(viewerId, score.user_id)) httpError(404, 'Score not found');
+  const listed = await query(feedQueries.listComments, [scoreId, viewerId || 0]);
   return { comments: listed.rows.map(presentComment) };
+};
+
+const requireComment = async (commentId) => {
+  const row = await one(feedQueries.findComment, [commentId]);
+  if (!row || flagged(row.suspended)) httpError(404, 'Comment not found');
+  return row;
+};
+
+const setCommentLike = async (userId, commentId, liked) => {
+  requireDb();
+  const comment = await requireComment(commentId);
+  const score = await requireScore(comment.score_id);
+  let inserted = false;
+  if (liked) {
+    const saved = await query(feedQueries.insertCommentLike, [commentId, userId]);
+    inserted = Boolean(saved.rows[0]);
+  } else {
+    await query(feedQueries.deleteCommentLike, [commentId, userId]);
+  }
+  if (inserted && Number(comment.user_id) !== Number(userId)) {
+    try {
+      const actor = await one(feedQueries.findUser, [userId]);
+      const payload = {
+        authorId: comment.user_id,
+        scoreId: score.score_id,
+        actor,
+        gameName: score.game_name || null,
+        puzzleNumber: score.puzzle_number == null ? null : Number(score.puzzle_number),
+      };
+      await pushService.notifyCommentLike(payload);
+      await notificationService.record({
+        userId: comment.user_id,
+        actorId: userId,
+        kind: 'comment_like',
+        scoreId: score.score_id,
+        commentId,
+      });
+    } catch (err) {
+      console.error('Comment like push failed:', err.message);
+    }
+  }
+  const counts = await one(feedQueries.countCommentLikes, [commentId, userId]);
+  return {
+    liked: flagged(counts?.liked),
+    like_count: Number(counts?.like_count) || 0,
+  };
+};
+
+const reportComment = async (userId, commentId, reason, note) => {
+  requireDb();
+  await requireComment(commentId);
+  if (!isReasonCode(reason)) httpError(400, 'Choose a reason');
+  const details = typeof note === 'string' ? note.trim() : '';
+  if (details.length > COMMENT_REPORT_DETAILS_MAX) httpError(400, 'Note is too long');
+  if (reason === COMMENT_REPORT_OTHER && details.length < COMMENT_REPORT_OTHER_MIN) {
+    httpError(400, 'Add a short note');
+  }
+  const saved = await query(feedQueries.insertCommentReport, [
+    commentId,
+    userId,
+    reason,
+    details || null,
+  ]);
+  const alreadyReported = !saved.rows[0];
+  if (!alreadyReported) {
+    await notificationService.notifyStaff({ actorId: userId, kind: 'comment_flag' }).catch((err) => {
+      console.error('Comment flag notice failed:', err.message);
+    });
+  }
+  return { success: true, alreadyReported };
 };
 
 const addComment = async (userId, scoreId, text, imageUrl) => {
   requireDb();
   const score = await requireScore(scoreId);
+  if (await blockedPair(userId, score.user_id)) httpError(403, 'You cannot comment on this post');
   const picture = normalizeImageUrl(imageUrl);
   const body = typeof text === 'string' ? text.trim() : '';
   if (!body && !picture) httpError(400, 'Comment is required');
@@ -396,6 +483,8 @@ module.exports = {
   comments,
   addComment,
   removeComment,
+  setCommentLike,
+  reportComment,
   setImage,
   setCaption,
   syncCaptionMentions,

@@ -110,7 +110,7 @@ const Notifications = () => {
   };
 
   const openItem = (item) => {
-    if (item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report') {
+    if (item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report' || item.kind === 'comment_flag') {
       navigate('/admin');
       return;
     }
@@ -144,7 +144,7 @@ const Notifications = () => {
         {(items || []).map((item) => {
           const when = relativeTime(item.created_at);
           const pending = item.kind === 'friend_request' && item.friendship_status === 'pending' && item.friendship_id;
-          const staff = item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report';
+          const staff = item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report' || item.kind === 'comment_flag';
           const target = item.score_id
             || staff
             || ((item.kind === 'friend_request' || item.kind === 'friend_accept') && item.actor?.handle);
@@ -178,6 +178,10 @@ const Notifications = () => {
                       {unread ? <UnreadMark className="mt-space-xs h-3 w-3 shrink-0" /> : null}
                       <span className="min-w-0">
                       {item.kind === 'like' ? likeCopy(item) : null}
+                      {item.kind === 'comment_like' ? <>
+                        <ActorLink actor={item.actor} />
+                        {` liked your comment on ${scorePhrase(item.game)}.`}
+                      </> : null}
                       {item.kind === 'comment' ? <>
                         <ActorLink actor={item.actor} />
                         {` commented on your ${scorePhrase(item.game)}.`}
@@ -209,6 +213,10 @@ const Notifications = () => {
                       {item.kind === 'bug_report' ? <>
                         <ActorLink actor={item.actor} />
                         {' reported a bug.'}
+                      </> : null}
+                      {item.kind === 'comment_flag' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' flagged a comment.'}
                       </> : null}
                       </span>
                     </p>

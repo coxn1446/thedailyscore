@@ -1,5 +1,5 @@
-const CURRENT_TOS_VERSION = '2026-12-07';
-const CURRENT_PRIVACY_VERSION = '2026-12-07';
+const CURRENT_TOS_VERSION = '2026-12-17';
+const CURRENT_PRIVACY_VERSION = '2026-12-17';
 
 const presentUser = (row) => {
   if (!row) return null;

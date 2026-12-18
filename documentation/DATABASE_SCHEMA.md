@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-15
+Last Updated: 2026-12-17
 
 Local database name: `thedailyscore`.
 
@@ -259,6 +259,47 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Triggers**: None
 - **Last Modified**: 2026-11-18
 
+### comment_likes
+
+- **Purpose**: One like per signed-in reader on a comment.
+- **Columns**:
+  - comment_id (INTEGER NOT NULL)
+  - user_id (INTEGER NOT NULL)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - comment_likes_pkey — (comment_id, user_id)
+- **Checks**: None
+- **Foreign Keys**:
+  - comment_id → score_comments(comment_id) ON DELETE CASCADE
+  - user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-17
+
+### comment_reports
+
+- **Purpose**: A signed-in reader flags one comment. One row per reporter per comment. The admin desk lists open rows.
+- **Columns**:
+  - report_id (SERIAL PRIMARY KEY)
+  - comment_id (INTEGER NOT NULL)
+  - reporter_id (INTEGER NOT NULL)
+  - reason_code (VARCHAR(40) NOT NULL) — a Guideline 1.2 category
+  - details (TEXT) — optional note, required and at least 10 characters when `reason_code` is `other`. At most 2000 characters
+  - seen (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin opens the desk
+  - hidden (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin hides the row
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - comment_reports_reporter_uidx — (comment_id, reporter_id)
+  - comment_reports_created_idx — newest first
+  - comment_reports_open_idx — unseen rows that are not hidden
+- **Checks**:
+  - `comment_reports_reason_check` allows `spam_scams`, `harassment_bullying`, `hate_discrimination`, `violence_threats`, `sexual_explicit`, `self_harm_dangerous`, `child_safety`, `illegal_goods`, `ip_impersonation`, `age_rating`, or `other`
+  - `comment_reports_details_check` allows null or a note of at most 2000 characters
+- **Foreign Keys**:
+  - comment_id → score_comments(comment_id) ON DELETE CASCADE
+  - reporter_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-17
+
 ### game_requests
 
 - **Purpose**: A signed-in reader asks for a daily game the parsers do not recognize yet.
@@ -395,6 +436,23 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Triggers**: `friendships_set_updated_at` via `set_updated_at()`
 - **Last Modified**: 2026-11-16
 
+### user_blocks
+
+- **Purpose**: A block between two accounts. The blocker’s Global and Friends feeds omit the other reader’s posts, and that reader’s feeds omit the blocker’s posts. The blocked reader cannot comment on the blocker’s posts.
+- **Columns**:
+  - blocker_id (INTEGER NOT NULL)
+  - blocked_id (INTEGER NOT NULL)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - user_blocks_pkey — (blocker_id, blocked_id)
+  - user_blocks_blocked_idx — blocks that name one reader
+- **Checks**: `user_blocks_distinct` requires two different accounts
+- **Foreign Keys**:
+  - blocker_id → users(user_id) ON DELETE CASCADE
+  - blocked_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-17
+
 ### user_games
 
 - **Purpose**: Games a reader has chosen to play. A missing row stays on, so the catalog stays visible until they turn a game off. Home, the Board filter, the reader’s own stats, and the story use this list.
@@ -415,21 +473,21 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### notifications
 
-- **Purpose**: A like, a comment, a mention, a friend request, or a friend accept addressed to one account. Opening Notifications marks the rows read. Like rows for the same score are grouped in the list API.
+- **Purpose**: A like, a comment, a comment like, a comment flag, a mention, a friend request, or a friend accept addressed to one account. Opening Notifications marks the rows read. Like rows for the same score are grouped in the list API. A comment flag is addressed to each admin.
 - **Columns**:
   - notification_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL) — the reader who receives it
   - actor_id (INTEGER) — the reader who liked, commented, mentioned, requested, or accepted
-  - kind (VARCHAR(32) NOT NULL) — `like`, `comment`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
+  - kind (VARCHAR(32) NOT NULL) — `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
   - score_id (INTEGER) — the score for a like, a comment, or a mention
   - friendship_id (INTEGER) — the request
-  - comment_id (INTEGER) — the comment for a mention
+  - comment_id (INTEGER) — the comment for a mention or a comment like
   - read_at (TIMESTAMPTZ) — null until the list is opened
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - notifications_user_created_idx — a reader’s list, newest first
   - notifications_unread_idx — unread rows for one reader
-- **Checks**: `notifications_kind_check` allows `like`, `comment`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
+- **Checks**: `notifications_kind_check` allows `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - actor_id → users(user_id) ON DELETE SET NULL
@@ -437,7 +495,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - friendship_id → friendships(friendship_id) ON DELETE CASCADE
   - comment_id → score_comments(comment_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-12-06
+- **Last Modified**: 2026-12-17
 
 ### comment_mentions
 
@@ -548,6 +606,22 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 057_user_blocks.sql
+
+- Created `user_blocks`
+- **Last Modified**: 2026-12-17
+
+### 056_clear_policy_acceptance.sql
+
+- Set `tos_accepted_version` and `privacy_accepted_version` to null on every account so the next sign-in accepts the Terms and Privacy Policy dated December 17, 2026
+- **Last Modified**: 2026-12-17
+
+### 055_comment_likes_and_reports.sql
+
+- Created `comment_likes` and `comment_reports`
+- Extended `notifications_kind_check` with `comment_like` and `comment_flag`
+- **Last Modified**: 2026-12-17
 
 ### 054_scorillion.sql
 

@@ -249,6 +249,10 @@ const readPlayer = async (viewerId, handle, period = 'all') => {
   const span = statsPeriod(period);
   const { rows } = await query(profileQueries.listStats, [row.user_id, span]);
   const relation = viewerId ? await relationTo(viewerId, row.user_id) : { status: 'none' };
+  const blockQueries = require('../queries/blockQueries');
+  const blockedRow = viewerId && relation.status !== 'self'
+    ? (await query(blockQueries.findMine, [viewerId, row.user_id])).rows[0]
+    : null;
   let viewerStats = null;
   if (viewerId && Number(viewerId) !== Number(row.user_id)) {
     const mine = await query(profileQueries.listStats, [viewerId, span]);
@@ -267,6 +271,7 @@ const readPlayer = async (viewerId, handle, period = 'all') => {
     viewer_stats: viewerStats,
     period: span,
     relation,
+    blocked: Boolean(blockedRow),
     trophies,
   };
 };

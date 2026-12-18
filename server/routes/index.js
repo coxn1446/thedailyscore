@@ -11,6 +11,7 @@ const featureRequestRoutes = require('./featureRequests');
 const deviceRoutes = require('./devices');
 const internalRoutes = require('./internal');
 const friendRoutes = require('./friends');
+const blockRoutes = require('./blocks');
 const boardRoutes = require('./board');
 const adminRoutes = require('./admin');
 const notificationRoutes = require('./notifications');
@@ -56,6 +57,7 @@ module.exports = () => {
   router.use('/devices', deviceRoutes());
   router.use('/internal', internalRoutes());
   router.use('/friends', friendRoutes());
+  router.use('/blocks', blockRoutes());
   router.use('/board', boardRoutes());
   router.use('/admin', adminRoutes());
   router.use('/notifications', notificationRoutes());

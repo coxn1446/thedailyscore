@@ -414,6 +414,25 @@ describe('BoardGlance', () => {
     expect(within(card).queryByText('24')).not.toBeInTheDocument();
   });
 
+  test('copies the top three plus the reader, including the share text', async () => {
+    const user = userEvent.setup();
+    const writeText = jest.fn(() => Promise.resolve());
+    document.execCommand = jest.fn(() => false);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    renderGlance();
+    const carousel = await screen.findByTestId('board-glance-carousel');
+    await user.click(within(carousel).getByRole('button', { name: 'Copy Wordle' }));
+    const wordle = writeText.mock.calls.at(-1)[0];
+    expect(wordle).toContain('1st Ace (@ace)');
+    expect(wordle).toContain('2/6');
+    expect(wordle).toContain('3rd Cee (@cee)');
+    expect(wordle).toContain('7th Ada (@ada)');
+    expect(wordle).toContain('5/6');
+    expect(wordle.match(/Ada \(@ada\)/g)).toHaveLength(1);
+    await user.click(within(carousel).getByRole('button', { name: 'Copy Krillion' }));
+    expect(writeText.mock.calls.at(-1)[0]).toContain('🦐');
+  });
+
   test('hides a game the reader turned off', async () => {
     global.fetch.mockImplementation(async (url) => {
       if (String(url).includes('/api/board/glance')) {

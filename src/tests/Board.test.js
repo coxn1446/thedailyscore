@@ -154,7 +154,9 @@ describe('Board', () => {
     renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=krillion');
     expect(await screen.findByRole('heading', { name: 'Krillion' })).toBeInTheDocument();
     const games = screen.getByRole('navigation', { name: 'Games' });
-    expect(games).toHaveClass('overflow-x-auto');
+    expect(games).toHaveClass('overflow-x-auto', 'touch-pan-x');
+    expect(screen.getByRole('heading', { name: 'Krillion' }).closest('.overflow-y-auto')).toHaveClass('touch-pan-y', 'overflow-x-hidden');
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
     expect(games).not.toHaveClass('flex');
     expect(games.querySelector('.w-max')).toBeTruthy();
     expect(games.closest('.overflow-y-auto')).toBeNull();

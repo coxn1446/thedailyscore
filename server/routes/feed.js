@@ -55,7 +55,8 @@ module.exports = () => {
 
   router.get('/:scoreId/comments', async (req, res, next) => {
     try {
-      const payload = await feedService.comments(scoreIdOf(req.params.scoreId));
+      const viewerId = req.isAuthenticated?.() && req.user ? req.user.user_id : null;
+      const payload = await feedService.comments(scoreIdOf(req.params.scoreId), viewerId);
       return res.json(payload);
     } catch (err) {
       return next(err);
@@ -76,15 +77,51 @@ module.exports = () => {
     }
   });
 
+  const commentIdOf = (value) => {
+    const commentId = Number.parseInt(value, 10);
+    if (!Number.isInteger(commentId) || commentId <= 0) {
+      const err = new Error('Comment not found');
+      err.status = 404;
+      throw err;
+    }
+    return commentId;
+  };
+
+  router.post('/comments/:commentId/like', requireAuth, async (req, res, next) => {
+    try {
+      const payload = await feedService.setCommentLike(req.user.user_id, commentIdOf(req.params.commentId), true);
+      return res.json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.delete('/comments/:commentId/like', requireAuth, async (req, res, next) => {
+    try {
+      const payload = await feedService.setCommentLike(req.user.user_id, commentIdOf(req.params.commentId), false);
+      return res.json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/comments/:commentId/report', requireAuth, async (req, res, next) => {
+    try {
+      const payload = await feedService.reportComment(
+        req.user.user_id,
+        commentIdOf(req.params.commentId),
+        req.body?.reason,
+        req.body?.details
+      );
+      return res.json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.delete('/comments/:commentId', requireAuth, async (req, res, next) => {
     try {
-      const commentId = Number.parseInt(req.params.commentId, 10);
-      if (!Number.isInteger(commentId) || commentId <= 0) {
-        const err = new Error('Comment not found');
-        err.status = 404;
-        throw err;
-      }
-      const payload = await feedService.removeComment(req.user.user_id, commentId);
+      const payload = await feedService.removeComment(req.user.user_id, commentIdOf(req.params.commentId));
       return res.json(payload);
     } catch (err) {
       return next(err);

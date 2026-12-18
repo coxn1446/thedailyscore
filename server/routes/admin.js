@@ -69,6 +69,22 @@ module.exports = () => {
     }
   });
 
+  router.get('/comment-reports', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      return res.json(await adminService.listCommentReports({ hidden: req.query?.hidden === '1' }));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/comment-reports/:reportId/hidden', requireAuth, requireAdmin, async (req, res, next) => {
+    try {
+      return res.json(await adminService.setHidden('comment', req.params.reportId, req.body?.hidden));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.post('/features/:featureRequestId/hidden', requireAuth, requireAdmin, async (req, res, next) => {
     try {
       return res.json(await adminService.setHidden('feature', req.params.featureRequestId, req.body?.hidden));

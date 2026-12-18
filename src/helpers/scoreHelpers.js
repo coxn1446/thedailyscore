@@ -1,3 +1,4 @@
+import { ordinal } from '../utils/ordinal';
 import { formatPuzzleDay } from '../utils/relativeTime';
 import { sendBeacon } from './beacon';
 import { apiJson } from './sessionClient';
@@ -106,6 +107,15 @@ const shareLine = (row) => {
   return mark;
 };
 
+const authorLine = (user) => {
+  const name = typeof user?.display_name === 'string' ? user.display_name.trim() : '';
+  const handle = typeof user?.handle === 'string' ? user.handle.trim() : '';
+  if (name && handle) return `${name} (@${handle})`;
+  if (name) return name;
+  if (handle) return `@${handle}`;
+  return '';
+};
+
 export const formatScoreShare = (post, rank) => {
   const name = post?.game?.name || post?.name || 'Score';
   const puzzle = post?.puzzle_number != null ? ` #${post.puzzle_number}` : '';
@@ -114,11 +124,31 @@ export const formatScoreShare = (post, rank) => {
     rank_basis: post?.game?.rank_basis || post?.rank_basis,
     guess_cap: post?.game?.guess_cap ?? post?.guess_cap,
   });
+  const snippet = typeof post?.snippet === 'string' ? post.snippet.trim() : '';
+  const caption = typeof post?.caption === 'string' ? post.caption.trim() : '';
   const lines = [`The Daily Score | ${name}${puzzle}`];
+  const by = authorLine(post?.user);
+  if (by) lines.push(by);
   if (result) lines.push(result);
+  if (snippet && snippet !== result) lines.push(snippet);
+  if (caption) lines.push(caption);
   if (rank != null && rank !== '') lines.push(`Rank ${rank}`);
   if (post?.score_id != null) lines.push(`https://thedailyscore.site/post/${post.score_id}`);
-  return concealLinkPreviews(lines.join('\n'));
+  return concealLinkPreviews(lines.join('\n\n'));
+};
+
+export const formatGlanceCopy = ({ name, scope, entries, url } = {}) => {
+  const title = name ? `The Daily Score | ${name}` : 'The Daily Score';
+  const who = scope === 'friends' ? 'Friends' : 'Global';
+  const blocks = (Array.isArray(entries) ? entries : []).map((entry) => {
+    const person = authorLine(entry);
+    const rank = entry?.rank != null ? ordinal(entry.rank) : '';
+    const head = [rank, person].filter(Boolean).join(' ');
+    const result = typeof entry?.result === 'string' ? entry.result.trim() : '';
+    const snippet = typeof entry?.snippet === 'string' ? entry.snippet.trim() : '';
+    return [head, result, snippet && snippet !== result ? snippet : ''].filter(Boolean).join('\n');
+  }).filter(Boolean);
+  return concealLinkPreviews([title, `Today · ${who}`, ...blocks, url].filter(Boolean).join('\n\n'));
 };
 
 const textLink = (url) => {

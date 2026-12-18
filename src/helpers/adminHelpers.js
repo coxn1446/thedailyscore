@@ -10,12 +10,19 @@ export const fetchFeatureRequests = (hidden = false) => request(`/api/admin/feat
 
 export const fetchBugReports = (hidden = false) => request(`/api/admin/bugs${hiddenQuery(hidden)}`);
 
+export const fetchCommentReports = (hidden = false) => request(`/api/admin/comment-reports${hiddenQuery(hidden)}`);
+
 export const setGameRequestHidden = (id, hidden) => request(`/api/admin/requests/${id}/hidden`, {
   method: 'POST',
   body: JSON.stringify({ hidden }),
 });
 
 export const setFeatureHidden = (id, hidden) => request(`/api/admin/features/${id}/hidden`, {
+  method: 'POST',
+  body: JSON.stringify({ hidden }),
+});
+
+export const setCommentReportHidden = (id, hidden) => request(`/api/admin/comment-reports/${id}/hidden`, {
   method: 'POST',
   body: JSON.stringify({ hidden }),
 });

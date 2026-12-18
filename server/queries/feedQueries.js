@@ -1,3 +1,10 @@
+const hiddenAuthors = `
+  AND NOT EXISTS (
+    SELECT 1 FROM user_blocks b
+    WHERE (b.blocker_id = $1 AND b.blocked_id = s.user_id)
+       OR (b.blocker_id = s.user_id AND b.blocked_id = $1)
+  )`;
+
 const viewerPlayed = `
   EXISTS (
     SELECT 1
@@ -39,6 +46,7 @@ const listFeed = `
   JOIN users u ON u.user_id = s.user_id
   JOIN games ga ON ga.game_id = s.game_id
   WHERE u.suspended = FALSE
+    ${hiddenAuthors}
   ORDER BY s.created_at DESC, s.score_id DESC
   LIMIT 40
 `;
@@ -85,6 +93,7 @@ const listFriendsFeed = `
           )
       )
     )
+    ${hiddenAuthors}
   ORDER BY s.created_at DESC, s.score_id DESC
   LIMIT 40
 `;
@@ -168,6 +177,7 @@ const findPost = `
   JOIN games ga ON ga.game_id = s.game_id
   WHERE s.score_id = $2
     AND u.suspended = FALSE
+    ${hiddenAuthors}
 `;
 
 const findScore = `
@@ -214,7 +224,11 @@ const listComments = `
     c.user_id,
     u.handle,
     u.display_name,
-    u.portrait_url
+    u.portrait_url,
+    (SELECT COUNT(*)::int FROM comment_likes l WHERE l.comment_id = c.comment_id) AS like_count,
+    EXISTS (
+      SELECT 1 FROM comment_likes l WHERE l.comment_id = c.comment_id AND l.user_id = $2
+    ) AS liked
   FROM score_comments c
   JOIN users u ON u.user_id = c.user_id
   WHERE c.score_id = $1
@@ -239,6 +253,76 @@ const deleteComment = `
   DELETE FROM score_comments
   WHERE comment_id = $1
     AND user_id = $2
+`;
+
+const insertCommentLike = `
+  INSERT INTO comment_likes (comment_id, user_id)
+  VALUES ($1, $2)
+  ON CONFLICT (comment_id, user_id) DO NOTHING
+  RETURNING comment_id
+`;
+
+const deleteCommentLike = `
+  DELETE FROM comment_likes
+  WHERE comment_id = $1
+    AND user_id = $2
+`;
+
+const countCommentLikes = `
+  SELECT
+    (SELECT COUNT(*)::int FROM comment_likes WHERE comment_id = $1) AS like_count,
+    EXISTS (
+      SELECT 1 FROM comment_likes WHERE comment_id = $1 AND user_id = $2
+    ) AS liked
+`;
+
+const insertCommentReport = `
+  INSERT INTO comment_reports (comment_id, reporter_id, reason_code, details)
+  VALUES ($1, $2, $3, $4)
+  ON CONFLICT (comment_id, reporter_id) DO NOTHING
+  RETURNING report_id
+`;
+
+const listCommentReports = `
+  SELECT
+    r.report_id,
+    r.reason_code,
+    r.details,
+    r.seen,
+    r.hidden,
+    r.created_at,
+    c.body AS comment_body,
+    author.handle AS author_handle,
+    author.display_name AS author_name,
+    reporter.handle,
+    reporter.display_name
+  FROM comment_reports r
+  JOIN score_comments c ON c.comment_id = r.comment_id
+  JOIN users author ON author.user_id = c.user_id
+  JOIN users reporter ON reporter.user_id = r.reporter_id
+  WHERE r.hidden = $1
+  ORDER BY r.created_at DESC, r.report_id DESC
+`;
+
+const countUnseenCommentReports = `
+  SELECT COUNT(*)::int AS count
+  FROM comment_reports
+  WHERE seen = FALSE
+    AND hidden = FALSE
+`;
+
+const markCommentReportsSeen = `
+  UPDATE comment_reports
+  SET seen = TRUE
+  WHERE seen = FALSE
+    AND hidden = FALSE
+`;
+
+const setCommentReportHidden = `
+  UPDATE comment_reports
+  SET hidden = $2
+  WHERE report_id = $1
+  RETURNING report_id, hidden
 `;
 
 const findUser = `
@@ -384,6 +468,14 @@ module.exports = {
   insertComment,
   findComment,
   deleteComment,
+  insertCommentLike,
+  deleteCommentLike,
+  countCommentLikes,
+  insertCommentReport,
+  listCommentReports,
+  countUnseenCommentReports,
+  markCommentReportsSeen,
+  setCommentReportHidden,
   findUser,
   insertMention,
   listScoreMentions,

@@ -1,4 +1,4 @@
-import { fetchGazette, fetchLoggedToday, fetchTodayScores, formatResult, formatScore, formatScoreShare, formatTodayCopy, postScore, previewScore, weightExplanation } from '../helpers/scoreHelpers';
+import { fetchGazette, fetchLoggedToday, fetchTodayScores, formatGlanceCopy, formatResult, formatScore, formatScoreShare, formatTodayCopy, postScore, previewScore, weightExplanation } from '../helpers/scoreHelpers';
 
 describe('scoreHelpers', () => {
   beforeEach(() => {
@@ -92,7 +92,41 @@ describe('scoreHelpers', () => {
       '3',
       'Rank 12',
       '.https://thedailyscore.site/post/9.',
-    ].join('\n'));
+    ].join('\n\n'));
+    expect(formatScoreShare({
+      score_id: 9,
+      puzzle_number: 1446,
+      score: null,
+      guesses: 3,
+      solved: true,
+      snippet: '⬛⬛⬛',
+      caption: 'sharp',
+      user: { display_name: 'Ada', handle: 'ada' },
+      game: { name: 'Redactle', rank_basis: 'guesses', guess_cap: null },
+    }, 12)).toBe([
+      'The Daily Score | Redactle #1446',
+      'Ada (@ada)',
+      '3',
+      '⬛⬛⬛',
+      'sharp',
+      'Rank 12',
+      '.https://thedailyscore.site/post/9.',
+    ].join('\n\n'));
+    expect(formatGlanceCopy({
+      name: 'Krillion',
+      scope: 'global',
+      entries: [
+        { rank: 1, display_name: 'Ranger', handle: 'ranger', result: '400', snippet: '🦐' },
+        { rank: 7, display_name: 'Ada', handle: 'ada', result: '200', snippet: '🐟' },
+      ],
+      url: 'https://thedailyscore.site/board?game=krillion&period=today',
+    })).toBe([
+      'The Daily Score | Krillion',
+      'Today · Global',
+      '1st Ranger (@ranger)\n400\n🦐',
+      '7th Ada (@ada)\n200\n🐟',
+      '.https://thedailyscore.site/board?game=krillion&period=today.',
+    ].join('\n\n'));
     expect(formatResult({
       score: 1,
       game: { slug: 'world-warp', rank_basis: 'score' },

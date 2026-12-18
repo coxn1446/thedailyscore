@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import { CloseMark, TikTokMark } from '../Brand/Marks';
 import LegalLinks from '../Legal/LegalLinks';
+import BlockedUsers from './BlockedUsers';
 import GamePicker from '../Games/GamePicker';
 import SupportMenu from '../Support/SupportMenu';
 import { markAccountDeleted } from '../../helpers/accountDeleted';
@@ -44,6 +45,7 @@ export const SettingsDialog = ({
   nightPending,
   onNightMode,
   onExport,
+  onBlocked,
   onDelete,
   onSignOut,
   onGames,
@@ -102,6 +104,9 @@ export const SettingsDialog = ({
             <>
               <button type="button" data-track="Export CSV" onClick={onExport} className={`${ruleButtonClass} w-44 justify-center`}>
                 Export CSV
+              </button>
+              <button type="button" data-track="Blocked Users" onClick={onBlocked} className={`${ruleButtonClass} w-44 justify-center`}>
+                Blocked Users
               </button>
               <button type="button" data-track="Delete Profile" onClick={onDelete} className={`${ruleButtonClass} w-44 justify-center`}>
                 Delete Profile
@@ -192,6 +197,7 @@ const SettingsMenu = ({ open, onClose }) => {
   const [nightPending, setNightPending] = useState(false);
   const [guestNightOn, setGuestNightOn] = useState(() => guestNight());
   const [supportPanel, setSupportPanel] = useState(null);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const notificationsOn = user?.notifications !== false;
   const nightOn = guest ? guestNightOn : user?.night_mode === true;
 
@@ -275,7 +281,7 @@ const SettingsMenu = ({ open, onClose }) => {
     if (!deleting) setConfirmingDelete(false);
   };
 
-  if (!open && !gamesOpen && !confirmingDelete && !supportPanel) return null;
+  if (!open && !gamesOpen && !confirmingDelete && !supportPanel && !blockedOpen) return null;
 
   const openFeature = () => {
     if (guest) {
@@ -305,6 +311,7 @@ const SettingsMenu = ({ open, onClose }) => {
           nightPending={nightPending}
           onNightMode={handleNightMode}
           onExport={handleExport}
+          onBlocked={() => setBlockedOpen(true)}
           onDelete={() => setConfirmingDelete(true)}
           onSignOut={handleSignOut}
           onGames={() => {
@@ -315,7 +322,7 @@ const SettingsMenu = ({ open, onClose }) => {
           onFeature={openFeature}
           onGame={openGame}
           onClose={onClose}
-          lockEscape={Boolean(supportPanel)}
+          lockEscape={Boolean(supportPanel) || blockedOpen}
         />
       ) : null}
       {supportPanel ? (
@@ -327,6 +334,7 @@ const SettingsMenu = ({ open, onClose }) => {
         />
       ) : null}
       {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}
+      <BlockedUsers open={blockedOpen} onClose={() => setBlockedOpen(false)} />
       {confirmingDelete ? (
         <DeleteAccountDialog pending={deleting} onCancel={closeDelete} onConfirm={handleDelete} />
       ) : null}

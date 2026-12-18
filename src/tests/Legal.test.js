@@ -27,7 +27,9 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'Terms of Service' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Agreement' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Limitation of liability' })).toBeInTheDocument();
-    expect(screen.getByText(/Effective December 7, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Effective December 17, 2026/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Content' })).toBeInTheDocument();
+    expect(screen.getByText(/flag a comment/)).toBeInTheDocument();
     expect(screen.getByText(/agree to the updated terms before you continue/)).toBeInTheDocument();
     expect(terms).toHaveClass('h-dvh', 'flex');
     expect(screen.getByRole('button', { name: /Back/ }).closest('.sticky')).toHaveClass('sticky', 'top-0', 'pt-safe-top', 'border-b');

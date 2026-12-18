@@ -1,4 +1,5 @@
 const { isDbHealthy, query, withTransaction } = require('../db');
+const blockQueries = require('../queries/blockQueries');
 const scoreQueries = require('../queries/scoreQueries');
 const { parsePaste, parsePasteResults, songless } = require('../parsers');
 const { puzzleDate } = require('../parsers/puzzleDate');
@@ -298,7 +299,8 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
   );
   try {
     const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), null]);
-    const filtered = rowsForBoard(listed.rows, 'none', songless.podiumCategory);
+    const visible = await rowsVisibleTo(listed.rows, userId);
+    const filtered = rowsForBoard(visible, 'none', songless.podiumCategory);
     const standings = buildStandings(filtered, userId, null);
     const mine = standings.board(0, {
       slug: game.slug,
@@ -517,7 +519,8 @@ const confirmSongless = async (userId, recognized, trimmed, now, groupIds, timez
   );
   try {
     const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), null]);
-    const filtered = rowsForBoard(listed.rows, 'none', songless.podiumCategory);
+    const visible = await rowsVisibleTo(listed.rows, userId);
+    const filtered = rowsForBoard(visible, 'none', songless.podiumCategory);
     const standings = buildStandings(filtered, userId, null);
     const mine = standings.board(0, {
       slug: game.slug,
@@ -1841,6 +1844,15 @@ const collapseSongless = (rows) => (rows || []).map((row) => {
   };
 });
 
+const rowsVisibleTo = async (rows, viewerId) => {
+  const id = Number(viewerId);
+  if (!Number.isInteger(id) || id <= 0 || !rows?.length) return rows;
+  const hidden = await query(blockQueries.hiddenIds, [id]);
+  if (!hidden.rows.length) return rows;
+  const ids = new Set(hidden.rows.map((row) => Number(row.user_id)));
+  return rows.filter((row) => !ids.has(Number(row.user_id)));
+};
+
 const rowsForBoard = (rows, hints = 'none', category = songless.podiumCategory) => {
   const hinted = filterHintRows(rows, hints);
   if (songless.ids.has(category)) {
@@ -1871,7 +1883,8 @@ const globalBoard = async (
     ? userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
     : null;
   const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), ids]);
-  const filtered = rowsForBoard(listed.rows, hints, category);
+  const visible = await rowsVisibleTo(listed.rows, viewerId);
+  const filtered = rowsForBoard(visible, hints, category);
   return buildStandings(filtered, viewerId, range);
 };
 
@@ -1881,8 +1894,9 @@ const glancePack = async (viewerId, timezone, userIds) => {
     ? userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
     : null;
   const listed = await query(scoreQueries.listGlobalRows, [safeZone(timezone), ids]);
+  const visible = await rowsVisibleTo(listed.rows, viewerId);
   const pack = (category) => buildStandings(
-    rowsForBoard(listed.rows, 'none', category),
+    rowsForBoard(visible, 'none', category),
     viewerId,
     null
   );
@@ -1899,8 +1913,9 @@ const recap = async (userId, timezone, period) => {
   const zone = safeZone(timezone);
   const span = period === 'week' ? 'week' : 'today';
   const listed = await query(scoreQueries.listGlobalRows, [zone, null]);
+  const visible = await rowsVisibleTo(listed.rows, userId);
   const standings = buildStandings(
-    rowsForBoard(listed.rows, 'none', songless.podiumCategory),
+    rowsForBoard(visible, 'none', songless.podiumCategory),
     userId,
     null
   );

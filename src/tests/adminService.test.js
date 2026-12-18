@@ -65,12 +65,14 @@ describe('adminService', () => {
     query
       .mockResolvedValueOnce({ rows: [{ count: 2 }] })
       .mockResolvedValueOnce({ rows: [{ count: 1 }] })
-      .mockResolvedValueOnce({ rows: [{ count: 4 }] });
+      .mockResolvedValueOnce({ rows: [{ count: 4 }] })
+      .mockResolvedValueOnce({ rows: [{ count: 3 }] });
     const unseen = await adminService.unseenCount();
-    expect(unseen).toEqual({ count: 7 });
+    expect(unseen).toEqual({ count: 10 });
     expect(query).toHaveBeenCalledWith(gameRequestQueries.countUnseen);
     expect(query).toHaveBeenCalledWith(bugQueries.countUnseen);
     expect(query).toHaveBeenCalledWith(featureRequestQueries.countUnseen);
+    expect(query).toHaveBeenCalledWith(require('../../server/queries/feedQueries').countUnseenCommentReports);
 
     query.mockResolvedValue({ rows: [] });
     const cleared = await adminService.markSeen();

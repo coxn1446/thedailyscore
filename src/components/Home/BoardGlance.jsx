@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import toast from 'react-hot-toast';
 import GameLogo from '../Brand/GameLogo';
+import { CopyMark } from '../Brand/Marks';
 import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
@@ -9,10 +11,12 @@ import { guestEnabledSlugs, guestGameOrder } from '../../helpers/guestCache';
 import {
   SCORE_POSTED,
   formatBestGuesses,
+  formatGlanceCopy,
   formatGuesses,
   formatResult,
   formatScore,
 } from '../../helpers/scoreHelpers';
+import { copyText } from '../../utils/copyText';
 import { selectUser } from '../../store/auth.reducer';
 import { SONGLESS_VIEWS } from '../../helpers/songlessScore';
 
@@ -144,18 +148,54 @@ export const GlanceCard = ({ row, period, scope }) => {
     row.slug === 'songless' ? `&category=${encodeURIComponent(songlessView)}` : ''
   }`;
   const mark = (entry) => entryMark(entry, row, songlessView);
+  const youInPodium = Boolean(mine) && leaders.some((entry) => entry.mine || entry.user_id === mine.user_id);
+  const copyRows = youInPodium || !mine ? leaders.slice(0, 3) : [...leaders.slice(0, 3), mine];
+  const copyGlance = async () => {
+    if (!copyRows.length) return;
+    try {
+      await copyText(formatGlanceCopy({
+        name: row.name,
+        scope,
+        entries: copyRows.map((entry) => ({
+          rank: entry.rank,
+          display_name: entry.display_name,
+          handle: entry.handle,
+          result: mark(entry),
+          snippet: entry.snippet,
+        })),
+        url: `https://thedailyscore.site${boardHref}`,
+      }));
+      toast.success('Copied');
+    } catch (err) {
+      toast.error(err.message || 'Could not copy');
+    }
+  };
 
   return (
     <article className="flex h-full flex-col border border-border-strong bg-background">
-      <Link
-        to={boardHref}
-        data-track="Open board"
-        data-track-game={row.slug}
-        className="flex items-center gap-space-sm border-b border-border px-space-md py-space-sm text-primary hover:text-secondary"
-      >
-        <GameLogo slug={row.slug} className="h-6 w-6" />
-        <span className="font-masthead text-headline-md">{row.name}</span>
-      </Link>
+      <div className="flex items-center gap-space-sm border-b border-border px-space-md py-space-sm">
+        <Link
+          to={boardHref}
+          data-track="Open board"
+          data-track-game={row.slug}
+          className="flex min-w-0 flex-1 items-center gap-space-sm text-primary hover:text-secondary"
+        >
+          <GameLogo slug={row.slug} className="h-6 w-6" />
+          <span className="font-masthead text-headline-md">{row.name}</span>
+        </Link>
+        {copyRows.length ? (
+          <button
+            type="button"
+            aria-label={`Copy ${row.name}`}
+            data-track="Copy leaderboard"
+            data-track-game={row.slug}
+            onClick={copyGlance}
+            className="inline-flex shrink-0 text-primary hover:text-secondary"
+          >
+            <CopyMark />
+          </button>
+        ) : null}
+      </div>
       {row.slug === 'songless' ? (
         <nav aria-label="Songless category" className="flex flex-wrap gap-space-lg border-b border-border px-space-md">
           {SONGLESS_VIEWS.map((item) => (

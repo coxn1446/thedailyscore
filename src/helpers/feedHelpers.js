@@ -37,6 +37,19 @@ export const postComment = (scoreId, body, imageUrl) =>
     return data;
   });
 
+export const likeComment = (commentId) => request(`/api/feed/comments/${commentId}/like`, { method: 'POST' }).then((data) => {
+  sendBeacon({ event: 'element_click', element: 'Comment Liked', comment_id: Number(commentId) });
+  return data;
+});
+
+export const unlikeComment = (commentId) => request(`/api/feed/comments/${commentId}/like`, { method: 'DELETE' });
+
+export const reportComment = (commentId, reason, details) =>
+  request(`/api/feed/comments/${commentId}/report`, {
+    method: 'POST',
+    body: JSON.stringify({ reason, details }),
+  });
+
 export const deleteComment = (commentId) => request(`/api/feed/comments/${commentId}`, { method: 'DELETE' }).then((data) => {
   sendBeacon({ event: 'comment_deleted', comment_id: Number(commentId) });
   return data;

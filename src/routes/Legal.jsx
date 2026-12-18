@@ -125,7 +125,31 @@ export const TermsOfService = () => (
       <p>
         A friend request uses an exact handle. The other person can accept or decline. You can cancel a request you
         sent, and either person can end an accepted friendship. The Friends board shows you and the people who have
-        accepted.
+        accepted. You can block another reader. Their posts leave your feed, and yours leave theirs. You do not
+        appear on each other’s leaderboards. They cannot comment on your posts.
+      </p>
+    </Section>
+    <Section title="Content">
+      <p>
+        Comments, captions, and portraits are content you submit. You keep ownership of that material.
+        You grant us a license to host and display it to other readers so the service can operate. The
+        license ends when you delete that content or your account, except for copies other people have
+        already saved and for short-lived backups described in the Privacy Policy.
+      </p>
+      <p>
+        You may not submit content that is unlawful or objectionable. That includes spam or scams,
+        harassment or bullying, hate or discrimination, violence or threats, sexually explicit material,
+        content that sexualizes a minor, self-harm or dangerous activity, illegal activity or regulated
+        goods, and impersonation, fraud, or infringement. We do not tolerate objectionable content or
+        abuse of another reader.
+      </p>
+      <p>
+        A signed-in reader can flag a comment and choose a reason. We review flags. We may remove a
+        comment, a caption, or a portrait, and we may suspend or close the account, when the content
+        breaks these terms. A flag does not by itself remove the comment. To report something else,
+        email <MailLink subject="Content report" />. We are not obligated to monitor every comment. To
+        the fullest extent the law allows, we are not liable for content a reader submits. We act on
+        reports we receive.
       </p>
     </Section>
     <Section title="Notifications and Instagram">
@@ -141,7 +165,7 @@ export const TermsOfService = () => (
         <li>impersonate another person or misrepresent your affiliation</li>
         <li>harass, threaten, or abuse another reader</li>
         <li>upload a portrait you do not have the right to use</li>
-        <li>submit unlawful content in a paste, a name, a handle, or a game request</li>
+        <li>submit unlawful or objectionable content in a paste, a comment, a caption, a portrait, a name, a handle, or a game request</li>
         <li>probe, scrape, overload, or disrupt the service, or attempt to access another account</li>
         <li>use the service to send spam or to collect other people’s information</li>
       </ul>
@@ -216,6 +240,12 @@ export const Privacy = () => (
         </li>
         <li>The catalog games you turn on or off, and night mode and notification preferences.</li>
         <li>Friend requests, acceptances, declines, and removals.</li>
+        <li>Comments and captions you write, and pictures attached to a comment.</li>
+        <li>Likes on a score or a comment.</li>
+        <li>
+          A flag on a comment: the comment, the reason you chose, any note you add, and that you filed
+          the flag.
+        </li>
         <li>A game request: the game name and any note you add.</li>
         <li>Messages you send us at the support address.</li>
       </ul>
@@ -273,7 +303,9 @@ export const Privacy = () => (
       <ul className="list-disc space-y-space-xs pl-space-lg">
         <li>Create and secure your account, including password reset and email verification links.</li>
         <li>Parse a paste, file the score, and rank it on the leaderboard.</li>
-        <li>Show your name, handle, portrait, and scores to other signed-in readers.</li>
+        <li>Show your name, handle, portrait, scores, captions, and comments to other readers.</li>
+        <li>Review a flag, remove content that breaks the Terms, and suspend an account that does.</li>
+        <li>Tell you when someone likes your comment, and tell an administrator when a comment is flagged.</li>
         <li>Send a friend request, a friend acceptance, a rank-1 notice, or the 8pm reminder when those notices are on.</li>
         <li>Remember the games you play, your night mode, and your notification choices.</li>
         <li>Respond to support mail and to game requests.</li>
@@ -314,7 +346,7 @@ export const Privacy = () => (
     </Section>
     <Section title="How long we keep it">
       <p>
-        We keep account information, scores, friendships, and preferences while the account exists. Deleting a score
+        We keep account information, scores, friendships, blocks, and preferences while the account exists. Deleting a score
         in your archive removes that score and its paste. Deleting the account removes the account and the related
         records described on <Link to="/account-deletion" className={linkClass}>Account Deletion</Link>.
       </p>
@@ -404,6 +436,7 @@ export const AccountDeletion = () => (
         <li>Your portrait address, timezone, game choices, and notification and night-mode settings.</li>
         <li>Your filed scores and the original pastes.</li>
         <li>Friend requests and friendships, in both directions.</li>
+        <li>Blocks you created, and blocks other readers created against your account.</li>
         <li>Device tokens used for notifications.</li>
         <li>Game requests you filed.</li>
         <li>Your session.</li>

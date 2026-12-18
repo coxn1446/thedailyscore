@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -400,6 +400,63 @@ describe('ScoreFeed', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/');
     expect(screen.getByRole('button', { name: 'Like 1' })).toBeInTheDocument();
     expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/like'))).toBe(false);
+  });
+
+  test('shows a portrait, a like, and a flag on a comment', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      const path = String(url);
+      if (path.endsWith('/comments/1/like') && options.method === 'POST') {
+        return { ok: true, status: 200, json: async () => ({ liked: true, like_count: 1 }) };
+      }
+      if (path.endsWith('/comments/1/report') && options.method === 'POST') {
+        return { ok: true, status: 200, json: async () => ({ success: true, alreadyReported: false }) };
+      }
+      if (path.endsWith('/comments')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            comments: [{
+              comment_id: 1,
+              body: 'sharp',
+              like_count: 0,
+              liked: false,
+              user: { user_id: 8, handle: 'bea', display_name: 'Bea', portrait_url: '/uploads/bea.png' },
+            }],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: { auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false } },
+    });
+    const view = render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/post/3']}>
+          <ScoreCard post={post} viewerId={4} detail onChange={() => {}} />
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByText('sharp')).toBeInTheDocument();
+    expect(view.container.querySelector('img.portrait')).toHaveAttribute('src', '/uploads/bea.png');
+    expect(screen.getAllByRole('link', { name: 'Bea' }).some((link) => link.getAttribute('href') === '/profile/bea')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Like 0' }));
+    expect(await screen.findByRole('button', { name: 'Liked 1' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Flag' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Flag comment' });
+    expect(dialog).toHaveClass('max-h-[70dvh]');
+    expect(within(dialog).getByRole('radiogroup')).toHaveClass('overflow-y-auto');
+    expect(within(dialog).getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Submit' }));
+    expect(toast.error).toHaveBeenCalledWith('Add a short note');
+    expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/report'))).toBe(false);
+    await user.click(within(dialog).getByRole('radio', { name: 'Harassment or bullying' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Thanks — your flag was submitted'));
   });
 
   test('shows comments to a guest and toasts when they try to write', async () => {

@@ -207,7 +207,7 @@ describe('App desks and sign-in', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Terms and Privacy' });
     expect(dialog).toHaveClass('max-w-sm');
     expect(dialog.parentElement).toHaveClass('items-center', 'justify-center');
-    expect(screen.getByText(/changed on December 7, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/changed on December 17, 2026/)).toBeInTheDocument();
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getByTestId('desk-home')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox'));

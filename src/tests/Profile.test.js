@@ -124,12 +124,15 @@ describe('Profile bests', () => {
   });
 
   test('shows one stats grid for each game', async () => {
+    const user = userEvent.setup();
     renderProfile();
     expect(await screen.findByText('230')).toBeInTheDocument();
     expect(screen.getByText('2/6')).toBeInTheDocument();
     expect(screen.getByText('35')).toBeInTheDocument();
     expect(screen.getByText('55.5')).toBeInTheDocument();
-    expect(screen.getByText('5m19s · 2 hints · 1 give-up')).toBeInTheDocument();
+    expect(screen.queryByText('5m19s · 2 hints · 1 give-up')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Redactle details' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('5m19s · 2 hints · 1 give-up');
     expect(screen.queryByText('Guesses')).not.toBeInTheDocument();
     expect(screen.queryByText('Points')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute('aria-pressed', 'true');
@@ -754,6 +757,8 @@ describe('Profile bests', () => {
       </Provider>
     );
     await user.click(await screen.findByRole('button', { name: 'Add Friend' }));
+    expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
+    await user.click(screen.getByRole('button', { name: 'Block' }));
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.getByTestId('where')).toHaveTextContent('/profile/bea');
     expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/friends'))).toBe(false);

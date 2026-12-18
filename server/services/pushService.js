@@ -314,6 +314,18 @@ const notifyLike = async ({ authorId, scoreId, actor, gameName, puzzleNumber }) 
   );
 };
 
+const notifyCommentLike = async ({ authorId, scoreId, actor, gameName, puzzleNumber }) => {
+  if (!authorId || Number(authorId) === Number(actor?.user_id)) return { sent: 0 };
+  return sendTo(
+    [authorId],
+    {
+      title: 'The Daily Score',
+      body: `${labelOf(actor)} liked your comment on ${scoreLabel(gameName, puzzleNumber)}.`,
+      data: { type: 'comment_like', score_id: String(scoreId), path: postPath(scoreId) },
+    }
+  );
+};
+
 const notifyComment = async ({ authorId, scoreId, actor, gameName, puzzleNumber }) => {
   if (!authorId || Number(authorId) === Number(actor?.user_id)) return { sent: 0 };
   return sendTo(
@@ -360,6 +372,7 @@ const ADMIN_COPY = {
   game_request: 'requested a game.',
   feature_request: 'requested a feature.',
   bug_report: 'reported a bug.',
+  comment_flag: 'flagged a comment.',
 };
 
 const notifyAdminRequest = async ({ adminIds, actor, kind }) => {
@@ -381,6 +394,7 @@ module.exports = {
   notifyReaction,
   notifyParlor,
   notifyLike,
+  notifyCommentLike,
   notifyComment,
   notifyMention,
   notifyFriendRequest,

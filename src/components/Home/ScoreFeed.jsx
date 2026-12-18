@@ -25,8 +25,11 @@ import {
   fetchComments,
   fetchFeed,
   fetchPost,
+  likeComment,
   likeScore,
   postComment,
+  reportComment,
+  unlikeComment,
   setScoreCaption,
   unlikeScore,
   uploadPicture,
@@ -39,6 +42,7 @@ import {
   renderMentionParts,
 } from '../../helpers/commentMentions';
 import CaptionField from './CaptionField';
+import FlagComment from './FlagComment';
 
 const linkClass =
   'font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
@@ -96,6 +100,8 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
   const [mention, setMention] = useState(null);
   const [gifOpen, setGifOpen] = useState(false);
   const [gifUrl, setGifUrl] = useState('');
+  const [flagId, setFlagId] = useState(null);
+  const [flagSending, setFlagSending] = useState(false);
   const formRef = useRef(null);
   const inputRef = useRef(null);
   const endRef = useRef(null);
@@ -254,6 +260,47 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
     restoreFocus.current = false;
     sendingRef.current = false;
   });
+
+  const toggleLike = async (comment) => {
+    if (!viewerId) {
+      notifyLoginRequired('like');
+      return;
+    }
+    const liked = !comment.liked;
+    const previous = comment;
+    setComments((current) => (current || []).map((row) => (
+      row.comment_id === comment.comment_id
+        ? { ...row, liked, like_count: Math.max(0, (Number(row.like_count) || 0) + (liked ? 1 : -1)) }
+        : row
+    )));
+    try {
+      const next = liked ? await likeComment(comment.comment_id) : await unlikeComment(comment.comment_id);
+      setComments((current) => (current || []).map((row) => (
+        row.comment_id === comment.comment_id
+          ? { ...row, liked: next.liked, like_count: next.like_count }
+          : row
+      )));
+    } catch (err) {
+      setComments((current) => (current || []).map((row) => (
+        row.comment_id === comment.comment_id ? previous : row
+      )));
+      toast.error(err.message || 'Could not like');
+    }
+  };
+
+  const submitFlag = async ({ reason, details }) => {
+    if (!flagId || flagSending) return;
+    setFlagSending(true);
+    try {
+      const saved = await reportComment(flagId, reason, details);
+      toast.success(saved?.alreadyReported ? 'You already flagged this comment' : 'Thanks — your flag was submitted');
+      setFlagId(null);
+    } catch (err) {
+      toast.error(err.message || 'Could not flag comment');
+    } finally {
+      setFlagSending(false);
+    }
+  };
 
   const remove = async (commentId) => {
     if (pending) return;
@@ -419,27 +466,70 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
     <>
       <div className={pinned ? 'mt-space-sm' : 'mt-space-sm'}>
         {error ? <p role="alert" className="font-sans text-body-md text-error">{error}</p> : null}
-        {(comments || []).map((comment) => (
-          <div key={comment.comment_id} className="border-t border-border py-space-sm">
-            <p className="font-sans text-caption text-muted">{nameOf(comment.user)}</p>
-            {comment.body ? <CommentBody body={comment.body} /> : null}
-            {comment.image_url ? (
-              <button type="button" aria-label="Open picture" onClick={() => setViewer(comment.image_url)} className="mt-space-sm block max-w-full cursor-pointer text-left">
-                <img src={comment.image_url} alt="Picture" className="max-h-64 max-w-full border border-border object-contain object-left" />
-              </button>
-            ) : null}
-            {Number(comment.user?.user_id) === Number(viewerId) ? (
-              <button type="button" onClick={() => remove(comment.comment_id)} className="mt-space-sm font-sans text-caption text-muted hover:text-primary">
-                Delete
-              </button>
-            ) : null}
-          </div>
-        ))}
+        {(comments || []).map((comment) => {
+          const mine = Number(comment.user?.user_id) === Number(viewerId);
+          const liked = Boolean(comment.liked);
+          const likeCount = Number(comment.like_count) || 0;
+          const likeLabel = `${liked ? 'Liked' : 'Like'} ${likeCount}`;
+          const profile = comment.user?.handle ? `/profile/${comment.user.handle}` : '';
+          return (
+            <div key={comment.comment_id} className="flex gap-space-sm border-t border-border py-space-sm">
+              <Portrait user={comment.user} className="h-8 w-8 shrink-0" />
+              <div className="min-w-0 flex-1">
+                {profile ? (
+                  <Link to={profile} className="font-sans text-caption text-muted hover:text-primary">{nameOf(comment.user)}</Link>
+                ) : (
+                  <p className="font-sans text-caption text-muted">{nameOf(comment.user)}</p>
+                )}
+                {comment.body ? <CommentBody body={comment.body} /> : null}
+                {comment.image_url ? (
+                  <button type="button" aria-label="Open picture" onClick={() => setViewer(comment.image_url)} className="mt-space-sm block max-w-full cursor-pointer text-left">
+                    <img src={comment.image_url} alt="Picture" className="max-h-64 max-w-full border border-border object-contain object-left" />
+                  </button>
+                ) : null}
+                <div className="mt-space-sm flex items-center gap-space-lg">
+                  <button
+                    type="button"
+                    aria-label={likeLabel}
+                    aria-pressed={liked}
+                    data-track="Like comment"
+                    onClick={() => toggleLike(comment)}
+                    className={`inline-flex items-center gap-space-xs font-mono text-caption ${liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
+                  >
+                    <LikeMark filled={liked} />
+                    {likeCount}
+                  </button>
+                  {mine ? (
+                    <button type="button" onClick={() => remove(comment.comment_id)} className="font-sans text-caption text-muted hover:text-primary">
+                      Delete
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-track="Flag comment"
+                      onClick={() => (viewerId ? setFlagId(comment.comment_id) : notifyLoginRequired('comment'))}
+                      className="font-sans text-caption text-muted hover:text-primary"
+                    >
+                      Flag
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
         {pinned ? null : composer}
         <div ref={endRef} />
       </div>
       {pinned && composerHost ? createPortal(composer, composerHost) : null}
       {viewer ? <PhotoViewer src={viewer} onClose={() => setViewer('')} /> : null}
+      {flagId ? (
+        <FlagComment
+          sending={flagSending}
+          onClose={() => !flagSending && setFlagId(null)}
+          onSubmit={submitFlag}
+        />
+      ) : null}
       {gifOpen ? (
         <GifPicker
           onClose={() => setGifOpen(false)}
@@ -507,7 +597,8 @@ const ScoreCaption = ({ post, mine, played, onChange, editing = false, onEditing
       }
       const scoreId = Number(post.score_id);
       sendBeacon({
-        event: adding ? 'caption_added' : 'caption_edited',
+        event: 'element_click',
+        element: adding ? 'Caption Added' : 'Caption Edited',
         score_id: Number.isInteger(scoreId) && scoreId > 0 ? scoreId : undefined,
         game_slug: post.game?.slug || undefined,
       });
@@ -616,7 +707,7 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage, caption = null })
             </div>
           )}
           {row.result?.snippet ? (
-            <pre className="mt-space-sm overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
+            <pre className="mt-space-sm whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
           ) : null}
           {row.key === 'average' ? null : <SealStrip trophies={row.result?.featured_trophies} />}
         </li>
@@ -791,7 +882,7 @@ export const ScoreCard = ({
           <div className="mt-space-md">
             <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
             {post.snippet ? (
-              <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
+              <pre className="mt-space-md whitespace-pre-wrap font-mono text-caption text-primary">
                 {post.snippet}
               </pre>
             ) : null}
@@ -803,7 +894,7 @@ export const ScoreCard = ({
           <Link to={`/post/${post.score_id}`} className="mt-space-md block text-primary">
             <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
             {post.snippet ? (
-              <pre className="mt-space-md overflow-x-auto whitespace-pre-wrap font-mono text-caption text-primary">
+              <pre className="mt-space-md whitespace-pre-wrap font-mono text-caption text-primary">
                 {post.snippet}
               </pre>
             ) : null}

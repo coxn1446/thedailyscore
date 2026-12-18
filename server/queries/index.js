@@ -7,6 +7,7 @@ const parlorQueries = require('./parlorQueries');
 const deviceQueries = require('./deviceQueries');
 const pushQueries = require('./pushQueries');
 const friendQueries = require('./friendQueries');
+const blockQueries = require('./blockQueries');
 const feedQueries = require('./feedQueries');
 const notificationQueries = require('./notificationQueries');
 const bugQueries = require('./bugQueries');
@@ -23,6 +24,7 @@ module.exports = {
   deviceQueries,
   pushQueries,
   friendQueries,
+  blockQueries,
   feedQueries,
   notificationQueries,
   bugQueries,

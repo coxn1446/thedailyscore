@@ -8,6 +8,7 @@ import { fetchProfile } from '../../helpers/profileHelpers';
 import { fetchFriends } from '../../helpers/friendHelpers';
 import { formatBestGuesses, formatMetrics } from '../../helpers/scoreHelpers';
 import GameLogo from '../Brand/GameLogo';
+import WeightTip from '../Groups/WeightTip';
 import { MastheadSlot } from '../Layout/MastheadSlot';
 import PublicProfile from './PublicProfile';
 import ScoreChart from './ScoreChart';
@@ -258,8 +259,15 @@ const ProfileDesk = () => {
                       </span>
                       <span className="text-right font-mono text-body-md text-primary">{formatBest(game)}</span>
                       <span className="flex flex-col items-end text-right">
-                        <span className="font-mono text-body-md text-primary">{formatAverage(game)}</span>
-                        {detail ? <span className="font-mono text-caption text-muted">{detail}</span> : null}
+                        <span className="inline-flex items-center justify-end gap-space-xs">
+                          <span className="font-mono text-body-md text-primary">{formatAverage(game)}</span>
+                          {game.slug === 'redactle' && detail ? (
+                            <WeightTip text={detail} label="Redactle details" />
+                          ) : null}
+                        </span>
+                        {game.slug !== 'redactle' && detail ? (
+                          <span className="font-mono text-caption text-muted">{detail}</span>
+                        ) : null}
                       </span>
                       <span className="text-right font-mono text-body-md text-primary">{game.played}</span>
                     </div>

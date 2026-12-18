@@ -2,6 +2,8 @@ const { isDbHealthy, query } = require('../db');
 const gameRequestQueries = require('../queries/gameRequestQueries');
 const bugQueries = require('../queries/bugQueries');
 const featureRequestQueries = require('../queries/featureRequestQueries');
+const feedQueries = require('../queries/feedQueries');
+const { reasonLabel } = require('../constants/commentReportReasons');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
 
@@ -50,6 +52,25 @@ const listFeatures = async ({ hidden = false } = {}) => {
   };
 };
 
+const listCommentReports = async ({ hidden = false } = {}) => {
+  requireDb();
+  const listed = await query(feedQueries.listCommentReports, [hidden === true]);
+  return {
+    reports: listed.rows.map((row) => ({
+      report_id: Number(row.report_id),
+      reason: reasonLabel(row.reason_code),
+      details: row.details || '',
+      comment_body: row.comment_body || '',
+      author_name: row.author_name || row.author_handle || '',
+      seen: flagged(row.seen),
+      hidden: flagged(row.hidden),
+      created_at: row.created_at ? new Date(row.created_at).toISOString() : null,
+      handle: row.handle,
+      display_name: row.display_name,
+    })),
+  };
+};
+
 const setHidden = async (kind, id, hidden) => {
   requireDb();
   const requestId = Number(id);
@@ -58,7 +79,9 @@ const setHidden = async (kind, id, hidden) => {
     ? featureRequestQueries.setHidden
     : kind === 'bug'
       ? bugQueries.setHidden
-      : gameRequestQueries.setHidden;
+      : kind === 'comment'
+        ? feedQueries.setCommentReportHidden
+        : gameRequestQueries.setHidden;
   const { rows } = await query(sql, [requestId, hidden === true]);
   if (!rows[0]) httpError(404, 'Request not found');
   return { hidden: flagged(rows[0].hidden) };
@@ -66,12 +89,13 @@ const setHidden = async (kind, id, hidden) => {
 
 const unseenCount = async () => {
   requireDb();
-  const [requests, bugs, features] = await Promise.all([
+  const [requests, bugs, features, flags] = await Promise.all([
     query(gameRequestQueries.countUnseen),
     query(bugQueries.countUnseen),
     query(featureRequestQueries.countUnseen),
+    query(feedQueries.countUnseenCommentReports),
   ]);
-  const count = [requests, bugs, features].reduce(
+  const count = [requests, bugs, features, flags].reduce(
     (sum, result) => sum + (Number(result?.rows?.[0]?.count) || 0),
     0
   );
@@ -83,7 +107,8 @@ const markSeen = async () => {
   await query(gameRequestQueries.markSeen);
   await query(bugQueries.markSeen);
   await query(featureRequestQueries.markSeen);
+  await query(feedQueries.markCommentReportsSeen);
   return { count: 0 };
 };
 
-module.exports = { listRequests, listFeatures, unseenCount, markSeen, setHidden };
+module.exports = { listRequests, listFeatures, listCommentReports, unseenCount, markSeen, setHidden };

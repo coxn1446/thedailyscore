@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { blockUser, unblockUser } from '../../helpers/blockHelpers';
 import { acceptFriend, notifyFriendsChanged, removeFriend, requestFriend } from '../../helpers/friendHelpers';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { fetchPlayer } from '../../helpers/profileHelpers';
@@ -69,6 +70,24 @@ const PublicProfile = ({ handle }) => {
     }
   };
 
+  const toggleBlock = async () => {
+    if (!player || pending) return;
+    if (!user?.user_id) {
+      notifyLoginRequired('block');
+      return;
+    }
+    setPending(true);
+    try {
+      if (player.blocked) await unblockUser(player.user.user_id);
+      else await blockUser(player.user.user_id);
+      load(span);
+    } catch (err) {
+      setError(err.message || 'Could not update this block.');
+    } finally {
+      setPending(false);
+    }
+  };
+
   if (error && !player) {
     return <p role="alert" className="font-sans text-body-md text-error">{error}</p>;
   }
@@ -108,14 +127,25 @@ const PublicProfile = ({ handle }) => {
         </div>
       </div>
       {status !== 'self' ? (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={follow}
-          className={`${ruleButtonClass} mt-space-lg`}
-        >
-          {label}
-        </button>
+        <div className="mt-space-lg flex flex-wrap gap-space-sm">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={follow}
+            className={ruleButtonClass}
+          >
+            {label}
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            data-track={player.blocked ? 'Unblock' : 'Block'}
+            onClick={toggleBlock}
+            className={ruleButtonClass}
+          >
+            {player.blocked ? 'Unblock' : 'Block'}
+          </button>
+        </div>
       ) : null}
       <TrophyCase trophies={player.trophies || []} />
       {error ? <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p> : null}

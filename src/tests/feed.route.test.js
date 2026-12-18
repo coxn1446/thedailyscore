@@ -7,6 +7,8 @@ jest.mock('../../server/services/feedService', () => ({
   removeComment: jest.fn(),
   setImage: jest.fn(),
   setCaption: jest.fn(),
+  setCommentLike: jest.fn(),
+  reportComment: jest.fn(),
 }));
 
 const feedService = require('../../server/services/feedService');
@@ -94,6 +96,22 @@ describe('feed routes', () => {
     const removed = await invoke('DELETE', '/comments/9', { authenticated: true });
     expect(removed.body.ok).toBe(true);
     expect(feedService.removeComment).toHaveBeenCalledWith(4, 9);
+  });
+
+  test('likes and flags a comment for the caller', async () => {
+    feedService.setCommentLike.mockResolvedValue({ liked: true, like_count: 1 });
+    feedService.reportComment.mockResolvedValue({ success: true, alreadyReported: false });
+    const liked = await invoke('POST', '/comments/9/like', { authenticated: true });
+    expect(liked.body.liked).toBe(true);
+    expect(feedService.setCommentLike).toHaveBeenCalledWith(4, 9, true);
+    const guest = await invoke('POST', '/comments/9/report', { body: { reason: 'spam_scams' } });
+    expect(guest.status).toBe(401);
+    const flagged = await invoke('POST', '/comments/9/report', {
+      authenticated: true,
+      body: { reason: 'spam_scams', details: '' },
+    });
+    expect(flagged.body.success).toBe(true);
+    expect(feedService.reportComment).toHaveBeenCalledWith(4, 9, 'spam_scams', '');
   });
 
   test('returns one score for the post route', async () => {

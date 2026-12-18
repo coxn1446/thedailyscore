@@ -4,11 +4,13 @@ import { useSelector } from 'react-redux';
 import { ruleButtonClass } from '../components/Auth/AuthPageLayout';
 import {
   fetchBugReports,
+  fetchCommentReports,
   fetchFeatureRequests,
   fetchGameRequests,
   markRequestsSeen,
   notifyAdminSeen,
   setBugHidden,
+  setCommentReportHidden,
   setFeatureHidden,
   setGameRequestHidden,
 } from '../helpers/adminHelpers';
@@ -57,6 +59,7 @@ const Admin = () => {
   const [requests, setRequests] = useState(null);
   const [features, setFeatures] = useState(null);
   const [reports, setReports] = useState(null);
+  const [flags, setFlags] = useState(null);
   const [error, setError] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [pendingId, setPendingId] = useState(null);
@@ -68,16 +71,19 @@ const Admin = () => {
       fetchGameRequests(showHidden),
       fetchFeatureRequests(showHidden),
       fetchBugReports(showHidden),
+      fetchCommentReports(showHidden),
     ])
-      .then(async ([games, ideas, bugs]) => {
+      .then(async ([games, ideas, bugs, flagged]) => {
         if (cancelled) return;
         const filed = games.requests || [];
         const asked = ideas.features || [];
         const sent = bugs.reports || [];
+        const comments = flagged.reports || [];
         setRequests(filed);
         setFeatures(asked);
         setReports(sent);
-        if (!showHidden && (filed.some((row) => !row.seen) || asked.some((row) => !row.seen) || sent.some((row) => !row.seen))) {
+        setFlags(comments);
+        if (!showHidden && (filed.some((row) => !row.seen) || asked.some((row) => !row.seen) || sent.some((row) => !row.seen) || comments.some((row) => !row.seen))) {
           await markRequestsSeen().catch(() => {});
           notifyAdminSeen();
         }
@@ -96,13 +102,15 @@ const Admin = () => {
     try {
       if (kind === 'game') await setGameRequestHidden(id, !showHidden);
       else if (kind === 'feature') await setFeatureHidden(id, !showHidden);
+      else if (kind === 'comment') await setCommentReportHidden(id, !showHidden);
       else await setBugHidden(id, !showHidden);
       const drop = (rows) => (rows || []).filter((row) => {
-        const rowId = row.request_id || row.feature_request_id || row.bug_report_id;
+        const rowId = row.request_id || row.feature_request_id || row.bug_report_id || row.report_id;
         return rowId !== id;
       });
       if (kind === 'game') setRequests(drop);
       else if (kind === 'feature') setFeatures(drop);
+      else if (kind === 'comment') setFlags(drop);
       else setReports(drop);
     } catch (err) {
       setError(err.message || 'Could not update the request.');
@@ -154,6 +162,24 @@ const Admin = () => {
         idOf={(row) => row.feature_request_id}
         fromOf={(row) => row.display_name || row.handle}
         textOf={(row) => <span className="block whitespace-pre-wrap break-words">{row.body}</span>}
+      />
+      <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Flagged comments</h2>
+      <RequestRows
+        rows={flags}
+        empty="No flags."
+        pendingId={pendingId}
+        hiddenLabel={action}
+        onHide={(row) => hide('comment', row.report_id)}
+        idOf={(row) => row.report_id}
+        fromOf={(row) => row.display_name || row.handle}
+        textOf={(row) => (
+          <>
+            {row.reason}
+            {row.comment_body ? <span className="mt-space-xs block break-words font-mono text-caption text-muted">{row.comment_body}</span> : null}
+            {row.details ? <span className="mt-space-xs block whitespace-pre-wrap break-words font-sans text-body-md text-primary">{row.details}</span> : null}
+            {row.author_name ? <span className="mt-space-xs block font-sans text-caption text-muted">{row.author_name}</span> : null}
+          </>
+        )}
       />
       <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Bug reports</h2>
       <RequestRows

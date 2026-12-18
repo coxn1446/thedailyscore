@@ -31,6 +31,8 @@ const TABLES = [
   'parlor_reads',
   'parlors',
   'score_comments',
+  'comment_likes',
+  'comment_reports',
   'score_likes',
   'score_publications',
   'scores',
@@ -45,6 +47,8 @@ BEGIN;
 
 TRUNCATE TABLE
   qa.bug_reports,
+  qa.comment_likes,
+  qa.comment_reports,
   qa.comment_mentions,
   qa.device_tokens,
   qa.friendships,

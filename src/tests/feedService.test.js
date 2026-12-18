@@ -5,15 +5,19 @@ jest.mock('../../server/db', () => ({
 
 jest.mock('../../server/services/pushService', () => ({
   notifyLike: jest.fn(() => Promise.resolve({ sent: 1 })),
+  notifyCommentLike: jest.fn(() => Promise.resolve({ sent: 1 })),
   notifyComment: jest.fn(() => Promise.resolve({ sent: 1 })),
   notifyMention: jest.fn(() => Promise.resolve({ sent: 1 })),
+  notifyAdminRequest: jest.fn(() => Promise.resolve({ sent: 1 })),
 }));
 
 const { isDbHealthy, query } = require('../../server/db');
 const feedQueries = require('../../server/queries/feedQueries');
+const blockQueries = require('../../server/queries/blockQueries');
 const notificationQueries = require('../../server/queries/notificationQueries');
 const scoreQueries = require('../../server/queries/scoreQueries');
 const trophyQueries = require('../../server/queries/trophyQueries');
+const userQueries = require('../../server/queries/userQueries');
 const pushService = require('../../server/services/pushService');
 const feedService = require('../../server/services/feedService');
 
@@ -24,10 +28,13 @@ const users = {
 
 let scores;
 let likes;
+let commentLikes;
+let reports;
 let comments;
 let nextComment;
 let feedScope;
 let scoreMentions;
+let blocks;
 
 const install = () => {
   query.mockImplementation(async (sql, params) => {
@@ -70,6 +77,10 @@ const install = () => {
         .filter((row) => only == null || row.score_id === only)
         .filter((row) => !friendsOnly || row.user_id === readerId)
         .filter((row) => !users[row.user_id].suspended)
+        .filter((row) => !blocks.some((block) => (
+          (block.blocker_id === readerId && block.blocked_id === row.user_id)
+          || (block.blocker_id === row.user_id && block.blocked_id === readerId)
+        )))
         .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || b.score_id - a.score_id)
         .map((row) => ({
           ...row,
@@ -80,6 +91,14 @@ const install = () => {
           comment_count: comments.filter((comment) => comment.score_id === row.score_id).length,
         }));
       return { rows };
+    }
+    if (sql === blockQueries.pair) {
+      const [left, right] = params.map(Number);
+      const hit = blocks.some((block) => (
+        (block.blocker_id === left && block.blocked_id === right)
+        || (block.blocker_id === right && block.blocked_id === left)
+      ));
+      return { rows: hit ? [{ ok: 1 }] : [] };
     }
     if (sql === feedQueries.findScore) {
       const score = scores.find((row) => row.score_id === Number(params[0]));
@@ -144,10 +163,16 @@ const install = () => {
     }
     if (sql === feedQueries.listComments) {
       const scoreId = Number(params[0]);
+      const viewerId = Number(params[1]);
       return {
         rows: comments
           .filter((comment) => comment.score_id === scoreId && !users[comment.user_id].suspended)
-          .map((comment) => ({ ...comment, ...users[comment.user_id] })),
+          .map((comment) => ({
+            ...comment,
+            ...users[comment.user_id],
+            like_count: commentLikes.filter((like) => like.comment_id === comment.comment_id).length,
+            liked: commentLikes.some((like) => like.comment_id === comment.comment_id && like.user_id === viewerId),
+          })),
       };
     }
     if (sql === feedQueries.insertComment) {
@@ -171,6 +196,45 @@ const install = () => {
       const comment = comments.find((row) => row.comment_id === Number(params[0]));
       if (!comment) return { rows: [] };
       return { rows: [{ ...comment, suspended: users[comment.user_id].suspended }] };
+    }
+    if (sql === feedQueries.insertCommentLike) {
+      const row = { comment_id: Number(params[0]), user_id: Number(params[1]) };
+      const exists = commentLikes.some((like) => like.comment_id === row.comment_id && like.user_id === row.user_id);
+      if (!exists) commentLikes.push(row);
+      return { rows: exists ? [] : [row] };
+    }
+    if (sql === feedQueries.deleteCommentLike) {
+      const [commentId, userId] = params.map(Number);
+      commentLikes = commentLikes.filter((like) => !(like.comment_id === commentId && like.user_id === userId));
+      return { rows: [] };
+    }
+    if (sql === feedQueries.countCommentLikes) {
+      const [commentId, userId] = params.map(Number);
+      return {
+        rows: [{
+          like_count: commentLikes.filter((like) => like.comment_id === commentId).length,
+          liked: commentLikes.some((like) => like.comment_id === commentId && like.user_id === userId),
+        }],
+      };
+    }
+    if (sql === feedQueries.insertCommentReport) {
+      const row = {
+        report_id: reports.length + 1,
+        comment_id: Number(params[0]),
+        reporter_id: Number(params[1]),
+        reason_code: params[2],
+        details: params[3],
+      };
+      const exists = reports.some((item) => item.comment_id === row.comment_id && item.reporter_id === row.reporter_id);
+      if (!exists) reports.push(row);
+      return { rows: exists ? [] : [row] };
+    }
+    if (sql === userQueries.findById) {
+      const user = users[Number(params[0])];
+      return { rows: user ? [user] : [] };
+    }
+    if (sql === userQueries.listAdminIds) {
+      return { rows: [{ user_id: 4 }] };
     }
     if (sql === feedQueries.deleteComment) {
       const [commentId, userId] = params.map(Number);
@@ -234,14 +298,19 @@ describe('feed service', () => {
       },
     ];
     likes = [];
+    commentLikes = [];
+    reports = [];
     comments = [];
     nextComment = 1;
     scoreMentions = [];
+    blocks = [];
     feedScope = 'everyone';
     users[4].suspended = false;
     users[8].suspended = false;
     pushService.notifyLike.mockClear();
+    pushService.notifyCommentLike.mockClear();
     pushService.notifyComment.mockClear();
+    pushService.notifyAdminRequest.mockClear();
     pushService.notifyMention.mockClear();
     install();
   });
@@ -259,6 +328,20 @@ describe('feed service', () => {
     expect(payload.day_average.score).toBe(277.5);
     const own = await feedService.get(4, 1);
     expect(own.viewer_score).toBeNull();
+  });
+
+  test('hides posts both ways and refuses a comment after a block', async () => {
+    blocks = [{ blocker_id: 4, blocked_id: 8 }];
+    const ada = await feedService.list(4);
+    const bea = await feedService.list(8);
+    expect(ada.posts.map((post) => post.score_id)).toEqual([1]);
+    expect(bea.posts.map((post) => post.score_id)).toEqual([2]);
+    await expect(feedService.get(8, 1)).rejects.toMatchObject({ status: 404, message: 'Score not found' });
+    await expect(feedService.addComment(8, 1, 'nope')).rejects.toMatchObject({
+      status: 403,
+      message: 'You cannot comment on this post',
+    });
+    await expect(feedService.comments(1, 8)).rejects.toMatchObject({ status: 404, message: 'Score not found' });
   });
 
   test('lists scores for a signed-in reader', async () => {
@@ -334,6 +417,34 @@ describe('feed service', () => {
     await expect(feedService.removeComment(8, saved.comment.comment_id)).resolves.toEqual({ ok: true });
     await expect(feedService.removeComment(8, pictured.comment.comment_id)).resolves.toEqual({ ok: true });
     expect((await feedService.comments(1)).comments).toHaveLength(0);
+  });
+
+  test('likes a comment and flags it once', async () => {
+    const saved = await feedService.addComment(8, 1, 'sharp');
+    const liked = await feedService.setCommentLike(4, saved.comment.comment_id, true);
+    expect(liked).toEqual({ liked: true, like_count: 1 });
+    expect(pushService.notifyCommentLike).toHaveBeenCalledWith(expect.objectContaining({
+      authorId: 8,
+      scoreId: 1,
+    }));
+    const again = await feedService.setCommentLike(4, saved.comment.comment_id, true);
+    expect(again.like_count).toBe(1);
+    expect(pushService.notifyCommentLike).toHaveBeenCalledTimes(1);
+    const listed = await feedService.comments(1, 4);
+    expect(listed.comments[0]).toMatchObject({ liked: true, like_count: 1, user: { portrait_url: null } });
+    await expect(feedService.reportComment(4, saved.comment.comment_id, 'nope')).rejects.toMatchObject({
+      status: 400,
+      message: 'Choose a reason',
+    });
+    await expect(feedService.reportComment(4, saved.comment.comment_id, 'other', 'short')).rejects.toMatchObject({
+      status: 400,
+      message: 'Add a short note',
+    });
+    const flagged = await feedService.reportComment(4, saved.comment.comment_id, 'harassment_bullying', '');
+    expect(flagged).toEqual({ success: true, alreadyReported: false });
+    const repeat = await feedService.reportComment(4, saved.comment.comment_id, 'harassment_bullying', '');
+    expect(repeat.alreadyReported).toBe(true);
+    expect(pushService.notifyAdminRequest).toHaveBeenCalledTimes(1);
   });
 
   test('does not notify the author of their own comment', async () => {

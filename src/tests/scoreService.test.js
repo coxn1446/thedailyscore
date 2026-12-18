@@ -17,6 +17,7 @@ jest.mock('../../server/db', () => {
 });
 
 const { isDbHealthy, query } = require('../../server/db');
+const blockQueries = require('../../server/queries/blockQueries');
 const scoreQueries = require('../../server/queries/scoreQueries');
 const parlorQueries = require('../../server/queries/parlorQueries');
 const scoreService = require('../../server/services/scoreService');
@@ -560,7 +561,12 @@ describe('scoreService', () => {
         logged_this_week: true,
       },
     ];
+    let hiddenFor = null;
     query.mockImplementation(async (sql, params) => {
+      if (sql === blockQueries.hiddenIds) {
+        const other = hiddenFor?.[Number(params[0])];
+        return { rows: other ? [{ user_id: other }] : [] };
+      }
       if (sql !== scoreQueries.listGlobalRows && sql !== require('../../server/queries/profileQueries').listUserGames) {
         throw new Error('unexpected sql');
       }
@@ -582,6 +588,16 @@ describe('scoreService', () => {
     expect(query).toHaveBeenCalledWith(scoreQueries.listGlobalRows, ['UTC', [4, 8]]);
     const friendBoard = friends.board(0, game);
     expect(friendBoard.daily_entries.map((entry) => entry.user_id)).not.toContain(9);
+
+    hiddenFor = { 4: 8, 8: 4 };
+    const blocked = await scoreService.globalBoard(4, 'UTC', null, null);
+    const blockedIds = blocked.board(0, game).all_time_leaderboard.map((entry) => entry.user_id);
+    expect(blockedIds).not.toContain(8);
+    expect(blockedIds).toContain(4);
+    const reverse = await scoreService.globalBoard(8, 'UTC', null, null);
+    const reverseIds = reverse.board(0, game).all_time_leaderboard.map((entry) => entry.user_id);
+    expect(reverseIds).not.toContain(4);
+    expect(reverseIds).toContain(8);
 
     const card = await scoreService.recap(4, 'UTC', 'today');
     expect(card.games).toEqual([

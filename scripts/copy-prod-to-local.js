@@ -28,11 +28,14 @@ const TABLES = [
   'score_publications',
   'score_likes',
   'score_comments',
+  'comment_likes',
+  'comment_reports',
   'comment_mentions',
   'parlor_messages',
   'parlor_reactions',
   'parlor_reads',
   'friendships',
+  'user_blocks',
   'user_games',
   'notifications',
   'game_requests',
@@ -56,11 +59,14 @@ const TRUNCATE = [
   'parlor_reactions',
   'parlor_reads',
   'parlors',
+  'comment_likes',
+  'comment_reports',
   'score_comments',
   'score_likes',
   'score_publications',
   'scores',
   'session',
+  'user_blocks',
   'user_games',
   'user_trophies',
   'users',
@@ -99,18 +105,41 @@ const resetSerial = async (client, table, column) => {
   );
 };
 
+const jsonColumns = async (remote, table) => {
+  const types = await remote.query(
+    `SELECT column_name
+     FROM information_schema.columns
+     WHERE table_schema = 'prod' AND table_name = $1 AND data_type IN ('json', 'jsonb')`,
+    [table]
+  );
+  return new Set(types.rows.map((row) => row.column_name));
+};
+
 const copyTable = async (remote, local, table) => {
+  const present = await remote.query(
+    `SELECT 1 FROM information_schema.tables WHERE table_schema = 'prod' AND table_name = $1`,
+    [table]
+  );
+  if (!present.rowCount) {
+    console.log(`  ${table}: skipped (not on prod)`);
+    return 0;
+  }
   const selected = await remote.query(`SELECT * FROM prod.${quoteIdent(table)}`);
   if (!selected.rows.length) {
     console.log(`  ${table}: 0`);
     return 0;
   }
   const columns = Object.keys(selected.rows[0]);
+  const json = await jsonColumns(remote, table);
   const colSql = columns.map(quoteIdent).join(', ');
   const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
   const insert = `INSERT INTO ${quoteIdent(table)} (${colSql}) VALUES (${placeholders})`;
   for (const row of selected.rows) {
-    await local.query(insert, columns.map((column) => row[column]));
+    await local.query(insert, columns.map((column) => {
+      const value = row[column];
+      if (json.has(column) && value != null && typeof value === 'object') return JSON.stringify(value);
+      return value;
+    }));
   }
   console.log(`  ${table}: ${selected.rows.length}`);
   return selected.rows.length;

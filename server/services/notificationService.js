@@ -6,6 +6,8 @@ const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db
 const KINDS = new Set([
   'like',
   'comment',
+  'comment_like',
+  'comment_flag',
   'friend_request',
   'mention',
   'friend_accept',
@@ -13,7 +15,7 @@ const KINDS = new Set([
   'feature_request',
   'bug_report',
 ]);
-const STAFF_KINDS = new Set(['game_request', 'feature_request', 'bug_report']);
+const STAFF_KINDS = new Set(['game_request', 'feature_request', 'bug_report', 'comment_flag']);
 const LIST_LIMIT = 50;
 const NAMED_ACTORS = 2;
 
