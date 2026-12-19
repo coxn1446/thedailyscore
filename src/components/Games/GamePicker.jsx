@@ -4,9 +4,11 @@ import toast from 'react-hot-toast';
 import { inkButtonClass } from '../Auth/AuthPageLayout';
 import { CloseMark, GripMark } from '../Brand/Marks';
 import GameLogo from '../Brand/GameLogo';
+import { gamesByGenre } from '../../helpers/gameCatalog';
 import { guestGameList, saveGuestGames } from '../../helpers/guestCache';
 import { sendBeacon } from '../../helpers/beacon';
 import { fetchMyGames, saveMyGames } from '../../helpers/profileHelpers';
+import { fetchBoardGlance } from '../../helpers/boardHelpers';
 import { selectIsAuthenticated } from '../../store/auth.reducer';
 
 export const reorderGames = (games, fromSlug, toSlug) => {
@@ -19,9 +21,12 @@ export const reorderGames = (games, fromSlug, toSlug) => {
   return next;
 };
 
+const groupedOrder = (games, popularity) => gamesByGenre(games, popularity).flatMap((genre) => genre.games);
+
 const GamePicker = ({ onClose, onSaved }) => {
   const signedIn = useSelector(selectIsAuthenticated);
   const [games, setGames] = useState([]);
+  const [popularity, setPopularity] = useState([]);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState('');
   const [ghost, setGhost] = useState(null);
@@ -41,11 +46,18 @@ const GamePicker = ({ onClose, onSaved }) => {
   }, [onClose]);
 
   useEffect(() => {
+    let cancelled = false;
+    fetchBoardGlance()
+      .then((data) => {
+        if (!cancelled) setPopularity(data?.popularity || data?.rows || []);
+      })
+      .catch(() => {});
     if (!signedIn) {
       setGames(guestGameList());
-      return undefined;
+      return () => {
+        cancelled = true;
+      };
     }
-    let cancelled = false;
     fetchMyGames()
       .then((data) => {
         if (!cancelled) setGames(data.games || []);
@@ -70,14 +82,15 @@ const GamePicker = ({ onClose, onSaved }) => {
       return;
     }
     setError('');
-    publish(next);
+    const ordered = groupedOrder(next, popularity);
+    publish(ordered);
     const seq = saveSeq.current + 1;
     saveSeq.current = seq;
-    const payload = next.map((game) => ({ slug: game.slug, enabled: game.enabled }));
+    const payload = ordered.map((game) => ({ slug: game.slug, enabled: game.enabled }));
     try {
       const saved = signedIn ? await saveMyGames(payload) : saveGuestGames(payload);
       if (saveSeq.current !== seq) return;
-      publish(saved.games || next);
+      publish(saved.games || ordered);
       onSaved?.();
       sendBeacon({ event: 'element_click', element: 'Games Saved' });
     } catch (err) {
@@ -103,6 +116,7 @@ const GamePicker = ({ onClose, onSaved }) => {
       return clientY >= box.top && clientY < box.bottom;
     });
     if (!target || target.dataset.slug === drag.slug) return;
+    if (target.dataset.genre !== drag.genre) return;
     const next = reorderGames(gamesRef.current, drag.slug, target.dataset.slug);
     if (next === gamesRef.current) return;
     gamesRef.current = next;
@@ -129,11 +143,18 @@ const GamePicker = ({ onClose, onSaved }) => {
     if (drag?.moved) persist(gamesRef.current, drag.origin);
   };
 
-  const startDrag = (event, slug) => {
+  const startDrag = (event, slug, genre) => {
     if (dragRef.current) return;
     event.preventDefault();
     const game = gamesRef.current.find((item) => item.slug === slug);
-    dragRef.current = { slug, moved: false, origin: gamesRef.current, x: event.clientX, y: event.clientY };
+    dragRef.current = {
+      slug,
+      genre,
+      moved: false,
+      origin: gamesRef.current,
+      x: event.clientX,
+      y: event.clientY,
+    };
     setDragging(slug);
     setGhost(game ? { slug: game.slug, name: game.name } : null);
     const move = (pointer) => {
@@ -158,56 +179,70 @@ const GamePicker = ({ onClose, onSaved }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="select-games-title"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
+        className="flex max-h-[70dvh] min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-space-md">
+        <div className="flex shrink-0 items-start justify-between gap-space-md p-space-lg">
           <h2 id="select-games-title" className="font-masthead text-headline-md text-primary">Select Your Games</h2>
           <button type="button" aria-label="Close" data-track="Select Your Games · Close" onClick={onClose} className="text-primary">
             <CloseMark />
           </button>
         </div>
-        <ul ref={listRef} className="mt-space-lg space-y-space-sm">
-          {games.map((game) => (
-            <li key={game.slug} data-slug={game.slug} className={`flex items-center gap-space-md ${dragging === game.slug ? 'bg-inset' : ''}`}>
-              <button
-                type="button"
-                aria-label={`Reorder ${game.name}`}
-                data-track={`Reorder ${game.name}`}
-                onPointerDown={(event) => startDrag(event, game.slug)}
-                className="cursor-grab touch-none text-muted hover:text-primary active:cursor-grabbing"
-              >
-                <GripMark />
-              </button>
-              <span className="flex min-w-0 flex-1 items-center gap-space-sm font-sans text-body-md text-primary">
-                <GameLogo slug={game.slug} />
-                {game.name}
-              </span>
-              <button
-                type="button"
-                aria-pressed={game.enabled}
-                data-track={`Game · ${game.name}`}
-                data-track-game={game.slug}
-                onClick={() => toggle(game.slug)}
-                className="relative h-6 w-10 shrink-0 overflow-hidden border border-primary bg-background"
-              >
-                <span className={`absolute inset-y-0 left-0 w-5 ${game.enabled ? 'translate-x-full bg-secondary' : 'bg-primary'}`} />
-                <span className="sr-only">{game.enabled ? 'On' : 'Off'}</span>
-              </button>
-            </li>
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-space-lg">
+          {gamesByGenre(games, popularity).map((genre) => (
+            <div key={genre.id} className="mt-space-lg first:mt-0">
+              <p className="font-sans text-kicker uppercase tracking-kicker text-muted">{genre.name}</p>
+              <ul className="mt-space-sm space-y-space-sm">
+                {genre.games.map((game) => (
+                  <li
+                    key={game.slug}
+                    data-slug={game.slug}
+                    data-genre={genre.id}
+                    className={`flex items-center gap-space-md ${dragging === game.slug ? 'bg-inset' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`Reorder ${game.name}`}
+                      data-track={`Reorder ${game.name}`}
+                      onPointerDown={(event) => startDrag(event, game.slug, genre.id)}
+                      className="cursor-grab touch-none text-muted hover:text-primary active:cursor-grabbing"
+                    >
+                      <GripMark />
+                    </button>
+                    <span className="flex min-w-0 flex-1 items-center gap-space-sm font-sans text-body-md text-primary">
+                      <GameLogo slug={game.slug} />
+                      {game.name}
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={game.enabled}
+                      data-track={`Game · ${game.name}`}
+                      data-track-game={game.slug}
+                      onClick={() => toggle(game.slug)}
+                      className="relative h-6 w-10 shrink-0 overflow-hidden border border-primary bg-background"
+                    >
+                      <span className={`absolute inset-y-0 left-0 w-5 ${game.enabled ? 'translate-x-full bg-secondary' : 'bg-primary'}`} />
+                      <span className="sr-only">{game.enabled ? 'On' : 'Off'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
         {error ? (
-          <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p>
+          <p role="alert" className="mt-space-sm px-space-lg font-sans text-body-md text-error">{error}</p>
         ) : null}
-        <button type="button" data-track="Select Your Games · Done" onClick={onClose} className={`${inkButtonClass} mt-space-lg`}>
-          Done
-        </button>
+        <div className="shrink-0 p-space-lg">
+          <button type="button" data-track="Select Your Games · Done" onClick={onClose} className={inkButtonClass}>
+            Done
+          </button>
+        </div>
       </div>
       {ghost ? (
         <div

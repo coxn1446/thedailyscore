@@ -116,7 +116,9 @@ VALUES
   ('krillion-nyc', 'Krillion (NYC)', 'higher', 'score', 'daily', NULL, NULL, '00:00', 16),
   ('songless', 'Songless', 'lower', 'score', 'daily', NULL, NULL, '00:00', 17),
   ('closest-to-the-pin', 'Closest To The Pin', 'higher', 'score', 'daily', NULL, NULL, '00:00', 18),
-  ('scorillion', 'Scorillion', 'higher', 'score', 'daily', NULL, NULL, '00:00', 19)
+  ('scorillion', 'Scorillion', 'higher', 'score', 'daily', NULL, NULL, '00:00', 19),
+  ('deep-sleeper', 'Deep Sleeper', 'higher', 'score', 'daily', NULL, NULL, '00:00', 20),
+  ('glyph', 'Glyph', 'lower', 'guesses', 'daily', NULL, 4, '00:00', 21)
 ON CONFLICT (slug) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS groups (

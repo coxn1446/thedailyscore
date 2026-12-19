@@ -269,6 +269,34 @@ const fixtures = [
     now,
     paste: 'SCORILLION #11 🏟️ 🔥🔥👀🧱👀🫣🥱 330 pts https://scorillion.io',
   },
+  {
+    slug: 'deep-sleeper',
+    puzzle_number: 35,
+    score: 157,
+    guesses: null,
+    solved: true,
+    now: new Date('2026-12-19T18:00:00.000Z'),
+    paste: [
+      'My Deep Sleeper day was Christian Barmore. Better than 80% of fans.',
+      '⬜⬜🟩🟨🟨🟨🟩',
+      'Beat me: sticktothemodel.com/games/deep-sleeper?c=QSBmcmllbmR-MTU3fkNocmlzdGlhbiBCYXJtb3JlfjM0fm5-M25vYWVo',
+    ].join('\n'),
+  },
+  {
+    slug: 'glyph',
+    puzzle_number: 270,
+    score: null,
+    guesses: 3,
+    solved: true,
+    now,
+    paste: [
+      'Glyph 2026-09-27 | 3/4',
+      'https://glyph.today/',
+      '⬛🔍✅✅⬛⬛',
+      '⬛✅✅✅🔑⬛',
+      '✅✅✅✅✅✅',
+    ].join('\n'),
+  },
 ];
 
 module.exports = { now, fixtures };

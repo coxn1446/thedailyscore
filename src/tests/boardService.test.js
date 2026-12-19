@@ -66,6 +66,14 @@ describe('boardService', () => {
       if (sql === profileQueries.listUserGames) {
         return { rows: [{ slug: 'wordle', enabled: false, sort_order: 2 }] };
       }
+      if (sql === groupQueries.gamePopularity) {
+        return {
+          rows: [
+            { slug: 'krillion', players: 2, plays: 4 },
+            { slug: 'wordle', players: 9, plays: 20 },
+          ],
+        };
+      }
       throw new Error(`unexpected sql: ${String(sql).slice(0, 40)}`);
     });
     scoreService.globalBoard.mockResolvedValue({
@@ -78,15 +86,42 @@ describe('boardService', () => {
     });
   });
 
-  test('keeps a turned-off game on the leaderboard', async () => {
+  test('orders an uncustomized board by popularity', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === groupQueries.listGames) return { rows: games };
+      if (sql === profileQueries.listUserGames) return { rows: [] };
+      if (sql === groupQueries.gamePopularity) {
+        return {
+          rows: [
+            { slug: 'krillion', players: 2, plays: 4 },
+            { slug: 'wordle', players: 9, plays: 20 },
+          ],
+        };
+      }
+      throw new Error(`unexpected sql: ${String(sql).slice(0, 40)}`);
+    });
+    const board = await boardService.board({ user_id: 4, timezone: 'UTC' }, { game: 'wordle' });
+    expect(board.games.map((game) => game.slug)).toEqual(['wordle', 'krillion']);
+  });
+
+  test('drops a turned-off game from the leaderboard', async () => {
     const user = { user_id: 4, timezone: 'UTC' };
-    const board = await boardService.board(user, { game: 'wordle' });
-    expect(board.games.map((game) => game.slug)).toEqual(['krillion', 'wordle']);
-    expect(board.standings.map((row) => row.slug)).toEqual(['krillion', 'wordle']);
-    expect(board.board).toMatchObject({ slug: 'wordle', entries: [{ rank: 1 }] });
+    const overview = await boardService.board(user, {});
+    expect(overview.games.map((game) => game.slug)).toEqual(['krillion']);
+    expect(overview.standings.map((row) => row.slug)).toEqual(['krillion']);
+    expect(overview.board).toBeNull();
 
     const glance = await boardService.glance(user);
     expect(glance.rows.find((row) => row.slug === 'wordle').enabled).toBe(false);
     expect(glance.rows.find((row) => row.slug === 'krillion').enabled).toBe(true);
+    expect(glance.popularity.find((row) => row.slug === 'wordle').plays).toBe(20);
+  });
+
+  test('opens a turned-off game from its board route', async () => {
+    const user = { user_id: 4, timezone: 'UTC' };
+    const board = await boardService.board(user, { game: 'wordle' });
+    expect(board.games.map((game) => game.slug)).toEqual(['krillion', 'wordle']);
+    expect(board.standings.map((row) => row.slug)).toEqual(['krillion', 'wordle']);
+    expect(board.board).toEqual(expect.objectContaining({ slug: 'wordle', enabled: false }));
   });
 });

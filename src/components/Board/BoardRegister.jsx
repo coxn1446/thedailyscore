@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import GameLogo from '../Brand/GameLogo';
 import { PlusMark } from '../Brand/Marks';
+import PasteModal from '../Home/PasteModal';
 import { gameHref } from '../../helpers/gameCatalog';
 import openGame from '../../helpers/openGame';
 import { formatBestGuesses, formatGuesses, formatScore, weightExplanation } from '../../helpers/scoreHelpers';
@@ -253,7 +254,7 @@ const AllTimeBoard = ({ entries, game, mark = 'All time' }) => {
 };
 
 const playClass =
-  'ml-auto inline-flex shrink-0 items-center justify-center gap-space-xs bg-primary px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-on-primary hover:bg-secondary';
+  'inline-flex shrink-0 items-center justify-center gap-space-xs bg-primary px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-on-primary hover:bg-secondary';
 
 const tabClass = (active) =>
   `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
@@ -272,19 +273,31 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
   const allTimeBoard = showBoard && period === 'all';
   const mine = rankOf(standing, period);
   const href = gameHref(board?.slug);
+  const [pasteOpen, setPasteOpen] = useState(false);
 
   return (
     <section data-testid="board-register" className="mt-space-lg max-w-measure">
-      <div className="flex items-center gap-space-sm">
+      <div className="flex flex-wrap items-center gap-space-sm">
         <GameLogo slug={board?.slug} className="h-8 w-8" />
         <h1 className="min-w-0 font-masthead text-headline-lg text-primary text-balance">{board?.name || 'Board'}</h1>
-        {href ? (
-          <a href={href} data-game={board?.slug || ''} target="_blank" rel="noreferrer" onClick={openGame} className={playClass}>
-            Play Game
-            <PlusMark className="h-4 w-4" />
-          </a>
-        ) : null}
+        <div className="ml-auto flex shrink-0 items-center gap-space-sm">
+          <button
+            type="button"
+            data-track="Paste Score"
+            onClick={() => setPasteOpen(true)}
+            className={playClass}
+          >
+            Paste Score
+          </button>
+          {href ? (
+            <a href={href} data-game={board?.slug || ''} target="_blank" rel="noreferrer" onClick={openGame} className={playClass}>
+              Play Game
+              <PlusMark className="h-4 w-4" />
+            </a>
+          ) : null}
+        </div>
       </div>
+      {pasteOpen ? <PasteModal onClose={() => setPasteOpen(false)} /> : null}
       {mine != null ? (
         <p className="mt-space-sm font-mono text-body-md text-primary">{ordinal(mine)}</p>
       ) : null}

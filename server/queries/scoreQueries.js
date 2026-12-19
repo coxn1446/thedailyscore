@@ -571,6 +571,8 @@ const listGlobalRows = `
       WHEN 'medrare' THEN '2026-10-28'
       WHEN 'krillion-nyc' THEN '2026-12-02'
       WHEN 'songless' THEN '2025-08-29'
+      WHEN 'deep-sleeper' THEN '2026-11-15'
+      WHEN 'glyph' THEN '2026-01-01'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS game_on,
     CASE ga.slug
@@ -589,6 +591,8 @@ const listGlobalRows = `
       WHEN 'medrare' THEN '2026-10-28'
       WHEN 'krillion-nyc' THEN '2026-12-02'
       WHEN 'songless' THEN '2025-08-29'
+      WHEN 'deep-sleeper' THEN '2026-11-15'
+      WHEN 'glyph' THEN '2026-01-01'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS group_on,
     (s.played_on = (NOW() AT TIME ZONE $1)::date) AS logged_today,

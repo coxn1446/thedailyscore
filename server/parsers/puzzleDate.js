@@ -13,6 +13,8 @@
 // MedRare #1 is 28 October 2026, so #28 is 24 November 2026.
 // Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026.
 // Songless #1 is 29 August 2025, so #464 is 5 December 2026.
+// Deep Sleeper #1 is 15 November 2026.
+// Glyph #1 is 1 January 2026.
 // World Warp and Blird have no shared puzzle number and file on the upload day.
 // Scorillion keeps the printed puzzle number and files on the upload day.
 
@@ -44,6 +46,8 @@ const puzzleDate = (slug, puzzleNumber) => {
   if (slug === 'medrare') return addDays('2026-10-28', number - 1);
   if (slug === 'krillion-nyc') return addDays('2026-12-02', number - 1);
   if (slug === 'songless') return addDays('2025-08-29', number - 1);
+  if (slug === 'deep-sleeper') return addDays('2026-11-15', number - 1);
+  if (slug === 'glyph') return addDays('2026-01-01', number - 1);
   return null;
 };
 

@@ -25,6 +25,8 @@ describe('score parsers', () => {
       'songless',
       'closest-to-the-pin',
       'scorillion',
+      'deep-sleeper',
+      'glyph',
     ]);
   });
 
@@ -581,6 +583,50 @@ describe('score parsers', () => {
     });
     expect(evening.played_on).toBe('2026-09-27');
     expect(parsePaste('SCORILLION #11 🏟️ 🔥🔥👀🧱👀🫣🥱 https://scorillion.io', { now })).toBeNull();
+  });
+
+  test('reads Deep Sleeper from the challenge token and rejects a run', () => {
+    const paste = [
+      'My Deep Sleeper day was Christian Barmore. Better than 80% of fans.',
+      '⬜⬜🟩🟨🟨🟨🟩',
+      'Beat me: sticktothemodel.com/games/deep-sleeper?c=QSBmcmllbmR-MTU3fkNocmlzdGlhbiBCYXJtb3JlfjM0fm5-M25vYWVo',
+    ].join('\n');
+    const parsed = parsePaste(paste, { now: new Date('2026-12-19T18:00:00.000Z') });
+    expect(parsed).toMatchObject({
+      slug: 'deep-sleeper',
+      puzzle_number: 35,
+      played_on: '2026-12-19',
+      score: 157,
+      snippet: '⬜⬜🟩🟨🟨🟨🟩',
+    });
+    expect(puzzleDate('deep-sleeper', 1)).toBe('2026-11-15');
+    expect(parsePaste('My Deep Sleeper run: 157 points.\n⬜⬜🟩🟨🟨🟨🟩', {
+      now: new Date('2026-12-19T18:00:00.000Z'),
+    })).toBeNull();
+  });
+
+  test('reads a Glyph share from the printed UTC date', () => {
+    const parsed = parsePaste([
+      'Glyph 2026-09-27 | 3/4',
+      'https://glyph.today/',
+      '⬛🔍✅✅⬛⬛',
+      '⬛✅✅✅🔑⬛',
+      '✅✅✅✅✅✅',
+    ].join('\n'), { now });
+    expect(parsed).toMatchObject({
+      slug: 'glyph',
+      puzzle_number: 270,
+      played_on: '2026-09-27',
+      guesses: 3,
+      solved: true,
+    });
+    expect(puzzleDate('glyph', 1)).toBe('2026-01-01');
+    expect(parsePaste('Glyph 2026-09-27 | X/4\n⬛⬛⬛⬛⬛⬛', { now })).toMatchObject({
+      slug: 'glyph',
+      guesses: null,
+      solved: false,
+    });
+    expect(parsePaste('Glyph Challenge from Ada | 2/4\nhttps://glyph.today/', { now })).toBeNull();
   });
 
   test('rejects a nonsense string', () => {

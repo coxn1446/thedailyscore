@@ -53,10 +53,20 @@ export const guestEnabledSlugs = () => {
   return new Set(games);
 };
 
+export const guestGameOn = (slug) => {
+  const enabled = guestEnabledSlugs();
+  return !enabled || enabled.has(slug);
+};
+
 const enabledRow = (row) => {
   const enabled = guestEnabledSlugs();
   const slug = row?.game?.slug || row?.slug;
   return !enabled || enabled.has(slug);
+};
+
+export const guestHasCustomGames = () => {
+  const saved = readGuest();
+  return Boolean(saved.order?.length || (Array.isArray(saved.games) && saved.games.length));
 };
 
 export const guestGameOrder = () => {

@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-17
+Last Updated: 2026-12-19
 
 Local database name: `thedailyscore`.
 
@@ -100,7 +100,9 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Songless — `lower`, `score`, `daily`, resets `00:00`. Each list stores seconds of audio. The podium sums 0.1s as 1, 0.5s as 2, 2s as 3, 8s as 5, 15s as 7, a give-up as 13, and a missing list as 20. Lower wins. The same total goes to whoever filed more lists, then to whoever filed first. Genre lists (Top Hits, Pop, Rock, Hip Hop, EDM) share this slug. `?category=all` is that total. A genre value ranks that list by seconds. A multi-category share files one score per list on the same row. Give-up stores 16. #1 is 29 August 2025.
   - Closest To The Pin — `higher`, `score`, `daily`, resets `00:00`. The total out of 300 is the score. Higher wins. The printed month and day is the puzzle day, and the puzzle number is that date as YYYYMMDD. A month and day still ahead of the reader uses the previous year.
   - Scorillion — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. The share keeps its puzzle number and files on the upload day.
-- **Last Modified**: 2026-12-15
+  - Deep Sleeper — `higher`, `score`, `daily`, resets `00:00`. The challenge token carries the points. Higher wins. #1 is 15 November 2026. The day resets at midnight Eastern. Unlimited runs are not filed.
+  - Glyph — `lower`, `guesses`, `daily`, `guess_cap` 4, resets `00:00`. Fewer guesses rank higher. A miss counts as 5 in a longer-range average. #1 is 1 January 2026. The printed UTC date is the puzzle day. Challenge shares are not filed.
+- **Last Modified**: 2026-12-19
 
 ### groups
 
@@ -175,13 +177,13 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - image_url (TEXT) — picture from `POST /api/uploads`. Null when the score has none
   - caption (TEXT) — optional note on the post, trimmed to 1–280 characters. Null when the score has none
   - score (NUMERIC(12, 2)) — null for guess games. Whole numbers for the points games. Fermi stores the printed multiple, such as 27.6 or 1.94.
-  - guesses (INTEGER) — 1–6 when a Wordle is solved; 1–5 when a Blird is solved; the open count for Redactle, including a give-up; null for score games and unsolved Wordle or Blird
+  - guesses (INTEGER) — 1–6 when a Wordle is solved; 1–5 when a Blird is solved; 1–4 when a Glyph is solved; the open count for Redactle, including a give-up; null for score games and unsolved Wordle, Blird, or Glyph
   - solved (BOOLEAN NOT NULL DEFAULT TRUE)
   - duration_seconds (INTEGER) — seconds spent. Null when the share does not report a time.
   - hints (INTEGER) — hints used. Null when the share does not report hints. Redactle sums every hint count on the line. `Hints: none` is 0.
   - category (TEXT NOT NULL DEFAULT '') — empty. Older Songless rows may still name one genre until `050_songless_genres.sql` folds them.
   - genres (JSONB NOT NULL DEFAULT `[]`) — Songless only. Each item is `{ category, score, snippet, solved }` for `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`. The board still filters with `?category=`. The row’s `score` stays the first genre filed.
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. Closest To The Pin uses the printed month and day. The puzzle number is that date as YYYYMMDD. Dec 14 filed on 14 December 2026 is 20261214. Scorillion keeps the printed puzzle number and files on the upload day. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. Closest To The Pin uses the printed month and day. The puzzle number is that date as YYYYMMDD. Dec 14 filed on 14 December 2026 is 20261214. Scorillion keeps the printed puzzle number and files on the upload day. Deep Sleeper #1 is 15 November 2026, so #35 is 19 December 2026, and the day resets at midnight Eastern. Glyph #1 is 1 January 2026, so #270 is 27 September 2026, and the printed UTC date is the puzzle day. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
@@ -606,6 +608,13 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 058_deep_sleeper_and_glyph.sql
+
+- Added Deep Sleeper to `games` as a daily score board. Higher points win. #1 is 15 November 2026
+- Added Glyph to `games` as a daily guesses board with `guess_cap` 4. Fewer guesses win. #1 is 1 January 2026
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-19
 
 ### 057_user_blocks.sql
 

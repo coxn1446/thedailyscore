@@ -29,6 +29,16 @@ const listGames = `
   ORDER BY ga.sort_order ASC, ga.game_id ASC
 `;
 
+const gamePopularity = `
+  SELECT
+    ga.slug,
+    COUNT(DISTINCT s.user_id)::int AS players,
+    COUNT(s.score_id)::int AS plays
+  FROM games ga
+  LEFT JOIN scores s ON s.game_id = ga.game_id
+  GROUP BY ga.slug
+`;
+
 const insertGroup = `
   INSERT INTO groups (name, tagline, timezone, invite_token, created_by)
   VALUES ($1, $2, $3, $4, $5)
@@ -249,6 +259,7 @@ const listArchived = `
 
 module.exports = {
   listGames,
+  gamePopularity,
   insertGroup,
   insertCurator,
   insertGroupGame,

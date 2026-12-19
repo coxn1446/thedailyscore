@@ -89,6 +89,7 @@ describe('BoardOverview', () => {
     renderOverview('today', onPeriod);
     const table = await screen.findByTestId('board-overview-table');
     expect(within(table).getByRole('columnheader', { name: 'Leader' })).toBeInTheDocument();
+    expect(within(table).getByText('Words')).toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/post/10');
     expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
       'href',
@@ -101,7 +102,7 @@ describe('BoardOverview', () => {
     expect(onPeriod).toHaveBeenCalledWith('week');
   });
 
-  test('keeps a game the reader turned off', async () => {
+  test('hides a game the reader turned off', async () => {
     global.fetch.mockImplementation(async (url) => {
       if (String(url).includes('/api/board/glance')) {
         return {
@@ -115,9 +116,7 @@ describe('BoardOverview', () => {
       return { ok: true, status: 200, json: async () => ({}) };
     });
     renderOverview('today');
-    expect(await screen.findByRole('link', { name: 'Wordle' })).toHaveAttribute(
-      'href',
-      '/board?game=wordle&period=today'
-    );
+    expect(await screen.findByText('No games on.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Wordle' })).not.toBeInTheDocument();
   });
 });

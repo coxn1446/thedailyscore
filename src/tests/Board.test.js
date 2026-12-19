@@ -6,7 +6,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import toast from 'react-hot-toast';
 import Board from '../routes/Board';
-import { fileGuestScore } from '../helpers/guestCache';
+import { clearGuest, fileGuestScore, saveGuestGames } from '../helpers/guestCache';
 import authReducer from '../store/auth.reducer';
 
 jest.mock('react-hot-toast', () => ({
@@ -130,6 +130,7 @@ describe('Board', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     toast.error.mockClear();
+    clearGuest();
     fetchBoard.mockResolvedValue(payload);
     fetchBoardGlance.mockResolvedValue(glancePayload);
     fetchFriends.mockResolvedValue({ friends: [], incoming: [], outgoing: [] });
@@ -165,12 +166,43 @@ describe('Board', () => {
     expect(screen.queryByRole('button', { name: 'Add Friend' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Bea/ })[0]).toHaveAttribute('href', '/post/2');
     expect(screen.getByRole('link', { name: /400/ })).toHaveAttribute('href', '/post/2');
+    expect(screen.getByRole('button', { name: 'Paste Score' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Play Game' })).toHaveAttribute('href', 'https://krillion.io');
     expect(screen.getByRole('link', { name: 'Play Game' })).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('button', { name: 'Graphs' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByPlaceholderText('handle')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Paste Score' }));
+    expect(screen.getByRole('dialog', { name: 'Paste Score' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('copy and paste your score from any daily game here.')).toBeInTheDocument();
+  });
+
+  test('opens a deselected game from its board route', async () => {
+    saveGuestGames(['krillion']);
+    fetchBoard.mockResolvedValue({
+      ...payload,
+      games: [
+        { game_id: 2, slug: 'krillion', name: 'Krillion', rank_basis: 'score', board: 'daily' },
+        { game_id: 4, slug: 'wordle', name: 'Wordle', rank_basis: 'guesses', board: 'weekly' },
+      ],
+      standings: [
+        { slug: 'krillion', daily_rank: 2, weekly_rank: null, all_time_rank: null },
+        { slug: 'wordle', daily_rank: 1, weekly_rank: null, all_time_rank: null },
+      ],
+      board: {
+        slug: 'wordle',
+        name: 'Wordle',
+        enabled: true,
+        rank_basis: 'guesses',
+        guess_cap: 6,
+        daily_entries: [],
+      },
+    });
+    renderBoard(null, '/board?game=wordle');
+    expect(await screen.findByRole('heading', { name: 'Wordle' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/board?game=wordle');
+    expect(screen.getByRole('button', { name: 'Wordle' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('toasts a guest who opens the friends board', async () => {

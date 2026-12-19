@@ -1,4 +1,4 @@
-import { GAME_LINKS, gameMark } from '../helpers/gameCatalog';
+import { GAME_LINKS, gameMark, gamesByGenre } from '../helpers/gameCatalog';
 
 describe('gameCatalog', () => {
   test('names the catalog games and their marks', () => {
@@ -22,8 +22,42 @@ describe('gameCatalog', () => {
       ['songless', '🎵', 'https://lessgames.com/songless'],
       ['closest-to-the-pin', '⛳', 'https://closest2thepin.app'],
       ['scorillion', '🏟️', 'https://scorillion.io'],
+      ['deep-sleeper', '🏈', 'https://sticktothemodel.com/games/deep-sleeper'],
+      ['glyph', '🜁', 'https://glyph.today/'],
     ]);
     expect(gameMark('krillion')).toBe('🦐');
     expect(gameMark('missing')).toBe('');
+  });
+
+  test('groups the catalog by genre', () => {
+    expect(gamesByGenre(GAME_LINKS).map((genre) => [genre.name, genre.games.map((game) => game.slug)])).toEqual([
+      ['Geography', ['map-tap', 'time-guesser', 'farflung', 'world-warp']],
+      ['Words', ['wordle', 'redactle', 'semantle', 'glyph']],
+      ['Logic', ['size-it-up', 'fermi', 'hivemind']],
+      ['History', ['eraly']],
+      ['Trivia', ['krillion', 'noillirk', 'krillion-nyc']],
+      ['Sports', ['closest-to-the-pin', 'scorillion', 'deep-sleeper']],
+      ['Medical', ['medrare']],
+      ['Nature', ['blird']],
+      ['Music', ['songless']],
+    ]);
+  });
+
+  test('orders genre sections by plays', () => {
+    expect(gamesByGenre(GAME_LINKS, [
+      { slug: 'krillion', plays: 40, players: 12 },
+      { slug: 'wordle', plays: 10, players: 8 },
+      { slug: 'map-tap', plays: 6, players: 4 },
+    ]).map((genre) => genre.name)).toEqual([
+      'Trivia',
+      'Words',
+      'Geography',
+      'Logic',
+      'History',
+      'Sports',
+      'Medical',
+      'Nature',
+      'Music',
+    ]);
   });
 });

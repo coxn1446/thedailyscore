@@ -27,6 +27,7 @@ describe('GamePicker', () => {
         <GamePicker onClose={() => {}} />
       </Provider>
     );
+    expect(screen.getByRole('dialog', { name: 'Select Your Games' })).toHaveClass('max-h-[70dvh]', 'overflow-hidden');
     expect(screen.getByRole('button', { name: 'Reorder Map Tap' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reorder Wordle' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Up' })).not.toBeInTheDocument();

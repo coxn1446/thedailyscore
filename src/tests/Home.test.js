@@ -389,25 +389,29 @@ describe('Home paste desk', () => {
     await waitFor(() => {
       expect(gameHrefs(games)).toEqual([
         ['Map Tap', 'https://maptap.gg'],
-        ['Krillion', 'https://krillion.io'],
-        ['Size it Up', 'https://magnitudle.com/size-it-up'],
+        ['Time Guesser', 'https://timeguessr.com'],
+        ['Farflung', 'https://farflung.game'],
+        ['World Warp', 'https://geographido.com/world-warp'],
         ['Wordle', 'https://www.nytimes.com/games/wordle/index.html'],
         ['Redactle', 'https://redactle.net'],
-        ['Time Guesser', 'https://timeguessr.com'],
         ['Semantle', 'https://semantle.com'],
-        ['Farflung', 'https://farflung.game'],
-        ['Eraly', 'https://eraly.io'],
+        ['Glyph', 'https://glyph.today/'],
+        ['Size it Up', 'https://magnitudle.com/size-it-up'],
         ['Fermi', 'https://fermi.gg'],
         ['Hivemind', 'https://playpindrop.app/hivemind'],
+        ['Eraly', 'https://eraly.io'],
+        ['Krillion', 'https://krillion.io'],
         ['Noillirk', 'https://noillirkgame.com/'],
-        ['World Warp', 'https://geographido.com/world-warp'],
-        ['MedRare', 'https://medrare.io/'],
-        ['Blird', 'https://app.academy.allaboutbirds.org/blird'],
         ['Krillion (NYC)', 'https://www.newyorkcillion.com/'],
-        ['Songless', 'https://lessgames.com/songless'],
         ['⛳Closest To The Pin', 'https://closest2thepin.app'],
         ['🏟️Scorillion', 'https://scorillion.io'],
+        ['Deep Sleeper', 'https://sticktothemodel.com/games/deep-sleeper'],
+        ['MedRare', 'https://medrare.io/'],
+        ['Blird', 'https://app.academy.allaboutbirds.org/blird'],
+        ['Songless', 'https://lessgames.com/songless'],
       ]);
+      expect(within(games).getByText('Geography')).toBeInTheDocument();
+      expect(within(games).getByText('Words')).toBeInTheDocument();
     });
   });
 

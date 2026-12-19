@@ -12,7 +12,7 @@ Cheapest setup: **Cloud Run** (scale to zero) + shared Cloud SQL in **`nash-data
 | **Database** | `thedailyscore` (schemas `qa`, `prod`) |
 | **Portraits** | `gs://thedailyscore-528401-uploads` |
 
-Public hosts are `https://qa.thedailyscore.site` and `https://thedailyscore.site`. `_DEFAULT_CLIENT_URL` in the Cloud Build files is those hosts. Cloud Run still serves `https://thedailyscore-qa-911430136543.us-central1.run.app` and `https://thedailyscore-prod-911430136543.us-central1.run.app`.
+Public hosts are `https://qa.thedailyscore.site` and `https://thedailyscore.site`. `_DEFAULT_CLIENT_URL` in the Cloud Build files is those hosts. Cloud Run still serves `https://thedailyscore-qa-911430136543.us-central1.run.app` and `https://thedailyscore-prod-911430136543.us-central1.run.app`. Test accounts belong on QA only.
 
 ## Cost estimate (monthly)
 

@@ -5,7 +5,8 @@ import GameLogo from '../Brand/GameLogo';
 import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
-import { guestGameOrder } from '../../helpers/guestCache';
+import { gamesByGenre } from '../../helpers/gameCatalog';
+import { guestGameOn, guestGameOrder, guestHasCustomGames } from '../../helpers/guestCache';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { ordinal } from '../../utils/ordinal';
@@ -77,27 +78,23 @@ const Portrait = ({ entry, className = 'h-8 w-8' }) => {
 const BoardOverview = ({ period, onPeriod }) => {
   const user = useSelector(selectUser);
   const [rows, setRows] = useState(null);
+  const [popularity, setPopularity] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    const load = (event) => {
-      const listed = event?.detail?.games;
-      if (Array.isArray(listed) && listed.length) {
-        const order = new Map(listed.map((game, index) => [game.slug, index]));
-        setRows((current) => (
-          Array.isArray(current)
-            ? [...current].sort((a, b) => (order.get(a.slug) ?? order.size) - (order.get(b.slug) ?? order.size))
-            : current
-        ));
-        return;
-      }
+    const load = () => {
       setError('');
       fetchBoardGlance()
         .then((data) => {
           if (cancelled || !data) return;
-          const next = data.rows || [];
-          setRows(user?.user_id ? next : mergeGuestIntoGlance(orderGuestRows(next)));
+          setPopularity(data.popularity || data.rows || []);
+          const next = (data.rows || []).filter((row) => row.enabled !== false && guestGameOn(row.slug));
+          if (user?.user_id) {
+            setRows(next);
+            return;
+          }
+          setRows(mergeGuestIntoGlance(guestHasCustomGames() ? orderGuestRows(next) : next));
         })
         .catch((err) => {
           if (!cancelled) setError(err.message || 'Could not load the board.');
@@ -132,7 +129,7 @@ const BoardOverview = ({ period, onPeriod }) => {
         </nav>
         <MastheadSlot />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 min-w-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none">
         {error ? (
           <p role="alert" className="mt-space-md px-space-md font-sans text-body-md text-error">{error}</p>
         ) : null}
@@ -151,57 +148,66 @@ const BoardOverview = ({ period, onPeriod }) => {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => {
-                const global = formatRankShare(
-                  periodValue(row.global_rank, period),
-                  periodValue(row.players, period)
-                );
-                const friends = row.friends_rank
-                  ? formatRankShare(
-                    periodValue(row.friends_rank, period),
-                    periodValue(row.friends?.players, period)
-                  )
-                  : '—';
-                const top = (periodValue(row.global?.leaders, period) || [])[0] || null;
-                return (
-                  <tr key={row.slug} className="border-b border-border">
-                    <td className="px-space-md py-space-sm">
-                      <Link
-                        to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${
-                          row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''
-                        }${row.slug === 'songless' ? '&category=all' : ''}`}
-                        data-track="Open board"
-                        data-track-game={row.slug}
-                        className="inline-flex items-center gap-space-sm text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
-                      >
-                        <GameLogo slug={row.slug} className="h-6 w-6" />
-                        <span className="font-sans text-body-md">{row.name}</span>
-                      </Link>
-                    </td>
-                    <td className="px-space-md py-space-sm text-center">
-                      {top ? (
-                        <Link
-                          to={
-                            top.score_id && top.layout !== 'summary'
-                              ? `/post/${top.score_id}`
-                              : (top.handle ? `/profile/${top.handle}` : '/profile')
-                          }
-                          aria-label={nameOf(top)}
-                          data-track="Leader"
-                          data-track-game={row.slug}
-                          className="inline-flex"
-                        >
-                          <Portrait entry={top} />
-                        </Link>
-                      ) : (
-                        <span className="font-mono text-body-md text-muted">—</span>
-                      )}
-                    </td>
-                    <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{global}</td>
-                    <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{friends}</td>
+              {gamesByGenre(rows, popularity).map((genre) => (
+                <React.Fragment key={genre.id}>
+                  <tr className="border-b border-border bg-inset">
+                    <th colSpan={4} className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">
+                      {genre.name}
+                    </th>
                   </tr>
-                );
-              })}
+                  {genre.games.map((row) => {
+                    const global = formatRankShare(
+                      periodValue(row.global_rank, period),
+                      periodValue(row.players, period)
+                    );
+                    const friends = row.friends_rank
+                      ? formatRankShare(
+                        periodValue(row.friends_rank, period),
+                        periodValue(row.friends?.players, period)
+                      )
+                      : '—';
+                    const top = (periodValue(row.global?.leaders, period) || [])[0] || null;
+                    return (
+                      <tr key={row.slug} className="border-b border-border">
+                        <td className="px-space-md py-space-sm">
+                          <Link
+                            to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${
+                              row.slug === 'redactle' || row.slug === 'semantle' ? '&hints=none' : ''
+                            }${row.slug === 'songless' ? '&category=all' : ''}`}
+                            data-track="Open board"
+                            data-track-game={row.slug}
+                            className="inline-flex items-center gap-space-sm text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+                          >
+                            <GameLogo slug={row.slug} className="h-6 w-6" />
+                            <span className="font-sans text-body-md">{row.name}</span>
+                          </Link>
+                        </td>
+                        <td className="px-space-md py-space-sm text-center">
+                          {top ? (
+                            <Link
+                              to={
+                                top.score_id && top.layout !== 'summary'
+                                  ? `/post/${top.score_id}`
+                                  : (top.handle ? `/profile/${top.handle}` : '/profile')
+                              }
+                              aria-label={nameOf(top)}
+                              data-track="Leader"
+                              data-track-game={row.slug}
+                              className="inline-flex"
+                            >
+                              <Portrait entry={top} />
+                            </Link>
+                          ) : (
+                            <span className="font-mono text-body-md text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{global}</td>
+                        <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{friends}</td>
+                      </tr>
+                    );
+                  })}
+                </React.Fragment>
+              ))}
             </tbody>
           </table>
         ) : null}

@@ -28,6 +28,8 @@ const presentGame = (row) => ({
   min_entries: row.min_entries == null ? null : Number(row.min_entries),
   guess_cap: row.guess_cap == null ? null : Number(row.guess_cap),
   sort_order: row.sort_order == null ? null : Number(row.sort_order),
+  plays: row.plays == null ? 0 : Number(row.plays),
+  players: row.players == null ? 0 : Number(row.players),
 });
 
 const zoneName = (value) => {
@@ -40,23 +42,55 @@ const zoneName = (value) => {
   }
 };
 
+const popularityCounts = async () => {
+  const counts = await query(groupQueries.gamePopularity);
+  return new Map(counts.rows.map((row) => [row.slug, row]));
+};
+
+const popularityOrder = (catalog, bySlug) => [...catalog]
+  .map((game, index) => {
+    const row = bySlug.get(game.slug) || {};
+    return {
+      slug: game.slug,
+      players: Number(row.players) || 0,
+      plays: Number(row.plays) || 0,
+      index,
+    };
+  })
+  .sort((a, b) => b.players - a.players || b.plays - a.plays || a.index - b.index)
+  .map((game) => game.slug);
+
 const catalogGames = async (user) => {
   const catalog = await query(groupQueries.listGames);
+  const counts = await popularityCounts();
   let off = new Set();
+  let customized = false;
   if (user?.user_id) {
     const prefs = await query(require('../queries/profileQueries').listUserGames, [user.user_id]);
+    customized = prefs.rows.length > 0;
     off = new Set(
       prefs.rows
         .filter((row) => row.enabled === false || row.enabled === 'f')
         .map((row) => row.slug)
     );
   }
-  const order = await slugOrder(user?.user_id);
-  return sortWith(catalog.rows, order, (row) => row.slug).map((row) => ({
-    ...row,
-    playing: !off.has(row.slug),
-  }));
+  const order = customized ? await slugOrder(user.user_id) : popularityOrder(catalog.rows, counts);
+  return sortWith(catalog.rows, order, (row) => row.slug).map((row) => {
+    const count = counts.get(row.slug) || {};
+    return {
+      ...row,
+      playing: !off.has(row.slug),
+      plays: Number(count.plays) || 0,
+      players: Number(count.players) || 0,
+    };
+  });
 };
+
+const popularityOf = (games) => games.map((row) => ({
+  slug: row.slug,
+  plays: Number(row.plays) || 0,
+  players: Number(row.players) || 0,
+}));
 
 const hintMode = (input, slug) => {
   if (slug !== 'redactle' && slug !== 'semantle') return 'none';
@@ -84,7 +118,9 @@ const board = async (user, input = {}) => {
     const ids = await friendService.acceptedIds(user.user_id);
     userIds = [Number(user.user_id), ...ids];
   }
-  const games = await catalogGames(user);
+  const catalog = await catalogGames(user);
+  const game = catalog.find((row) => row.slug === slug) || null;
+  const games = catalog.filter((row) => row.playing !== false || row.slug === slug);
   const order = games.map((row) => row.slug);
   const timezone = zoneName(user?.timezone) || zoneName(input.tz) || 'UTC';
   const hints = hintMode(input, slug);
@@ -97,15 +133,16 @@ const board = async (user, input = {}) => {
     hints,
     category || undefined
   );
-  const game = games.find((row) => row.slug === slug) || null;
   return {
     scope,
     hints: slug === 'redactle' || slug === 'semantle' ? hints : null,
     category: slug === 'songless' ? category : null,
     games: games.map(presentGame),
-    standings: sortWith(standings.standings(0), order, (row) => row.slug),
+    popularity: popularityOf(catalog),
+    standings: sortWith(standings.standings(0), order, (row) => row.slug)
+      .filter((row) => order.includes(row.slug)),
     board: game
-      ? standings.board(0, { ...presentGame(game), enabled: true })
+      ? standings.board(0, { ...presentGame(game), enabled: game.playing !== false })
       : null,
   };
 };
@@ -173,6 +210,7 @@ const glance = async (user, input = {}) => {
   const views = [songless.podiumCategory, ...songless.categories.map((category) => category.id)];
   return {
     games: games.map(presentGame),
+    popularity: popularityOf(games),
     rows: games.map((game) => {
       const presented = presentGame(game);
       const global = globalBySlug.get(game.slug) || null;
@@ -183,6 +221,7 @@ const glance = async (user, input = {}) => {
         enabled: game.playing !== false,
         rank_basis: presented.rank_basis,
         guess_cap: presented.guess_cap,
+        plays: presented.plays,
         players: playersOf(global),
         global_rank: ranksOf(global),
         friends_rank: friendsBySlug ? ranksOf(friends) : null,

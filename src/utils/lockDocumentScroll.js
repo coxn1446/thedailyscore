@@ -1,11 +1,12 @@
-const scrollableY = (node) => {
+const overflowed = (value) => value === 'auto' || value === 'scroll' || value === 'overlay';
+
+const scrollableAxis = (node, axis) => {
   let current = node instanceof Element ? node : null;
   while (current && current !== document.body) {
-    const { overflowY } = window.getComputedStyle(current);
-    if (
-      (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay')
-      && current.scrollHeight > current.clientHeight + 1
-    ) {
+    const style = window.getComputedStyle(current);
+    if (axis === 'x') {
+      if (overflowed(style.overflowX) && current.scrollWidth > current.clientWidth + 1) return current;
+    } else if (overflowed(style.overflowY) && current.scrollHeight > current.clientHeight + 1) {
       return current;
     }
     current = current.parentElement;
@@ -16,18 +17,35 @@ const scrollableY = (node) => {
 export const lockDocumentScroll = () => {
   if (typeof window === 'undefined' || typeof document === 'undefined') return () => {};
   const media = window.matchMedia('(max-width: 1023px)');
+  let lastX = 0;
   let lastY = 0;
 
   const onStart = (event) => {
+    lastX = event.touches?.[0]?.clientX ?? 0;
     lastY = event.touches?.[0]?.clientY ?? 0;
   };
 
   const onMove = (event) => {
     if (!media.matches || event.touches.length !== 1) return;
-    const scroller = scrollableY(event.target);
+    const x = event.touches[0].clientX;
     const y = event.touches[0].clientY;
+    const dx = x - lastX;
     const dy = y - lastY;
+    lastX = x;
     lastY = y;
+    const horizontal = Math.abs(dx) > Math.abs(dy);
+    if (horizontal) {
+      const scroller = scrollableAxis(event.target, 'x');
+      if (!scroller) {
+        event.preventDefault();
+        return;
+      }
+      const atLeft = scroller.scrollLeft <= 0;
+      const atRight = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 1;
+      if ((atLeft && dx > 0) || (atRight && dx < 0)) event.preventDefault();
+      return;
+    }
+    const scroller = scrollableAxis(event.target, 'y');
     if (!scroller) {
       event.preventDefault();
       return;

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import GameLogo from '../Brand/GameLogo';
 import { CheckMark, PlusMark } from '../Brand/Marks';
+import { gamesByGenre } from '../../helpers/gameCatalog';
+import { fetchBoardGlance } from '../../helpers/boardHelpers';
 
 const CLOSE_OVERLAYS = 'ds:close-overlays';
 
@@ -10,9 +12,22 @@ const linkClass =
 
 const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
   const [open, setOpen] = useState(false);
+  const [popularity, setPopularity] = useState([]);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
   const filed = new Set(filedSlugs);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchBoardGlance()
+      .then((data) => {
+        if (!cancelled) setPopularity(data?.popularity || data?.rows || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -22,7 +37,12 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
       if (!button || !menu) return;
       const rect = button.getBoundingClientRect();
       const gutter = 8;
-      const roomBelow = Math.max(0, window.innerHeight - rect.bottom - gutter);
+      const tab = document.querySelector('[data-testid="mobile-tab-bar"]');
+      const tabBox = tab?.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const floor = tabBox && tabBox.height > 0 ? Math.min(viewportBottom, tabBox.top) : viewportBottom;
+      const roomBelow = Math.max(0, floor - rect.bottom - gutter * 2);
       const roomAbove = Math.max(0, rect.top - gutter);
       const openUp = roomBelow < 240 && roomAbove > roomBelow;
       const maxHeight = openUp ? roomAbove : roomBelow;
@@ -81,28 +101,33 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
           aria-label="Games"
           className="fixed z-40 flex min-h-0 w-max max-w-full flex-col overflow-hidden border border-primary bg-background"
         >
-          <div data-game-list className="flex min-h-0 flex-col gap-space-sm overflow-y-auto overscroll-contain p-space-md">
-          {games.map((game) => (
-            <a
-              key={game.slug}
-              href={game.href}
-              data-game={game.slug}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(event) => {
-                setOpen(false);
-                onOpen(event);
-              }}
-              className={linkClass}
-            >
-              <GameLogo slug={game.slug} />
-              {game.name}
-              {filed.has(game.slug) ? (
-                <span aria-label="Filed today" className="text-secondary">
-                  <CheckMark />
-                </span>
-              ) : null}
-            </a>
+          <div data-game-list className="flex min-h-0 flex-col gap-space-md overflow-y-auto overscroll-contain p-space-md">
+          {gamesByGenre(games, popularity).map((genre) => (
+            <div key={genre.id} className="flex flex-col gap-space-sm">
+              <p className="font-sans text-kicker uppercase tracking-kicker text-muted">{genre.name}</p>
+              {genre.games.map((game) => (
+                <a
+                  key={game.slug}
+                  href={game.href}
+                  data-game={game.slug}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    setOpen(false);
+                    onOpen(event);
+                  }}
+                  className={linkClass}
+                >
+                  <GameLogo slug={game.slug} />
+                  {game.name}
+                  {filed.has(game.slug) ? (
+                    <span aria-label="Filed today" className="text-secondary">
+                      <CheckMark />
+                    </span>
+                  ) : null}
+                </a>
+              ))}
+            </div>
           ))}
           </div>
         </nav>,

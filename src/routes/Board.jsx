@@ -8,7 +8,8 @@ import BoardRegister from '../components/Board/BoardRegister';
 import Loading from '../components/Loading/Loading';
 import { fetchBoard } from '../helpers/boardHelpers';
 import { mergeGuestIntoBoard } from '../helpers/guestBoard';
-import { guestGameOrder } from '../helpers/guestCache';
+import { gamesByGenre } from '../helpers/gameCatalog';
+import { guestGameOn, guestGameOrder, guestHasCustomGames } from '../helpers/guestCache';
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import { selectUser } from '../store/auth.reducer';
@@ -125,10 +126,14 @@ const Board = () => {
           const byOrder = (list) => [...list].sort(
             (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
           );
+          const games = (guestHasCustomGames() ? byOrder(data.games || []) : (data.games || []))
+            .filter((game) => guestGameOn(game.slug) || game.slug === selectedGame);
+          const standings = (guestHasCustomGames() ? byOrder(data.standings || []) : (data.standings || []))
+            .filter((row) => guestGameOn(row.slug) || row.slug === selectedGame);
           setPayload(mergeGuestIntoBoard({
             ...data,
-            games: byOrder(data.games || []),
-            standings: byOrder(data.standings || []),
+            games,
+            standings,
           }, undefined, selectedGame === 'songless' ? category : 'all'));
         })
         .catch((err) => {
@@ -137,9 +142,11 @@ const Board = () => {
     };
     load();
     window.addEventListener(SCORE_POSTED, load);
+    window.addEventListener('ds:games', load);
     return () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
+      window.removeEventListener('ds:games', load);
     };
   }, [selectedGame, scope, period, from, to, hints, category, user?.user_id]);
 
@@ -165,6 +172,17 @@ const Board = () => {
   const overviewPeriod = OVERVIEW_PERIODS.has(period) ? period : 'today';
 
   useEffect(() => {
+    if (!selectedGame || !payload) return;
+    if (games.some((game) => game.slug === selectedGame)) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('game');
+    next.delete('hints');
+    next.delete('category');
+    next.delete('view');
+    setSearchParams(next, { replace: true });
+  }, [games, payload, searchParams, selectedGame, setSearchParams]);
+
+  useEffect(() => {
     const row = gameRow.current;
     if (!row || !selectedGame) return;
     const current = row.querySelector('[aria-pressed="true"]');
@@ -180,7 +198,7 @@ const Board = () => {
 
   if (!selectedGame) {
     return (
-      <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col pt-space-md">
+      <div data-testid="desk-board" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden pt-space-md">
         <BoardOverview
           period={overviewPeriod}
           onPeriod={(next) => choose('period', next)}
@@ -190,24 +208,31 @@ const Board = () => {
   }
 
   return (
-    <div data-testid="desk-board" className="flex h-full min-h-0 flex-1 flex-col pt-space-md">
+    <div data-testid="desk-board" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden pt-space-md">
       <div className="flex shrink-0 flex-col gap-space-md">
         {games.length ? (
           <nav ref={gameRow} aria-label="Games" className="w-full min-w-0 touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain bg-module">
-            <div className="flex w-max gap-space-lg px-space-md py-space-sm">
-              {games.map((game) => (
-                <button
-                  key={game.slug}
-                  type="button"
-                  aria-pressed={game.slug === selectedGame}
-                  data-track="Board game"
-                  data-track-game={game.slug}
-                  onClick={() => choose('game', game.slug)}
-                  className={`${tabClass(game.slug === selectedGame)} shrink-0 whitespace-nowrap`}
-                >
-                  <GameLogo slug={game.slug} />
-                  {game.name}
-                </button>
+            <div className="flex w-max items-end gap-space-lg px-space-md py-space-sm">
+              {gamesByGenre(games, payload?.popularity).map((genre) => (
+                <div key={genre.id} className="flex shrink-0 flex-col gap-space-xs">
+                  <span className="font-sans text-kicker uppercase tracking-kicker text-muted">{genre.name}</span>
+                  <div className="flex gap-space-lg">
+                    {genre.games.map((game) => (
+                      <button
+                        key={game.slug}
+                        type="button"
+                        aria-pressed={game.slug === selectedGame}
+                        data-track="Board game"
+                        data-track-game={game.slug}
+                        onClick={() => choose('game', game.slug)}
+                        className={`${tabClass(game.slug === selectedGame)} shrink-0 whitespace-nowrap`}
+                      >
+                        <GameLogo slug={game.slug} />
+                        {game.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </nav>
@@ -306,7 +331,7 @@ const Board = () => {
           </nav>
         ) : null}
       </div>
-      <div className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto">
+      <div className="min-h-0 min-w-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none">
       {loadError ? (
         <p role="alert" className="mt-space-lg font-sans text-body-md text-error">{loadError}</p>
       ) : null}
