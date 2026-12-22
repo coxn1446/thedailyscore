@@ -15,6 +15,7 @@ import { sendBeacon } from '../../helpers/beacon';
 import { guestFeedPosts, guestFiledPuzzle, updateGuestCaption } from '../../helpers/guestCache';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
+import { portraitInitial } from '../../helpers/portrait';
 import { SCORE_POSTED, formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
 import { relativeTime } from '../../utils/relativeTime';
 import { copyText } from '../../utils/copyText';
@@ -34,7 +35,7 @@ import {
   unlikeScore,
   uploadPicture,
 } from '../../helpers/feedHelpers';
-import { fetchFriends } from '../../helpers/friendHelpers';
+import { fetchFriends, FRIENDS_EVENT } from '../../helpers/friendHelpers';
 import {
   filterFriends,
   insertMention,
@@ -43,6 +44,7 @@ import {
 } from '../../helpers/commentMentions';
 import CaptionField from './CaptionField';
 import FlagComment from './FlagComment';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const linkClass =
   'font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
@@ -50,7 +52,7 @@ const linkClass =
 const nameOf = (user) => user?.display_name || user?.handle || 'Reader';
 
 export const Portrait = ({ user, className = 'h-8 w-8' }) => {
-  const initial = nameOf(user).trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(nameOf(user));
   if (user?.portrait_url) {
     return <img src={user.portrait_url} alt="" className={`portrait ${className} border border-primary object-cover`} />;
   }
@@ -87,7 +89,11 @@ const CommentBody = ({ body }) => (
 );
 
 const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost = null }) => {
-  const [comments, setComments] = useState(null);
+  const reader = useSelector(selectUser);
+  const cachedComments = visitRead(viewerId, 'comments', String(post.score_id));
+  const [comments, setComments] = useState(() => (
+    Array.isArray(cachedComments?.comments) ? cachedComments.comments : null
+  ));
   const [draft, setDraft] = useState('');
   const [picture, setPicture] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -125,9 +131,17 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
 
   useEffect(() => {
     let cancelled = false;
+    const cached = visitRead(viewerId, 'comments', String(post.score_id));
+    if (cached) setComments(Array.isArray(cached.comments) ? cached.comments : []);
     fetchComments(post.score_id)
       .then((data) => {
-        if (!cancelled) setComments(Array.isArray(data?.comments) ? data.comments : []);
+        const next = Array.isArray(data?.comments) ? data.comments : [];
+        visitWrite(viewerId, 'comments', String(post.score_id), { comments: next });
+        if (cancelled) return;
+        setComments((current) => {
+          const pendingRows = (current || []).filter((row) => Number(row.comment_id) < 0);
+          return pendingRows.length ? [...next, ...pendingRows] : next;
+        });
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'Could not load comments');
@@ -135,7 +149,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
     return () => {
       cancelled = true;
     };
-  }, [post.score_id]);
+  }, [post.score_id, viewerId]);
 
   useEffect(() => {
     if (!viewerId) return undefined;
@@ -223,31 +237,65 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
     inputRef.current?.focus();
   };
 
+  const rememberComments = (next) => {
+    visitWrite(viewerId, 'comments', String(post.score_id), {
+      comments: (next || []).filter((row) => Number(row.comment_id) > 0),
+    });
+    return next;
+  };
+
   const send = async (event) => {
     event.preventDefault();
-    if (pending) return;
+    const body = draft;
+    const file = picture;
+    const gif = gifUrl;
+    const preview = previewUrl;
+    if (!body.trim() && !file && !gif) return;
     sendingRef.current = true;
     keepComposerFocus();
-    setPending(true);
     setError('');
-    if (picture) setUploadProgress(0);
+    const tempId = -Date.now();
+    const localImage = file && typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(file)
+      : (gif || preview || null);
+    const local = {
+      comment_id: tempId,
+      body,
+      image_url: localImage,
+      like_count: 0,
+      liked: false,
+      user: reader || { user_id: viewerId },
+    };
+    setComments((current) => rememberComments([...(current || []), local]));
+    setDraft('');
+    setPicture(null);
+    setPreviewUrl('');
+    setGifUrl('');
+    onCount(1);
+    revealCommentRef.current = true;
+    if (file) setUploadProgress(0);
+    setPending(true);
     try {
-      let imageUrl = gifUrl || '';
-      if (picture) {
-        imageUrl = await uploadPicture(picture, setUploadProgress);
+      let imageUrl = gif || '';
+      if (file) {
+        imageUrl = await uploadPicture(file, setUploadProgress);
         if (!imageUrl) throw new Error('Could not upload picture');
       }
-      const saved = await postComment(post.score_id, draft, imageUrl);
-      revealCommentRef.current = true;
-      setComments((current) => [...(current || []), saved.comment]);
-      setDraft('');
-      setPicture(null);
-      setPreviewUrl('');
-      setGifUrl('');
-      onCount(1);
+      const saved = await postComment(post.score_id, body, imageUrl);
+      setComments((current) => rememberComments((current || []).map((row) => (
+        row.comment_id === tempId ? saved.comment : row
+      ))));
     } catch (err) {
+      setComments((current) => rememberComments((current || []).filter((row) => row.comment_id !== tempId)));
+      onCount(-1);
+      setDraft(body);
+      setPicture(file);
+      setGifUrl(gif);
       setError(err.message || 'Could not comment');
     } finally {
+      if (file && localImage && String(localImage).startsWith('blob:')) {
+        URL.revokeObjectURL(localImage);
+      }
       restoreFocus.current = true;
       setPending(false);
       setUploadProgress(null);
@@ -266,24 +314,25 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
       notifyLoginRequired('like');
       return;
     }
+    if (Number(comment.comment_id) < 0) return;
     const liked = !comment.liked;
     const previous = comment;
-    setComments((current) => (current || []).map((row) => (
+    setComments((current) => rememberComments((current || []).map((row) => (
       row.comment_id === comment.comment_id
         ? { ...row, liked, like_count: Math.max(0, (Number(row.like_count) || 0) + (liked ? 1 : -1)) }
         : row
-    )));
+    ))));
     try {
       const next = liked ? await likeComment(comment.comment_id) : await unlikeComment(comment.comment_id);
-      setComments((current) => (current || []).map((row) => (
+      setComments((current) => rememberComments((current || []).map((row) => (
         row.comment_id === comment.comment_id
           ? { ...row, liked: next.liked, like_count: next.like_count }
           : row
-      )));
+      ))));
     } catch (err) {
-      setComments((current) => (current || []).map((row) => (
+      setComments((current) => rememberComments((current || []).map((row) => (
         row.comment_id === comment.comment_id ? previous : row
-      )));
+      ))));
       toast.error(err.message || 'Could not like');
     }
   };
@@ -303,16 +352,18 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
   };
 
   const remove = async (commentId) => {
-    if (pending) return;
-    setPending(true);
+    const previous = comments || [];
+    const removed = previous.find((comment) => comment.comment_id === commentId);
+    setComments(rememberComments(previous.filter((comment) => comment.comment_id !== commentId)));
+    onCount(-1);
+    if (Number(commentId) < 0) return;
     try {
       await deleteComment(commentId);
-      setComments((current) => (current || []).filter((comment) => comment.comment_id !== commentId));
-      onCount(-1);
     } catch (err) {
+      setComments(rememberComments(previous));
+      onCount(1);
       toast.error(err.message || 'Could not delete comment');
-    } finally {
-      setPending(false);
+      if (!removed) return;
     }
   };
 
@@ -443,7 +494,6 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
         </button>
         <button
           type="submit"
-          disabled={pending}
           onPointerDown={keepKeyboardForPointerSelect}
           onMouseDown={keepKeyboardForPointerSelect}
           className={`${inkButtonClass} ml-auto`}
@@ -984,16 +1034,23 @@ const mergePosts = (serverPosts, includeLocal) => {
 
 const ScoreFeed = ({ feedScope = 'everyone' }) => {
   const user = useSelector(selectUser);
-  const [posts, setPosts] = useState(null);
-  const [error, setError] = useState('');
   const activeScope = feedScope === 'friends' ? 'friends' : 'everyone';
+  const [posts, setPosts] = useState(() => {
+    const cached = visitRead(user?.user_id, 'feed');
+    if (!cached) return null;
+    return mergePosts(Array.isArray(cached.posts) ? cached.posts : [], !user?.user_id);
+  });
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     const includeLocal = !user?.user_id;
+    const cached = visitRead(user?.user_id, 'feed');
+    if (cached) setPosts(mergePosts(Array.isArray(cached.posts) ? cached.posts : [], includeLocal));
     const load = () => {
       fetchFeed()
         .then((data) => {
+          visitWrite(user?.user_id, 'feed', '', data);
           if (!cancelled) {
             setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], includeLocal));
             setError('');
@@ -1001,21 +1058,33 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
         })
         .catch((err) => {
           if (!cancelled) {
-            setPosts(includeLocal ? guestFeedPosts() : []);
+            setPosts((current) => current || (includeLocal ? guestFeedPosts() : []));
             setError(err.message || 'Could not load the feed');
           }
         });
     };
     load();
     window.addEventListener(SCORE_POSTED, load);
+    window.addEventListener(FRIENDS_EVENT, load);
     return () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
+      window.removeEventListener(FRIENDS_EVENT, load);
     };
   }, [activeScope, user?.user_id]);
 
   const replace = (next) => {
-    setPosts((current) => (current || []).map((post) => (post.score_id === next.score_id ? next : post)));
+    setPosts((current) => {
+      const updated = (current || []).map((post) => (post.score_id === next.score_id ? next : post));
+      const cached = visitRead(user?.user_id, 'feed');
+      if (cached) {
+        visitWrite(user?.user_id, 'feed', '', {
+          ...cached,
+          posts: (cached.posts || []).map((post) => (post.score_id === next.score_id ? next : post)),
+        });
+      }
+      return updated;
+    });
   };
 
   return (

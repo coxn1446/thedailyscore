@@ -4,6 +4,8 @@ import { useSelector } from 'react-redux';
 import GameLogo from '../Brand/GameLogo';
 import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
+import { FRIENDS_EVENT } from '../../helpers/friendHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
 import { gamesByGenre } from '../../helpers/gameCatalog';
 import { guestGameOn, guestGameOrder, guestHasCustomGames } from '../../helpers/guestCache';
@@ -11,6 +13,7 @@ import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { ordinal } from '../../utils/ordinal';
 import { MastheadSlot } from '../Layout/MastheadSlot';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -55,7 +58,7 @@ const orderGuestRows = (rows) => {
 const nameOf = (entry) => entry?.display_name || entry?.handle || 'Reader';
 
 const Portrait = ({ entry, className = 'h-8 w-8' }) => {
-  const initial = nameOf(entry).trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(nameOf(entry));
   if (entry?.portrait_url) {
     return (
       <img
@@ -75,10 +78,17 @@ const Portrait = ({ entry, className = 'h-8 w-8' }) => {
   );
 };
 
+const overviewFromGlance = (data, userId) => {
+  const next = (data.rows || []).filter((row) => row.enabled !== false && guestGameOn(row.slug));
+  if (userId) return next;
+  return mergeGuestIntoGlance(guestHasCustomGames() ? orderGuestRows(next) : next);
+};
+
 const BoardOverview = ({ period, onPeriod }) => {
   const user = useSelector(selectUser);
-  const [rows, setRows] = useState(null);
-  const [popularity, setPopularity] = useState([]);
+  const cached = visitRead(user?.user_id, 'glance');
+  const [rows, setRows] = useState(() => (cached ? overviewFromGlance(cached, user?.user_id) : null));
+  const [popularity, setPopularity] = useState(() => cached?.popularity || cached?.rows || []);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -87,14 +97,11 @@ const BoardOverview = ({ period, onPeriod }) => {
       setError('');
       fetchBoardGlance()
         .then((data) => {
-          if (cancelled || !data) return;
+          if (!data) return;
+          visitWrite(user?.user_id, 'glance', '', data);
+          if (cancelled) return;
           setPopularity(data.popularity || data.rows || []);
-          const next = (data.rows || []).filter((row) => row.enabled !== false && guestGameOn(row.slug));
-          if (user?.user_id) {
-            setRows(next);
-            return;
-          }
-          setRows(mergeGuestIntoGlance(guestHasCustomGames() ? orderGuestRows(next) : next));
+          setRows(overviewFromGlance(data, user?.user_id));
         })
         .catch((err) => {
           if (!cancelled) setError(err.message || 'Could not load the board.');
@@ -103,10 +110,12 @@ const BoardOverview = ({ period, onPeriod }) => {
     load();
     window.addEventListener(SCORE_POSTED, load);
     window.addEventListener('ds:games', load);
+    window.addEventListener(FRIENDS_EVENT, load);
     return () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
       window.removeEventListener('ds:games', load);
+      window.removeEventListener(FRIENDS_EVENT, load);
     };
   }, [user?.user_id]);
 

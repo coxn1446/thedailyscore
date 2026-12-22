@@ -1,7 +1,22 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import GameMenu from '../components/Home/GameMenu';
+import rootReducer from '../store/rootReducer';
+
+const renderMenu = () => {
+  const store = configureStore({
+    reducer: rootReducer,
+    preloadedState: { auth: { user: null, isAuthenticated: false, isLoading: false } },
+  });
+  return render(
+    <Provider store={store}>
+      <GameMenu games={games} onOpen={() => {}} buttonClassName="" />
+    </Provider>
+  );
+};
 
 const games = [
   { slug: 'map-tap', name: 'Map Tap', href: 'https://maptap.gg', genre: 'geography' },
@@ -42,7 +57,7 @@ describe('GameMenu', () => {
     document.body.appendChild(tab);
 
     const user = userEvent.setup();
-    render(<GameMenu games={games} onOpen={() => {}} buttonClassName="" />);
+    renderMenu();
     const button = screen.getByRole('button', { name: 'Play' });
     button.getBoundingClientRect = () => ({
       top: 205,

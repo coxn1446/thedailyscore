@@ -15,6 +15,7 @@ import {
   setGameRequestHidden,
 } from '../helpers/adminHelpers';
 import { selectUser } from '../store/auth.reducer';
+import { visitRead, visitWrite } from '../utils/visitCache';
 
 const formatWhen = (value) => {
   if (!value) return '';
@@ -56,10 +57,11 @@ const RequestRows = ({ rows, empty, pendingId, onHide, hiddenLabel, textOf, from
 
 const Admin = () => {
   const user = useSelector(selectUser);
-  const [requests, setRequests] = useState(null);
-  const [features, setFeatures] = useState(null);
-  const [reports, setReports] = useState(null);
-  const [flags, setFlags] = useState(null);
+  const cachedAdmin = visitRead(user?.user_id, 'admin', 'open');
+  const [requests, setRequests] = useState(() => cachedAdmin?.requests || null);
+  const [features, setFeatures] = useState(() => cachedAdmin?.features || null);
+  const [reports, setReports] = useState(() => cachedAdmin?.reports || null);
+  const [flags, setFlags] = useState(() => cachedAdmin?.flags || null);
   const [error, setError] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [pendingId, setPendingId] = useState(null);
@@ -67,6 +69,13 @@ const Admin = () => {
   useEffect(() => {
     if (!user?.is_admin) return undefined;
     let cancelled = false;
+    const cached = visitRead(user?.user_id, 'admin', showHidden ? 'hidden' : 'open');
+    if (cached) {
+      setRequests(cached.requests || []);
+      setFeatures(cached.features || []);
+      setReports(cached.reports || []);
+      setFlags(cached.flags || []);
+    }
     Promise.all([
       fetchGameRequests(showHidden),
       fetchFeatureRequests(showHidden),
@@ -74,11 +83,17 @@ const Admin = () => {
       fetchCommentReports(showHidden),
     ])
       .then(async ([games, ideas, bugs, flagged]) => {
-        if (cancelled) return;
         const filed = games.requests || [];
         const asked = ideas.features || [];
         const sent = bugs.reports || [];
         const comments = flagged.reports || [];
+        visitWrite(user.user_id, 'admin', showHidden ? 'hidden' : 'open', {
+          requests: filed,
+          features: asked,
+          reports: sent,
+          flags: comments,
+        });
+        if (cancelled) return;
         setRequests(filed);
         setFeatures(asked);
         setReports(sent);

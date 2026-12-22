@@ -12,6 +12,9 @@ import {
 } from '../helpers/notificationHelpers';
 import { relativeTime } from '../utils/relativeTime';
 import { MastheadSlot } from '../components/Layout/MastheadSlot';
+import { visitRead, visitWrite } from '../utils/visitCache';
+import { useSelector } from 'react-redux';
+import { selectUser } from '../store/auth.reducer';
 
 const nameOf = (actor) => actor?.display_name || actor?.handle || 'Someone';
 
@@ -69,7 +72,9 @@ const likeCopy = (item) => {
 
 const Notifications = () => {
   const navigate = useNavigate();
-  const [items, setItems] = useState(null);
+  const user = useSelector(selectUser);
+  const cached = visitRead(user?.user_id, 'notifications');
+  const [items, setItems] = useState(() => cached?.notifications || null);
   const [freshIds, setFreshIds] = useState(() => new Set());
   const [error, setError] = useState('');
   const [pendingId, setPendingId] = useState(null);
@@ -78,6 +83,7 @@ const Notifications = () => {
     fetchNotifications()
       .then(async (data) => {
         const list = data.notifications || [];
+        visitWrite(user?.user_id, 'notifications', '', { notifications: list });
         const unread = new Set(list.filter((item) => !item.read).map((item) => item.notification_id));
         setFreshIds(unread);
         setItems(list);
@@ -96,13 +102,26 @@ const Notifications = () => {
 
   const respond = async (item, accept) => {
     if (pendingId) return;
+    const previous = items;
     setPendingId(item.notification_id);
+    setItems((current) => (current || []).map((row) => (
+      row.notification_id === item.notification_id
+        ? { ...row, friendship_status: accept ? 'accepted' : 'declined' }
+        : row
+    )));
     try {
       if (accept) await acceptFriend(item.friendship_id);
       else await declineFriend(item.friendship_id);
       notifyFriendsChanged();
-      load();
+      visitWrite(user?.user_id, 'notifications', '', {
+        notifications: (previous || []).map((row) => (
+          row.notification_id === item.notification_id
+            ? { ...row, friendship_status: accept ? 'accepted' : 'declined' }
+            : row
+        )),
+      });
     } catch (err) {
+      setItems(previous);
       toast.error(err.message || 'Could not update the request');
     } finally {
       setPendingId(null);
@@ -222,10 +241,10 @@ const Notifications = () => {
                     </p>
                     {pending ? (
                       <div className="mt-space-sm flex gap-space-sm" onClick={(event) => event.stopPropagation()}>
-                        <button type="button" disabled={pendingId === item.notification_id} onClick={() => respond(item, true)} className={inkButtonClass}>
+                        <button type="button" onClick={() => respond(item, true)} className={inkButtonClass}>
                           Accept
                         </button>
-                        <button type="button" disabled={pendingId === item.notification_id} onClick={() => respond(item, false)} className={ruleButtonClass}>
+                        <button type="button" onClick={() => respond(item, false)} className={ruleButtonClass}>
                           Decline
                         </button>
                       </div>

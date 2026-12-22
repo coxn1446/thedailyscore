@@ -83,6 +83,18 @@ describe('ScoreFeed', () => {
     expect(await screen.findByText('CTTP')).toBeInTheDocument();
     expect(screen.queryByText('Closest To The Pin')).not.toBeInTheDocument();
     expect(document.querySelector('.portrait')).toHaveClass('shrink-0');
+    expect(document.querySelector('.portrait')).toHaveTextContent('B');
+  });
+
+  test('uses an emoji display name as the missing portrait', async () => {
+    const llama = {
+      ...post,
+      user: { user_id: 42, handle: 'fmwilson', display_name: '🦙', portrait_url: null },
+    };
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [llama] }) });
+    renderFeed();
+    expect(await screen.findByText('Krillion')).toBeInTheDocument();
+    expect(document.querySelector('.portrait')).toHaveTextContent('🦙');
   });
 
   test('reloads and puts a newly posted score at the top', async () => {
@@ -548,5 +560,24 @@ describe('ScoreFeed', () => {
     renderFeed();
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the feed');
     expect(screen.queryByText('No scores yet.')).not.toBeInTheDocument();
+  });
+
+  test('paints the last feed before the next visit finishes loading', async () => {
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [post] }) });
+    const first = renderFeed();
+    expect(await screen.findByText('355')).toBeInTheDocument();
+    first.unmount();
+
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async () => {
+      await gate;
+      return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+    });
+    renderFeed();
+    expect(screen.getByText('355')).toBeInTheDocument();
+    release();
   });
 });

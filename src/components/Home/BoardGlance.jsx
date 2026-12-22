@@ -6,6 +6,8 @@ import GameLogo from '../Brand/GameLogo';
 import { CopyMark } from '../Brand/Marks';
 import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
+import { FRIENDS_EVENT } from '../../helpers/friendHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
 import { guestEnabledSlugs, guestGameOrder } from '../../helpers/guestCache';
 import {
@@ -19,6 +21,7 @@ import {
 import { copyText } from '../../utils/copyText';
 import { selectUser } from '../../store/auth.reducer';
 import { SONGLESS_VIEWS } from '../../helpers/songlessScore';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const SCOPES = [
   { id: 'global', label: 'Global' },
@@ -60,7 +63,7 @@ const stampGuestGames = (rows) => {
 const nameOf = (entry) => entry?.display_name || entry?.handle || 'Reader';
 
 const Portrait = ({ entry, className = 'h-8 w-8' }) => {
-  const initial = nameOf(entry).trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(nameOf(entry));
   if (entry?.portrait_url) {
     return (
       <img
@@ -335,9 +338,17 @@ const pinRows = (rows, pinnedSlug) => {
   return [pinned, ...rows.filter((row) => row.slug !== pinnedSlug)];
 };
 
+const glanceRows = (data, userId) => {
+  const next = data?.rows || [];
+  return userId ? next : mergeGuestIntoGlance(stampGuestGames(next));
+};
+
 const BoardGlance = ({ scope = 'global', onScopeChange }) => {
   const user = useSelector(selectUser);
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(() => {
+    const cached = visitRead(user?.user_id, 'glance');
+    return cached ? glanceRows(cached, user?.user_id) : null;
+  });
   const [error, setError] = useState('');
   const [pinnedSlug, setPinnedSlug] = useState('');
   const [desktop, setDesktop] = useState(
@@ -369,9 +380,10 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
       setError('');
       fetchBoardGlance()
         .then((data) => {
-          if (cancelled || !data) return;
-          const next = data.rows || [];
-          setRows(user?.user_id ? next : mergeGuestIntoGlance(stampGuestGames(next)));
+          if (!data) return;
+          visitWrite(user?.user_id, 'glance', '', data);
+          if (cancelled) return;
+          setRows(glanceRows(data, user?.user_id));
         })
         .catch((err) => {
           if (!cancelled) setError(err.message || 'Could not load the board.');
@@ -380,10 +392,12 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
     load();
     window.addEventListener(SCORE_POSTED, load);
     window.addEventListener('ds:games', load);
+    window.addEventListener(FRIENDS_EVENT, load);
     return () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
       window.removeEventListener('ds:games', load);
+      window.removeEventListener(FRIENDS_EVENT, load);
     };
   }, [user?.user_id]);
 

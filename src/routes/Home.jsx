@@ -16,6 +16,7 @@ import { fetchFeed, saveFeedScope } from '../helpers/feedHelpers';
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import { fetchMyGames } from '../helpers/profileHelpers';
 import { selectUser } from '../store/auth.reducer';
+import { visitRead, visitWrite } from '../utils/visitCache';
 
 const HOME_GAMES_KEY = 'ds:home-games';
 const HOME_SCROLL_KEY = 'ds:home-scroll';
@@ -49,10 +50,19 @@ const gamesFromPayload = (data) => {
   return games;
 };
 
+const cachedFeedScope = (userId) => {
+  const data = visitRead(userId, 'feed');
+  return data?.scope === 'friends' ? 'friends' : 'global';
+};
+
 const Home = () => {
   const user = useSelector(selectUser);
-  const [games, setGames] = useState(cachedHomeGames);
-  const [scope, setScope] = useState('global');
+  const [games, setGames] = useState(() => {
+    const cached = visitRead(user?.user_id, 'games');
+    if (cached) return gamesFromPayload(cached);
+    return cachedHomeGames();
+  });
+  const [scope, setScope] = useState(() => (user?.user_id ? cachedFeedScope(user.user_id) : 'global'));
   const [scopePending, setScopePending] = useState(false);
   const scrollerRef = useRef(null);
 
@@ -85,6 +95,7 @@ const Home = () => {
     let cancelled = false;
     fetchFeed()
       .then((data) => {
+        visitWrite(user.user_id, 'feed', '', data);
         if (!cancelled) setScope(data?.scope === 'friends' ? 'friends' : 'global');
       })
       .catch(() => {});
@@ -150,6 +161,7 @@ const Home = () => {
       }
       fetchMyGames()
         .then((data) => {
+          visitWrite(user.user_id, 'games', '', data);
           if (!cancelled) setGames(gamesFromPayload(data));
         })
         .catch(() => {

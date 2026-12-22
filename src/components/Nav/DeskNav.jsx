@@ -5,6 +5,7 @@ import { BoardMark, HomeMark, AdminMark, AlertMark } from '../Brand/Marks';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { fetchUnreadNotifications, NOTIFICATIONS_EVENT } from '../../helpers/notificationHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { ADMIN_EVENT, fetchUnseenRequests } from '../../helpers/adminHelpers';
 
 export const HOME_TOP_EVENT = 'ds:home-top';
@@ -42,7 +43,7 @@ const MOBILE_LINKS = [
 ];
 
 const NavPortrait = ({ user }) => {
-  const initial = (user?.display_name || user?.handle || 'Guest').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(user?.display_name || user?.handle || 'Guest');
   if (user?.portrait_url) {
     return <img src={user.portrait_url} alt="" className="portrait h-6 w-6 border border-primary object-cover" />;
   }

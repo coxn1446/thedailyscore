@@ -11,6 +11,9 @@ import {
   requestFriend,
   searchFriends,
 } from '../../helpers/friendHelpers';
+import { visitRead, visitWrite } from '../../utils/visitCache';
+import { useSelector } from 'react-redux';
+import { selectUser } from '../../store/auth.reducer';
 
 const actionLabel = (relation) => {
   if (relation === 'friends') return 'Remove Friend';
@@ -20,17 +23,23 @@ const actionLabel = (relation) => {
 };
 
 const FriendsModal = ({ open, onClose, onChanged }) => {
-  const [desk, setDesk] = useState(null);
+  const user = useSelector(selectUser);
+  const [desk, setDesk] = useState(() => visitRead(user?.user_id, 'friends') || null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
+  const rememberDesk = (data) => {
+    setDesk(data);
+    visitWrite(user?.user_id, 'friends', '', data);
+    onChanged?.(data);
+  };
+
   const load = () => {
     fetchFriends()
       .then((data) => {
-        setDesk(data);
-        onChanged?.(data);
+        rememberDesk(data);
       })
       .catch((err) => setError(err.message || 'Could not load friends.'));
   };
@@ -38,8 +47,11 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
+    const cached = visitRead(user?.user_id, 'friends');
+    if (cached) setDesk(cached);
     fetchFriends()
       .then((data) => {
+        visitWrite(user?.user_id, 'friends', '', data);
         if (!cancelled) setDesk(data);
       })
       .catch((err) => {
@@ -48,7 +60,7 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, user?.user_id]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -79,8 +91,11 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
     };
   }, [query, open]);
 
-  const run = async (work) => {
+  const run = async (work, optimistic) => {
     if (pending) return;
+    const previousDesk = desk;
+    const previousResults = results;
+    if (optimistic) optimistic();
     setPending(true);
     setError('');
     try {
@@ -92,6 +107,9 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
         setResults(data.users || []);
       }
     } catch (err) {
+      setDesk(previousDesk);
+      setResults(previousResults);
+      if (previousDesk) visitWrite(user?.user_id, 'friends', '', previousDesk);
       setError(err.message || 'Could not update friends.');
     } finally {
       setPending(false);
@@ -99,9 +117,33 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
   };
 
   const runForPerson = (person) => {
-    if (person.relation === 'friends') return run(() => removeFriend(person.friendship_id));
-    if (person.relation === 'incoming') return run(() => acceptFriend(person.friendship_id));
-    if (person.relation === 'none') return run(() => requestFriend(person.handle));
+    if (person.relation === 'friends') {
+      return run(() => removeFriend(person.friendship_id), () => {
+        rememberDesk({
+          ...(desk || {}),
+          friends: (desk?.friends || []).filter((row) => row.friendship_id !== person.friendship_id),
+        });
+      });
+    }
+    if (person.relation === 'incoming') {
+      return run(() => acceptFriend(person.friendship_id), () => {
+        rememberDesk({
+          ...(desk || {}),
+          incoming: (desk?.incoming || []).filter((row) => row.friendship_id !== person.friendship_id),
+          friends: [...(desk?.friends || []), person],
+        });
+        setResults((current) => current.map((row) => (
+          row.user_id === person.user_id ? { ...row, relation: 'friends' } : row
+        )));
+      });
+    }
+    if (person.relation === 'none') {
+      return run(() => requestFriend(person.handle), () => {
+        setResults((current) => current.map((row) => (
+          row.user_id === person.user_id ? { ...row, relation: 'outgoing' } : row
+        )));
+      });
+    }
     return undefined;
   };
 
@@ -170,8 +212,15 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
                       {relation === 'incoming' ? (
                         <button
                           type="button"
-                          disabled={pending}
-                          onClick={() => run(() => declineFriend(person.friendship_id))}
+                          onClick={() => run(() => declineFriend(person.friendship_id), () => {
+                            rememberDesk({
+                              ...(desk || {}),
+                              incoming: (desk?.incoming || []).filter((row) => row.friendship_id !== person.friendship_id),
+                            });
+                            setResults((current) => current.map((row) => (
+                              row.user_id === person.user_id ? { ...row, relation: 'none' } : row
+                            )));
+                          })}
                           className={ruleButtonClass}
                         >
                           Decline
@@ -179,7 +228,7 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
                       ) : null}
                       <button
                         type="button"
-                        disabled={pending || !active}
+                        disabled={!active}
                         onClick={() => runForPerson(person)}
                         className={relation === 'none' || relation === 'incoming' ? inkButtonClass : ruleButtonClass}
                       >

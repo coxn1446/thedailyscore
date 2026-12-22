@@ -728,6 +728,32 @@ describe('Profile bests', () => {
     expect(global.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')).toBe(false);
   });
 
+  test('uses an emoji display name as the missing portrait', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        user: { user_id: 42, handle: 'fmwilson', display_name: '🦙', portrait_url: null },
+        stats: [],
+        relation: { status: 'none' },
+      }),
+    }));
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: { auth: { user: null, isAuthenticated: false, isLoading: false } },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/profile/fmwilson']}>
+          <Routes>
+            <Route path="/profile/:handle" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByRole('heading', { name: '🦙' })).toBeInTheDocument();
+    expect(document.querySelector('.portrait')).toHaveTextContent('🦙');
+  });
+
   test('toasts a guest who tries to add a friend', async () => {
     const user = userEvent.setup();
     global.fetch = jest.fn(async () => ({
@@ -762,5 +788,125 @@ describe('Profile bests', () => {
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.getByTestId('where')).toHaveTextContent('/profile/bea');
     expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/friends'))).toBe(false);
+  });
+
+  test('paints the last profile marks before the next visit finishes loading', async () => {
+    const first = renderProfile();
+    expect(await screen.findByText('Krillion')).toBeInTheDocument();
+    first.unmount();
+
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn(async (url) => {
+      await gate;
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      }
+      if (String(url).includes('/api/profile')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: signedInState.auth.user,
+            stats: [{ slug: 'krillion', name: 'Krillion', rank_basis: 'score', played: 2, best_score: 230, average_score: 180 }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ scores: [], games: [] }) };
+    });
+    renderProfile();
+    expect(screen.getByText('Krillion')).toBeInTheDocument();
+    release();
+  });
+
+  test('shows Cancel request before the friend write returns', async () => {
+    const user = userEvent.setup();
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (String(url) === '/api/friends' && options.method === 'POST') {
+        await gate;
+        return { ok: true, status: 201, json: async () => ({ friendship_id: 12, status: 'pending' }) };
+      }
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      }
+      if (String(url).includes('/api/profile/player/')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { user_id: 8, handle: 'bea', display_name: 'Bea' },
+            stats: [],
+            relation: { status: 'none' },
+          }),
+        };
+      }
+      if (String(url).includes('/api/profile')) {
+        return { ok: true, json: async () => ({ user: signedInState.auth.user, stats: [] }) };
+      }
+      return { ok: true, json: async () => ({ posts: [], rows: [], groups: [], games: [] }) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: signedInState,
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/profile/bea']}>
+          <Routes>
+            <Route path="/profile/:handle" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    await user.click(await screen.findByRole('button', { name: 'Add Friend' }));
+    expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
+  });
+
+  test('restores Add Friend when the request fails', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (String(url) === '/api/friends' && options.method === 'POST') {
+        return { ok: false, status: 500, json: async () => ({ error: 'Could not add friend.' }) };
+      }
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      }
+      if (String(url).includes('/api/profile/player/')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { user_id: 8, handle: 'bea', display_name: 'Bea' },
+            stats: [],
+            relation: { status: 'none' },
+          }),
+        };
+      }
+      if (String(url).includes('/api/profile')) {
+        return { ok: true, json: async () => ({ user: signedInState.auth.user, stats: [] }) };
+      }
+      return { ok: true, json: async () => ({ posts: [], rows: [], groups: [], games: [] }) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: signedInState,
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/profile/bea']}>
+          <Routes>
+            <Route path="/profile/:handle" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    await user.click(await screen.findByRole('button', { name: 'Add Friend' }));
+    expect(await screen.findByRole('button', { name: 'Add Friend' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not add friend.');
   });
 });

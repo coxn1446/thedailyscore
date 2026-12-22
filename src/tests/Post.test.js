@@ -99,7 +99,9 @@ describe('Post', () => {
     await user.upload(screen.getByLabelText('Picture'), file);
     expect(await screen.findByRole('img', { name: 'Preview' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByRole('img', { name: 'Picture' })).toHaveAttribute('src', '/uploads/desk.png');
+    await waitFor(() => {
+      expect(screen.getByRole('img', { name: 'Picture' })).toHaveAttribute('src', '/uploads/desk.png');
+    });
 
     const posted = global.fetch.mock.calls.find((call) => String(call[0]).endsWith('/comments') && call[1]?.method === 'POST');
     expect(JSON.parse(posted[1].body).body).toBe('sharp');
@@ -153,7 +155,9 @@ describe('Post', () => {
     await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(await screen.findByRole('progressbar', { name: 'Uploading' })).toBeInTheDocument();
     releaseUpload();
-    expect(await screen.findByRole('img', { name: 'Picture' })).toHaveAttribute('src', '/uploads/desk.png');
+    await waitFor(() => {
+      expect(screen.getByRole('img', { name: 'Picture' })).toHaveAttribute('src', '/uploads/desk.png');
+    });
     expect(screen.queryByRole('progressbar', { name: 'Uploading' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open picture' }));
     const dialog = screen.getByRole('dialog', { name: 'Picture' });
@@ -256,5 +260,68 @@ describe('Post', () => {
     global.fetch.mockResolvedValue({ ok: false, status: 404, json: async () => ({ error: 'Score not found' }) });
     renderPost();
     expect(await screen.findByRole('alert')).toHaveTextContent('Score not found');
+  });
+
+  test('shows a comment before the server answers', async () => {
+    const user = userEvent.setup();
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      const path = String(url);
+      if (path === '/api/feed/3') return { ok: true, status: 200, json: async () => ({ post }) };
+      if (path.endsWith('/comments') && options.method === 'POST') {
+        await gate;
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            comment: { comment_id: 9, body: 'sharp', user: { user_id: 4, handle: 'ada', display_name: 'Ada' } },
+          }),
+        };
+      }
+      if (path.endsWith('/comments')) return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+      if (path === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+    renderPost();
+    await user.type(await screen.findByLabelText('Comment'), 'sharp');
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    expect(screen.getByText('sharp')).toBeInTheDocument();
+    release();
+    expect(await screen.findByText('sharp')).toBeInTheDocument();
+  });
+
+  test('removes a comment before the delete returns', async () => {
+    const user = userEvent.setup();
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      const path = String(url);
+      if (path === '/api/feed/3') return { ok: true, status: 200, json: async () => ({ post }) };
+      if (path.endsWith('/comments/9') && options.method === 'DELETE') {
+        await gate;
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      }
+      if (path.endsWith('/comments')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            comments: [{ comment_id: 9, body: 'sharp', user: { user_id: 4, handle: 'ada', display_name: 'Ada' } }],
+          }),
+        };
+      }
+      if (path === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+    renderPost();
+    expect(await screen.findByText('sharp')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByText('sharp')).not.toBeInTheDocument();
+    release();
   });
 });

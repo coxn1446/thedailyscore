@@ -9,7 +9,8 @@ import { guestGameList, saveGuestGames } from '../../helpers/guestCache';
 import { sendBeacon } from '../../helpers/beacon';
 import { fetchMyGames, saveMyGames } from '../../helpers/profileHelpers';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
-import { selectIsAuthenticated } from '../../store/auth.reducer';
+import { selectIsAuthenticated, selectUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 export const reorderGames = (games, fromSlug, toSlug) => {
   const from = games.findIndex((game) => game.slug === fromSlug);
@@ -25,8 +26,11 @@ const groupedOrder = (games, popularity) => gamesByGenre(games, popularity).flat
 
 const GamePicker = ({ onClose, onSaved }) => {
   const signedIn = useSelector(selectIsAuthenticated);
-  const [games, setGames] = useState([]);
-  const [popularity, setPopularity] = useState([]);
+  const user = useSelector(selectUser);
+  const cachedGames = visitRead(user?.user_id, 'games');
+  const cachedGlance = visitRead(user?.user_id, 'glance');
+  const [games, setGames] = useState(() => cachedGames?.games || []);
+  const [popularity, setPopularity] = useState(() => cachedGlance?.popularity || cachedGlance?.rows || []);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState('');
   const [ghost, setGhost] = useState(null);
@@ -49,6 +53,7 @@ const GamePicker = ({ onClose, onSaved }) => {
     let cancelled = false;
     fetchBoardGlance()
       .then((data) => {
+        if (data) visitWrite(user?.user_id, 'glance', '', data);
         if (!cancelled) setPopularity(data?.popularity || data?.rows || []);
       })
       .catch(() => {});
@@ -60,6 +65,7 @@ const GamePicker = ({ onClose, onSaved }) => {
     }
     fetchMyGames()
       .then((data) => {
+        visitWrite(user.user_id, 'games', '', data);
         if (!cancelled) setGames(data.games || []);
       })
       .catch((err) => {
@@ -68,7 +74,7 @@ const GamePicker = ({ onClose, onSaved }) => {
     return () => {
       cancelled = true;
     };
-  }, [signedIn]);
+  }, [signedIn, user?.user_id]);
 
   const publish = (next) => {
     setGames(next);

@@ -2,12 +2,13 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChatMark, GearMark } from '../Brand/Marks';
 import { formatPuzzleDay } from '../../utils/relativeTime';
+import { portraitInitial } from '../../helpers/portrait';
 import { formatBestGuesses, formatGuesses, weightExplanation } from '../../helpers/scoreHelpers';
 import WeightTip from './WeightTip';
 import { ordinal, periodDays, submissionRatio } from '../../utils/ordinal';
 
 const Portrait = ({ entry }) => {
-  const initial = (entry.display_name || entry.handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(entry.display_name || entry.handle || 'R');
   if (entry.portrait_url) {
     return <img src={entry.portrait_url} alt="" className="portrait h-8 w-8 border border-primary object-cover" />;
   }

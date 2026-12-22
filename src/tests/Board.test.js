@@ -25,6 +25,7 @@ jest.mock('../helpers/friendHelpers', () => ({
   acceptFriend: jest.fn(),
   declineFriend: jest.fn(),
   removeFriend: jest.fn(),
+  FRIENDS_EVENT: 'ds:friends',
 }));
 
 const { fetchBoard, fetchBoardGlance } = require('../helpers/boardHelpers');

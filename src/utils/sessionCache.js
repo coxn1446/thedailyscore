@@ -1,3 +1,5 @@
+import { visitClear } from './visitCache';
+
 const STORAGE_PREFIX = 'ds:';
 
 const memory = new Map();
@@ -76,6 +78,7 @@ export function cacheDeletePrefix(prefix) {
 
 export function cacheClear() {
   memory.clear();
+  visitClear();
   try {
     const store = persist();
     if (!store) return;

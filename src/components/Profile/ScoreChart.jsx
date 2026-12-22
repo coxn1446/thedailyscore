@@ -6,6 +6,7 @@ import { SCORE_POSTED, fetchArchive } from '../../helpers/scoreHelpers';
 import { fetchMyGames } from '../../helpers/profileHelpers';
 import { buildScoreLines, chartDay, inChartSpan, orderSeries } from '../../helpers/scoreChart';
 import { selectUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const SERIES = {
   'map-tap': { stroke: 'stroke-primary', fill: 'fill-primary', dash: undefined },
@@ -27,8 +28,9 @@ const PAD_BOTTOM = 28;
 
 const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   const user = useSelector(selectUser);
-  const [rows, setRows] = useState(null);
-  const [order, setOrder] = useState([]);
+  const cachedChart = visitRead(user?.user_id, 'chart');
+  const [rows, setRows] = useState(() => cachedChart?.scores || null);
+  const [order, setOrder] = useState(() => cachedChart?.order || []);
   const [hidden, setHidden] = useState(() => new Set());
   const [focus, setFocus] = useState(null);
   const [active, setActive] = useState(null);
@@ -50,11 +52,13 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
       }
       Promise.all([fetchArchive({ view: 'chart' }), fetchMyGames().catch(() => ({ games: [] }))])
         .then(([archive, games]) => {
-          if (cancelled) return;
           const enabled = new Set((games.games || []).filter((game) => game.enabled).map((game) => game.slug));
           const scores = (archive.scores || []).filter((row) => !enabled.size || enabled.has(row.game?.slug));
+          const nextOrder = (games.games || []).map((game) => game.slug);
+          visitWrite(user.user_id, 'chart', '', { scores, order: nextOrder });
+          if (cancelled) return;
           setRows(scores);
-          setOrder((games.games || []).map((game) => game.slug));
+          setOrder(nextOrder);
         })
         .catch(() => {
           if (!cancelled) {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ruleButtonClass } from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import { fetchBlocks, unblockUser } from '../../helpers/blockHelpers';
+import { notifyFriendsChanged } from '../../helpers/friendHelpers';
 
 const nameOf = (person) => person.display_name || person.handle || 'Reader';
 
@@ -37,11 +38,14 @@ const BlockedUsers = ({ open, onClose }) => {
 
   const unblock = async (userId) => {
     if (pendingId != null) return;
+    const previous = people;
     setPendingId(userId);
+    setPeople((current) => (current || []).filter((person) => person.user_id !== userId));
     try {
       await unblockUser(userId);
-      setPeople((current) => (current || []).filter((person) => person.user_id !== userId));
+      notifyFriendsChanged();
     } catch (err) {
+      setPeople(previous);
       setError(err.message || 'Could not unblock.');
     } finally {
       setPendingId(null);
@@ -79,7 +83,6 @@ const BlockedUsers = ({ open, onClose }) => {
                   </Link>
                   <button
                     type="button"
-                    disabled={pendingId === person.user_id}
                     data-track="Unblock"
                     onClick={() => unblock(person.user_id)}
                     className={ruleButtonClass}

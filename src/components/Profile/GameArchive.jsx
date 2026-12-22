@@ -8,6 +8,7 @@ import { deleteGuestScore, guestArchiveRows, guestHomeGames } from '../../helper
 import { fetchMyGames } from '../../helpers/profileHelpers';
 import { SCORE_POSTED, deleteScore, fetchArchive, formatMetrics, formatResult } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const tabClass = (active) =>
   `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
@@ -97,15 +98,16 @@ const DeleteScoreDialog = ({ pending, onCancel, onConfirm }) => {
 
 const GameArchive = ({ timeZone }) => {
   const user = useSelector(selectUser);
-  const [scores, setScores] = useState([]);
-  const [active, setActive] = useState([]);
-  const [pendingId, setPendingId] = useState(null);
-  const [confirmId, setConfirmId] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
   const [game, setGame] = useState('');
   const [sort, setSort] = useState('newest');
+  const cachedArchive = visitRead(user?.user_id, 'archive', `${game}|${sort}`);
+  const [scores, setScores] = useState(() => cachedArchive?.scores || []);
+  const [active, setActive] = useState(() => cachedArchive?.games || []);
+  const [pendingId, setPendingId] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+  const [loaded, setLoaded] = useState(() => Boolean(cachedArchive));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(() => Boolean(cachedArchive?.hasMore));
   const [guestPages, setGuestPages] = useState(1);
 
   useEffect(() => {
@@ -120,6 +122,13 @@ const GameArchive = ({ timeZone }) => {
           .catch(() => ({ scores: [], hasMore: false }))
         : Promise.resolve(null);
       Promise.all([scoresPromise, gamesPromise]).then(([filed, games]) => {
+        if (user?.user_id && filed) {
+          visitWrite(user.user_id, 'archive', `${game}|${sort}`, {
+            scores: filed.scores,
+            hasMore: filed.hasMore,
+            games,
+          });
+        }
         if (cancelled) return;
         setActive(games);
         if (filed) {

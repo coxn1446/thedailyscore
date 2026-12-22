@@ -7,6 +7,7 @@ import BoardOverview from '../components/Board/BoardOverview';
 import BoardRegister from '../components/Board/BoardRegister';
 import Loading from '../components/Loading/Loading';
 import { fetchBoard } from '../helpers/boardHelpers';
+import { FRIENDS_EVENT } from '../helpers/friendHelpers';
 import { mergeGuestIntoBoard } from '../helpers/guestBoard';
 import { gamesByGenre } from '../helpers/gameCatalog';
 import { guestGameOn, guestGameOrder, guestHasCustomGames } from '../helpers/guestCache';
@@ -15,6 +16,7 @@ import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import { selectUser } from '../store/auth.reducer';
 import { SONGLESS_VIEWS } from '../helpers/songlessScore';
 import { MastheadSlot } from '../components/Layout/MastheadSlot';
+import { visitRead, visitWrite } from '../utils/visitCache';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -61,7 +63,10 @@ const Board = () => {
     : '';
   const hints = HINT_GAMES.has(selectedGame) && searchParams.get('hints') === 'used' ? 'used' : 'none';
   const category = selectedGame === 'songless' ? songlessCategory(searchParams.get('category')) : '';
-  const [payload, setPayload] = useState(null);
+  const boardExtra = [selectedGame, scope, period, from, to, hints, category].join('|');
+  const [payload, setPayload] = useState(() => (
+    selectedGame ? visitRead(user?.user_id, 'board', boardExtra) || null : null
+  ));
   const [loadError, setLoadError] = useState('');
   const gameRow = useRef(null);
 
@@ -106,6 +111,9 @@ const Board = () => {
       return undefined;
     }
     let cancelled = false;
+    const cached = visitRead(user?.user_id, 'board', boardExtra);
+    if (cached) setPayload(cached);
+    else setPayload(null);
     const load = () => {
       setLoadError('');
       fetchBoard({
@@ -117,24 +125,25 @@ const Board = () => {
         category: selectedGame === 'songless' ? category : undefined,
       })
         .then((data) => {
-          if (cancelled || !data) return;
-          if (user?.user_id) {
-            setPayload(data);
-            return;
+          if (!data) return;
+          let next = data;
+          if (!user?.user_id) {
+            const rank = new Map(guestGameOrder().map((slug, index) => [slug, index]));
+            const byOrder = (list) => [...list].sort(
+              (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
+            );
+            const games = (guestHasCustomGames() ? byOrder(data.games || []) : (data.games || []))
+              .filter((game) => guestGameOn(game.slug) || game.slug === selectedGame);
+            const standings = (guestHasCustomGames() ? byOrder(data.standings || []) : (data.standings || []))
+              .filter((row) => guestGameOn(row.slug) || row.slug === selectedGame);
+            next = mergeGuestIntoBoard({
+              ...data,
+              games,
+              standings,
+            }, undefined, selectedGame === 'songless' ? category : 'all');
           }
-          const rank = new Map(guestGameOrder().map((slug, index) => [slug, index]));
-          const byOrder = (list) => [...list].sort(
-            (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
-          );
-          const games = (guestHasCustomGames() ? byOrder(data.games || []) : (data.games || []))
-            .filter((game) => guestGameOn(game.slug) || game.slug === selectedGame);
-          const standings = (guestHasCustomGames() ? byOrder(data.standings || []) : (data.standings || []))
-            .filter((row) => guestGameOn(row.slug) || row.slug === selectedGame);
-          setPayload(mergeGuestIntoBoard({
-            ...data,
-            games,
-            standings,
-          }, undefined, selectedGame === 'songless' ? category : 'all'));
+          visitWrite(user?.user_id, 'board', boardExtra, next);
+          if (!cancelled) setPayload(next);
         })
         .catch((err) => {
           if (!cancelled) setLoadError(err.message || 'Could not load the board.');
@@ -143,12 +152,14 @@ const Board = () => {
     load();
     window.addEventListener(SCORE_POSTED, load);
     window.addEventListener('ds:games', load);
+    window.addEventListener(FRIENDS_EVENT, load);
     return () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
       window.removeEventListener('ds:games', load);
+      window.removeEventListener(FRIENDS_EVENT, load);
     };
-  }, [selectedGame, scope, period, from, to, hints, category, user?.user_id]);
+  }, [selectedGame, scope, period, from, to, hints, category, user?.user_id, boardExtra]);
 
   useEffect(() => {
     if (!HINT_GAMES.has(selectedGame)) return undefined;

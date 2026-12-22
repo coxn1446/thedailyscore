@@ -5,13 +5,14 @@ import { PlusMark } from '../Brand/Marks';
 import PasteModal from '../Home/PasteModal';
 import { gameHref } from '../../helpers/gameCatalog';
 import openGame from '../../helpers/openGame';
+import { portraitInitial } from '../../helpers/portrait';
 import { formatBestGuesses, formatGuesses, formatScore, weightExplanation } from '../../helpers/scoreHelpers';
 import WeightTip from '../Groups/WeightTip';
 import { formatPuzzleDay } from '../../utils/relativeTime';
 import { ordinal } from '../../utils/ordinal';
 
 const Portrait = ({ entry }) => {
-  const initial = (entry.display_name || entry.handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(entry.display_name || entry.handle || 'R');
   if (entry.portrait_url) {
     return <img src={entry.portrait_url} alt="" className="portrait h-8 w-8 shrink-0 border border-primary object-cover" />;
   }

@@ -4,6 +4,9 @@ import GameLogo from '../Brand/GameLogo';
 import { CheckMark, PlusMark } from '../Brand/Marks';
 import { gamesByGenre } from '../../helpers/gameCatalog';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
+import { visitRead, visitWrite } from '../../utils/visitCache';
+import { useSelector } from 'react-redux';
+import { selectUser } from '../../store/auth.reducer';
 
 const CLOSE_OVERLAYS = 'ds:close-overlays';
 
@@ -11,8 +14,10 @@ const linkClass =
   'inline-flex items-center gap-space-sm whitespace-nowrap font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
 
 const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
+  const user = useSelector(selectUser);
   const [open, setOpen] = useState(false);
-  const [popularity, setPopularity] = useState([]);
+  const cachedGlance = visitRead(user?.user_id, 'glance');
+  const [popularity, setPopularity] = useState(() => cachedGlance?.popularity || cachedGlance?.rows || []);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
   const filed = new Set(filedSlugs);
@@ -21,13 +26,14 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
     let cancelled = false;
     fetchBoardGlance()
       .then((data) => {
+        if (data) visitWrite(user?.user_id, 'glance', '', data);
         if (!cancelled) setPopularity(data?.popularity || data?.rows || []);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user?.user_id]);
 
   useEffect(() => {
     if (!open) return undefined;

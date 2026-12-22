@@ -119,4 +119,26 @@ describe('BoardOverview', () => {
     expect(await screen.findByText('No games on.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Wordle' })).not.toBeInTheDocument();
   });
+
+  test('paints the last overview before the next visit finishes loading', async () => {
+    const first = renderOverview('today');
+    expect(await screen.findByTestId('board-overview-table')).toBeInTheDocument();
+    first.unmount();
+
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        await gate;
+        return { ok: true, status: 200, json: async () => glancePayload };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    renderOverview('today');
+    expect(screen.getByTestId('board-overview-table')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Wordle' })).toBeInTheDocument();
+    release();
+  });
 });

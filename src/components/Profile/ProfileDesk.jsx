@@ -5,6 +5,7 @@ import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import { fetchArchivedGroups, unarchiveGroup } from '../../helpers/groupHelpers';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { fetchProfile } from '../../helpers/profileHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { fetchFriends } from '../../helpers/friendHelpers';
 import { formatBestGuesses, formatMetrics } from '../../helpers/scoreHelpers';
 import GameLogo from '../Brand/GameLogo';
@@ -19,6 +20,7 @@ import GameArchive from './GameArchive';
 import { guestStats } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
 import { selectUser, setUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const tabClass = (active) =>
   `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
@@ -42,12 +44,14 @@ const ProfileDesk = () => {
   const { handle: routeHandle } = useParams();
   const user = useSelector(selectUser);
   const [span, setSpan] = useState('all');
-  const [stats, setStats] = useState([]);
-  const [trophies, setTrophies] = useState([]);
+  const cachedProfile = visitRead(user?.user_id, 'profile', 'all');
+  const cachedFriends = visitRead(user?.user_id, 'friends');
+  const [stats, setStats] = useState(() => cachedProfile?.stats || []);
+  const [trophies, setTrophies] = useState(() => cachedProfile?.trophies || []);
   const [archived, setArchived] = useState([]);
   const [pendingId, setPendingId] = useState(null);
   const [archiveError, setArchiveError] = useState('');
-  const [friendCount, setFriendCount] = useState(0);
+  const [friendCount, setFriendCount] = useState(() => (cachedFriends?.friends || []).length);
   const [editOpen, setEditOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const guest = !user?.user_id;
@@ -67,10 +71,17 @@ const ProfileDesk = () => {
       return () => window.removeEventListener(SCORE_POSTED, refresh);
     }
     let cancelled = false;
+    const cached = visitRead(user?.user_id, 'profile', span);
+    if (cached?.user) {
+      setStats(cached.stats || []);
+      setTrophies(cached.trophies || []);
+    }
     const load = () => {
       fetchProfile(span)
         .then((data) => {
-          if (cancelled || !data?.user) return;
+          if (!data?.user) return;
+          visitWrite(user.user_id, 'profile', span, data);
+          if (cancelled) return;
           dispatch(setUser(data.user));
           setStats(data.stats || []);
           setTrophies(data.trophies || []);
@@ -113,6 +124,7 @@ const ProfileDesk = () => {
     let cancelled = false;
     fetchFriends()
       .then((data) => {
+        visitWrite(user.user_id, 'friends', '', data);
         if (!cancelled) setFriendCount((data.friends || []).length);
       })
       .catch(() => {
@@ -136,7 +148,7 @@ const ProfileDesk = () => {
     }
   };
 
-  const initial = (displayName || handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(displayName || handle || 'R');
   const viewingOther = Boolean(routeHandle) && routeHandle !== user?.handle;
 
   if (viewingOther) {

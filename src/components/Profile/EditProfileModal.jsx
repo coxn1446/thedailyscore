@@ -5,6 +5,7 @@ import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth
 import { CloseMark } from '../Brand/Marks';
 import UploadMeter from '../Loading/UploadMeter';
 import { updateProfile, uploadPortrait } from '../../helpers/profileHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { selectUser, setUser } from '../../store/auth.reducer';
 
 const EditProfileModal = ({ open, onClose }) => {
@@ -37,7 +38,7 @@ const EditProfileModal = ({ open, onClose }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const initial = (displayName || handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(displayName || handle || 'R');
 
   const handlePortrait = async (file) => {
     if (!file) return;
