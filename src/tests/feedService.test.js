@@ -85,7 +85,7 @@ const install = () => {
         .map((row) => ({
           ...row,
           ...users[row.user_id],
-          game_name: 'Krillion',
+          game_name: row.slug === 'songless' ? 'Songless' : 'Krillion',
           like_count: likes.filter((like) => like.score_id === row.score_id).length,
           liked: likes.some((like) => like.score_id === row.score_id && like.user_id === readerId),
           comment_count: comments.filter((comment) => comment.score_id === row.score_id).length,
@@ -116,6 +116,19 @@ const install = () => {
     }
     if (sql === feedQueries.puzzleRank) {
       return { rows: [{ rank: 1 }] };
+    }
+    if (sql === feedQueries.listSonglessPeers) {
+      const target = scores.find((row) => row.score_id === Number(params[0]));
+      return {
+        rows: scores
+          .filter((row) => target && row.slug === 'songless' && row.played_on === target.played_on)
+          .map((row) => ({
+            score_id: row.score_id,
+            score: row.score,
+            category: row.category,
+            genres: row.genres,
+          })),
+      };
     }
     if (sql === feedQueries.findFriendsByHandles) {
       return { rows: [] };
@@ -342,6 +355,32 @@ describe('feed service', () => {
     expect(payload.day_average.score).toBe(277.5);
     const own = await feedService.get(4, 1);
     expect(own.viewer_score).toBeNull();
+  });
+
+  test('shows Songless as the point total, with missing lists scored as 20', async () => {
+    scores = [{
+      score_id: 11,
+      user_id: 4,
+      puzzle_number: 488,
+      snippet: 'Songless',
+      score: 0.1,
+      guesses: null,
+      solved: true,
+      category: 'top-hits',
+      genres: [{ category: 'top-hits', score: 0.1 }],
+      played_on: '2026-12-30',
+      image_url: null,
+      created_at: '2026-12-30T12:00:00.000Z',
+      slug: 'songless',
+      rank_basis: 'score',
+      guess_cap: null,
+    }];
+    const feed = await feedService.list(4, { scope: 'global' });
+    expect(feed.posts[0]).toMatchObject({ score: 81, songless_total: true });
+
+    const payload = await feedService.get(4, 11);
+    expect(payload.post).toMatchObject({ score: 81, songless_total: true });
+    expect(payload.day_average).toMatchObject({ score: 81, songless_total: true });
   });
 
   test('hides posts both ways and refuses a comment after a block', async () => {

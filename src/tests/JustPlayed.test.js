@@ -27,7 +27,7 @@ const post = (scoreId, name) => ({
   game: { slug: 'krillion', name: 'Krillion', rank_basis: 'score', guess_cap: null },
 });
 
-const renderJustPlayed = () => {
+const renderJustPlayed = (scope = 'global') => {
   const store = configureStore({
     reducer: rootReducer,
     preloadedState: { auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false } },
@@ -35,7 +35,7 @@ const renderJustPlayed = () => {
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <JustPlayed />
+        <JustPlayed scope={scope} />
       </MemoryRouter>
     </Provider>
   );
@@ -73,5 +73,11 @@ describe('JustPlayed', () => {
     expect(screen.getByText('Just Played').parentElement).toContainElement(viewAll);
     expect(screen.getByText('Just Played').parentElement).toHaveClass('justify-between');
     expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/feed?scope=global'))).toBe(true);
+  });
+
+  test('asks for friends posts when Home is on Friends', async () => {
+    renderJustPlayed('friends');
+    expect(await screen.findByText('Ada')).toBeInTheDocument();
+    expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/feed?scope=friends'))).toBe(true);
   });
 });

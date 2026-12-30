@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-29
+Last Updated: 2026-12-30
 
 Local database name: `thedailyscore`.
 
@@ -70,6 +70,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - resets_at (TIME NOT NULL DEFAULT '00:00') — day boundary in the group timezone. Midnight for every current game.
   - sort_order (INTEGER NOT NULL) — switcher order
   - active (BOOLEAN NOT NULL DEFAULT TRUE) — false retires the game from the catalog. Old scores still open.
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW()) — when the catalog row was added. News announces an active game on the reader’s local day of this timestamp. Existing rows were backfilled to 2020-01-01 so they do not announce on migrate day.
 - **Indexes**:
   - games_slug_key — unique slug
   - games_name_key — unique name
@@ -105,10 +106,10 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Glyph — `lower`, `guesses`, `daily`, `guess_cap` 4, resets `00:00`. Fewer guesses rank higher. A miss counts as 5 in a longer-range average. #1 is 1 January 2026. The printed UTC date is the puzzle day. Challenge shares are not filed.
   - Travle — `lower`, `score`, `daily`, resets `00:00`. The extra guesses over the shortest route are the score. +0 is a perfect route. Lower wins. #1 is 15 December 2022. Challenge and other maps are not filed.
   - Factoroid — `higher`, `score`, `daily`, resets `00:00`. The printed total out of 1000 is the score. Higher wins. The printed weekday, month, and day is the puzzle day, and the puzzle number is that date as YYYYMMDD. A month and day still ahead of the reader uses the previous year. First listed day for all-time possible days is 16 December 2026. `active` is false. Old scores still open. New pastes are unrecognized.
-  - Globle — `lower`, `guesses`, `daily`, no guess cap, resets `00:00`. Fewer guesses rank higher. The printed date is the puzzle day, and the puzzle number is that date as YYYYMMDD. First listed day for all-time possible days is 26 January 2022. Practice, Unlimited, and unfinished shares are not filed.
+  - Globle — `lower`, `guesses`, `daily`, no guess cap, resets `00:00`. Fewer guesses rank higher. The printed date is the puzzle day, and the puzzle number is that date as YYYYMMDD. A share may start with Globle Stats, and the heat trail may wrap onto the next line. First listed day for all-time possible days is 26 January 2022. Practice, Unlimited, and unfinished shares are not filed.
   - Flagle — `lower`, `guesses`, `daily`, `guess_cap` 6, resets `00:00`. Fewer guesses rank higher. A miss counts as 7 in a longer-range average. #1 is 22 February 2022. Archive, challenge, and special-game shares are not filed.
   - PaintSwirl — `higher`, `score`, `daily`, resets `00:00`. The total out of 300 is the score. Higher wins. #1 is 27 November 2026. Practice and unfinished days are not filed.
-- **Last Modified**: 2026-12-29
+- **Last Modified**: 2026-12-30
 
 ### groups
 
@@ -659,6 +660,23 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Triggers**: None
 - **Last Modified**: 2026-12-27
 
+### tiktok_posts
+
+- **Purpose**: Recent `@thedailyscore.site` TikTok videos discovered for News. A post whose `posted_at` falls on the reader’s local day is a Regular Story.
+- **Columns**:
+  - video_id (VARCHAR(32) PRIMARY KEY)
+  - url (TEXT NOT NULL)
+  - title (VARCHAR(280) NOT NULL DEFAULT '')
+  - posted_at (TIMESTAMPTZ NOT NULL)
+  - fetched_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - PRIMARY KEY (video_id)
+  - tiktok_posts_posted_at_idx — today’s posts
+- **Checks**: None
+- **Foreign Keys**: None
+- **Triggers**: None
+- **Last Modified**: 2026-12-30
+
 ### bug_reports
 
 - **Purpose**: An error a reader sent from an unrecognized paste. Admins read them with game requests.
@@ -799,6 +817,12 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 - Set `tos_accepted_version` and `privacy_accepted_version` to null on every account so the next sign-in accepts the Terms and Privacy Policy dated December 27, 2026
 - **Last Modified**: 2026-12-27
+
+### 074_news_games_and_tiktok.sql
+
+- Added `created_at` on `games`. Existing catalog rows were backfilled to 2020-01-01 so they do not announce on migrate day
+- Created `tiktok_posts` for discovered `@thedailyscore.site` videos
+- **Last Modified**: 2026-12-30
 
 ### 073_globle_flagle_paintswirl.sql
 

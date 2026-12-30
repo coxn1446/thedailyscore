@@ -7,11 +7,17 @@ jest.mock('../../server/services/friendService', () => ({
   acceptedIds: jest.fn(async () => [8]),
 }));
 
+jest.mock('../../server/services/tiktokService', () => ({
+  refreshIfStale: jest.fn(async () => {}),
+}));
+
 const { query } = require('../../server/db');
 const newsQueries = require('../../server/queries/newsQueries');
+const tiktokQueries = require('../../server/queries/tiktokQueries');
 const trophyQueries = require('../../server/queries/trophyQueries');
 const newsService = require('../../server/services/newsService');
 const hillService = require('../../server/services/hillService');
+const tiktokService = require('../../server/services/tiktokService');
 
 const today = '2026-12-29';
 
@@ -235,6 +241,8 @@ describe('newsService', () => {
       }
       if (sql === newsQueries.listGameFiledDays) return { rows: [{ user_id: 4, game_id: 2, filed_on: today }] };
       if (sql === trophyQueries.listForScores) return { rows: [] };
+      if (sql === newsQueries.listGamesAddedToday) return { rows: [] };
+      if (sql === tiktokQueries.listPostedToday) return { rows: [] };
       throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
     });
 
@@ -242,6 +250,7 @@ describe('newsService', () => {
     expect(payload.scope).toBe('everyone');
     expect(payload.top.kind).toBe('site_record');
     expect(payload.top.headline).toBe("Ada set The Daily Score's all-time Krillion record");
+    expect(tiktokService.refreshIfStale).toHaveBeenCalled();
   });
 
   test('names a friends site record as an all-time friends record', async () => {
@@ -256,11 +265,66 @@ describe('newsService', () => {
       }
       if (sql === newsQueries.listGameFiledDays) return { rows: [{ user_id: 4, game_id: 2, filed_on: today }] };
       if (sql === trophyQueries.listForScores) return { rows: [] };
+      if (sql === newsQueries.listGamesAddedToday) return { rows: [] };
+      if (sql === tiktokQueries.listPostedToday) return { rows: [] };
       throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
     });
 
     const payload = await newsService.list({ user_id: 4, timezone: 'UTC' }, { scope: 'friends' });
     expect(payload.top.headline).toBe('Ada set the all-time Krillion record among friends');
+  });
+
+  test('files regular stories for a new game and a TikTok when nobody filed today', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === newsQueries.findScope) return { rows: [{ feed_scope: 'everyone' }] };
+      if (sql === newsQueries.listFiledToday) return { rows: [] };
+      if (sql === newsQueries.listGamesAddedToday) {
+        return { rows: [{ slug: 'closest-to-the-pin', name: 'Closest To The Pin', created_at: '2026-12-30T15:00:00.000Z' }] };
+      }
+      if (sql === tiktokQueries.listPostedToday) {
+        return {
+          rows: [{
+            video_id: '7580000000000000000',
+            url: 'https://www.tiktok.com/@thedailyscore.site/video/7580000000000000000',
+            title: 'Today on the desk',
+            posted_at: '2026-12-30T16:00:00.000Z',
+          }],
+        };
+      }
+      throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
+    });
+
+    const payload = await newsService.list({ user_id: 4, timezone: 'UTC' }, { scope: 'global' });
+    expect(payload.top).toBeNull();
+    expect(payload.stories).toEqual([
+      expect.objectContaining({
+        kind: 'new_game',
+        headline: 'Closest To The Pin is on The Daily Score',
+        href: '/board?game=closest-to-the-pin',
+        game: { slug: 'closest-to-the-pin', name: 'Closest To The Pin' },
+      }),
+      expect.objectContaining({
+        kind: 'tiktok',
+        headline: 'Today on the desk',
+        href: 'https://www.tiktok.com/@thedailyscore.site/video/7580000000000000000',
+        game: null,
+      }),
+    ]);
+  });
+
+  test('keeps site announcements on Friends news', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === newsQueries.listFiledToday) return { rows: [] };
+      if (sql === newsQueries.listGamesAddedToday) {
+        return { rows: [{ slug: 'paint-swirl', name: 'PaintSwirl', created_at: '2026-12-30T12:00:00.000Z' }] };
+      }
+      if (sql === tiktokQueries.listPostedToday) return { rows: [] };
+      throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
+    });
+
+    const payload = await newsService.list({ user_id: 4, timezone: 'UTC' }, { scope: 'friends' });
+    expect(payload.scope).toBe('friends');
+    expect(payload.stories[0].headline).toBe('PaintSwirl is on The Daily Score');
   });
 
   const songlessGenres = (...scores) => {

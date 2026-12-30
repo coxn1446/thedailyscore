@@ -18,6 +18,7 @@ const developerSupportQueries = require('./developerSupportQueries');
 const newsQueries = require('./newsQueries');
 const hillQueries = require('./hillQueries');
 const streakQueries = require('./streakQueries');
+const tiktokQueries = require('./tiktokQueries');
 
 module.exports = {
   userQueries,
@@ -40,4 +41,5 @@ module.exports = {
   newsQueries,
   hillQueries,
   streakQueries,
+  tiktokQueries,
 };

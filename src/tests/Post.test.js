@@ -375,4 +375,35 @@ describe('Post', () => {
     expect(screen.queryByText('sharp')).not.toBeInTheDocument();
     release();
   });
+
+  test('shows a Songless point total on the post', async () => {
+    const songlessPost = {
+      ...post,
+      score: 81,
+      songless_total: true,
+      snippet: 'Songless',
+      game: { slug: 'songless', name: 'Songless', rank_basis: 'score', guess_cap: null },
+    };
+    global.fetch.mockImplementation(async (url) => {
+      const path = String(url);
+      if (path === '/api/feed/3') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            post: songlessPost,
+            day_average: { score: 43, songless_total: true, game: songlessPost.game },
+          }),
+        };
+      }
+      if (path.endsWith('/comments')) return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+      if (path === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+    renderPost();
+    expect(await screen.findByText('81')).toBeInTheDocument();
+    expect(screen.getByText('43')).toBeInTheDocument();
+    expect(screen.queryByText('0.1s')).not.toBeInTheDocument();
+    expect(screen.queryByText('81s')).not.toBeInTheDocument();
+  });
 });

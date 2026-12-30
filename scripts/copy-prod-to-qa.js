@@ -47,6 +47,7 @@ const TABLES = [
   'oauth_grants',
   'oauth_authorization_codes',
   'oauth_tokens',
+  'tiktok_posts',
 ];
 
 const TRUNCATE = [

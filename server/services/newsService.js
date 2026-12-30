@@ -1,8 +1,10 @@
 const { isDbHealthy, query } = require('../db');
 const newsQueries = require('../queries/newsQueries');
+const tiktokQueries = require('../queries/tiktokQueries');
 const trophyQueries = require('../queries/trophyQueries');
 const friendService = require('./friendService');
 const hillService = require('./hillService');
+const tiktokService = require('./tiktokService');
 const { songless } = require('../parsers');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
@@ -423,6 +425,55 @@ const pickEdition = (stories) => {
   };
 };
 
+const loggedAt = (value) => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+};
+
+const presentGameStory = (row) => ({
+  id: `game:${row.slug}`,
+  kind: 'new_game',
+  headline: `${row.name} is on The Daily Score`,
+  score_id: null,
+  href: `/board?game=${encodeURIComponent(row.slug)}`,
+  created_at: loggedAt(row.created_at),
+  user: null,
+  game: { slug: row.slug, name: row.name },
+});
+
+const presentTiktokStory = (row) => ({
+  id: `tiktok:${row.video_id}`,
+  kind: 'tiktok',
+  headline: row.title || 'New TikTok from The Daily Score',
+  score_id: null,
+  href: row.url,
+  created_at: loggedAt(row.posted_at),
+  user: null,
+  game: null,
+});
+
+const listAnnouncements = async (timezone) => {
+  await tiktokService.refreshIfStale();
+  const [games, tiktoks] = await Promise.all([
+    query(newsQueries.listGamesAddedToday, [timezone]),
+    query(tiktokQueries.listPostedToday, [timezone]),
+  ]);
+  return [
+    ...games.rows.map(presentGameStory),
+    ...tiktoks.rows.map(presentTiktokStory),
+  ];
+};
+
+const withAnnouncements = (edition, announcements) => {
+  const extras = announcements.filter((story) => story.id !== edition.top?.id);
+  return {
+    ...edition,
+    stories: [...extras, ...edition.stories].slice(0, CAROUSEL_CAP),
+  };
+};
+
 const readScope = async (userId, requested) => {
   if (requested === 'friends') {
     if (!userId) httpError(401, 'Not authenticated');
@@ -445,11 +496,12 @@ const list = async (viewer, queryParams = {}) => {
     userIds = [viewerId, ...friends];
   }
 
+  const viewerToday = isoInZone(new Date(), timezone);
+  const announcements = await listAnnouncements(timezone);
   const todayRows = await query(newsQueries.listFiledToday, [timezone, viewerId, userIds]);
   const filed = todayRows.rows;
-  const viewerToday = isoInZone(new Date(), timezone);
   if (!filed.length) {
-    return { scope, today: viewerToday, top: null, stories: [] };
+    return withAnnouncements({ scope, today: viewerToday, top: null, stories: [] }, announcements);
   }
 
   const gameIds = [...new Set(filed.map((row) => Number(row.game_id)))];
@@ -504,7 +556,7 @@ const list = async (viewer, queryParams = {}) => {
     if (story) stories.push(story);
   }
 
-  return { scope, today: viewerToday, ...pickEdition(stories) };
+  return withAnnouncements({ scope, today: viewerToday, ...pickEdition(stories) }, announcements);
 };
 
 module.exports = {

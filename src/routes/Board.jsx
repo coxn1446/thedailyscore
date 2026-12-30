@@ -43,6 +43,25 @@ const songlessCategory = (value) => (
   SONGLESS_VIEWS.some((item) => item.id === value) ? value : 'all'
 );
 
+const ALL_TIME_LISTS = ['all_time_scores', 'all_time_leaderboard', 'all_time_entries'];
+
+const keepLoadedAllTime = (fresh, current) => {
+  const loaded = Number(current?.all_time_offset || 0);
+  if (!fresh?.board || !current?.board || loaded <= 0) return fresh;
+  const board = { ...fresh.board };
+  ALL_TIME_LISTS.forEach((key) => {
+    const head = Array.isArray(fresh.board[key]) ? fresh.board[key] : [];
+    const prior = Array.isArray(current.board[key]) ? current.board[key] : [];
+    board[key] = [...head, ...prior.slice(head.length)];
+  });
+  return {
+    ...fresh,
+    board,
+    has_more: current.has_more,
+    all_time_offset: loaded,
+  };
+};
+
 const tabClass = (active) =>
   `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
     active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
@@ -68,6 +87,7 @@ const Board = () => {
     selectedGame ? visitRead(user?.user_id, 'board', boardExtra) || null : null
   ));
   const [loadError, setLoadError] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
   const gameRow = useRef(null);
 
   const choose = (key, value) => {
@@ -142,8 +162,11 @@ const Board = () => {
               standings,
             }, undefined, selectedGame === 'songless' ? category : 'all');
           }
-          visitWrite(user?.user_id, 'board', boardExtra, next);
-          if (!cancelled) setPayload(next);
+          setPayload((current) => {
+            const merged = keepLoadedAllTime(next, current);
+            visitWrite(user?.user_id, 'board', boardExtra, merged);
+            return cancelled ? current : merged;
+          });
         })
         .catch((err) => {
           if (!cancelled) setLoadError(err.message || 'Could not load the board.');
@@ -355,6 +378,54 @@ const Board = () => {
           view={view}
           scope={scope}
           onView={(next) => choose('view', next)}
+          hasMore={Boolean(payload?.has_more)}
+          loadingMore={loadingMore}
+          onLoadMore={() => {
+            if (loadingMore || !payload?.has_more) return;
+            const nextOffset = Number(payload.all_time_offset || 0) + 100;
+            setLoadingMore(true);
+            fetchBoard({
+              game: selectedGame,
+              scope: scope === 'friends' ? 'friends' : 'global',
+              from: period === 'custom' ? from : '',
+              to: period === 'custom' ? (to || from) : '',
+              hints: HINT_GAMES.has(selectedGame) ? hints : undefined,
+              category: selectedGame === 'songless' ? category : undefined,
+              offset: nextOffset,
+            })
+              .then((data) => {
+                if (!data?.board) return;
+                setPayload((current) => {
+                  if (!current?.board) return current;
+                  const merged = {
+                    ...current,
+                    has_more: Boolean(data.has_more),
+                    all_time_offset: data.all_time_offset ?? nextOffset,
+                    board: {
+                      ...current.board,
+                      all_time_scores: [
+                        ...(current.board.all_time_scores || []),
+                        ...(data.board.all_time_scores || []),
+                      ],
+                      all_time_leaderboard: [
+                        ...(current.board.all_time_leaderboard || []),
+                        ...(data.board.all_time_leaderboard || []),
+                      ],
+                      all_time_entries: [
+                        ...(current.board.all_time_entries || []),
+                        ...(data.board.all_time_entries || []),
+                      ],
+                    },
+                  };
+                  visitWrite(user?.user_id, 'board', boardExtra, merged);
+                  return merged;
+                });
+              })
+              .catch((err) => {
+                setLoadError(err.message || 'Could not load the board.');
+              })
+              .finally(() => setLoadingMore(false));
+          }}
         />
       ) : null}
       </div>

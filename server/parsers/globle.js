@@ -1,5 +1,6 @@
 // Globle daily share. Printed date, heat squares, and guess count. Fewer guesses win.
 // Uncapped. First listed day for all-time possible days is 26 January 2022.
+// The share sheet may put "Globle Stats" above the date. The heat trail wraps every eight squares.
 // Practice, Unlimited, and archive pastes are not filed. A share with no green square is unfinished.
 
 const MONTHS = {
@@ -18,6 +19,7 @@ const MONTHS = {
 };
 
 const HEADER = /^🌎\s+([A-Za-z]{3})\.?\s+(\d{1,2}),\s+(\d{4})\s+🌍$/u;
+const TITLE = /^globle stats$/i;
 const GUESSES = /=\s*(\d+)\s*$/;
 const SQUARES = /[⬜🟨🟧🟥🟩⬛🟦]/u;
 const GREEN = /🟩/u;
@@ -47,17 +49,20 @@ const parse = (text) => {
   if (/practice|unlimited|archive/i.test(raw) || /globle-game\.com\/practice/i.test(raw)) return null;
   const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean);
   if (!lines.length) return null;
-  const header = lines[0].match(HEADER);
+  const headerIndex = lines.findIndex((line) => HEADER.test(line));
+  if (headerIndex < 0) return null;
+  if (lines.slice(0, headerIndex).some((line) => !TITLE.test(line))) return null;
+  const header = lines[headerIndex].match(HEADER);
   if (!header) return null;
   const played = playedOn(header[1], header[2], header[3]);
   if (!played) return null;
-  const guessLine = lines.find((line) => GUESSES.test(line) && SQUARES.test(line));
+  const body = lines.slice(headerIndex + 1);
+  const guessLine = body.find((line) => GUESSES.test(line));
   if (!guessLine) return null;
   const guesses = Number(guessLine.match(GUESSES)[1]);
   if (!Number.isInteger(guesses) || guesses < 1) return null;
-  if (!GREEN.test(guessLine) && !lines.some((line) => GREEN.test(line))) return null;
-  const snippet = lines
-    .slice(1)
+  if (!body.some((line) => GREEN.test(line))) return null;
+  const snippet = body
     .filter((line) => !isLink(line) && line !== '#globle')
     .join('\n');
   if (!snippet || !SQUARES.test(snippet)) return null;

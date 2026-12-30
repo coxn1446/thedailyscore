@@ -9,7 +9,33 @@ import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
 
-const storyPath = (story) => (story?.score_id ? `/post/${story.score_id}` : '/');
+const storyHref = (story) => {
+  if (typeof story?.href === 'string' && story.href.trim()) return story.href.trim();
+  if (story?.score_id) return `/post/${story.score_id}`;
+  return '/';
+};
+
+const isExternalHref = (href) => /^https?:\/\//i.test(href);
+
+const StoryLink = ({ story, className, testId, children }) => {
+  const href = storyHref(story);
+  const track = {
+    'data-track': 'News story',
+    'data-track-game': story.game?.slug || undefined,
+  };
+  if (isExternalHref(href)) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" data-testid={testId} className={className} {...track}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={href} data-testid={testId} className={className} {...track}>
+      {children}
+    </Link>
+  );
+};
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -32,11 +58,9 @@ const StoryMark = ({ story, className = 'h-6 w-auto' }) => {
 const TopStory = ({ story }) => {
   if (!story) return null;
   return (
-    <Link
-      to={storyPath(story)}
-      data-testid="news-top"
-      data-track="News story"
-      data-track-game={story.game?.slug || undefined}
+    <StoryLink
+      story={story}
+      testId="news-top"
       className={`mt-space-md block px-space-sm pb-space-xl pt-space-sm ${newsStoryPanel(story)}`}
     >
       <div className="flex items-center justify-between gap-space-md">
@@ -50,15 +74,13 @@ const TopStory = ({ story }) => {
       <h2 className="mt-space-md font-masthead text-headline-lg-mobile text-balance md:text-headline-lg">
         {story.headline}
       </h2>
-    </Link>
+    </StoryLink>
   );
 };
 
 const RegularStory = ({ story }) => (
-  <Link
-    to={storyPath(story)}
-    data-track="News story"
-    data-track-game={story.game?.slug || undefined}
+  <StoryLink
+    story={story}
     className={`relative flex h-full min-w-0 shrink-0 basis-4/5 flex-col justify-between px-space-md py-space-md sm:basis-1/2 ${newsStoryPanel(story)}`}
   >
     <div className="flex items-center justify-between gap-space-sm">
@@ -68,7 +90,7 @@ const RegularStory = ({ story }) => (
       <StoryMark story={story} className={story.game?.slug ? 'h-6 w-6' : 'h-6 w-auto'} />
     </div>
     <p className="mt-space-sm font-masthead text-headline-md text-balance">{story.headline}</p>
-  </Link>
+  </StoryLink>
 );
 
 const NewsDesk = ({ scope = 'global' }) => {

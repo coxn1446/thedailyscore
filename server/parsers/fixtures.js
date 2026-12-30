@@ -256,6 +256,15 @@ const fixtures = [
     paste: '⛳ Closest To The Pin · Dec 14 🏈 NFL: 83 🏀 NBA: 0 ⚾ MLB: 99 Total: 182 / 300 https://closest2thepin.app',
   },
   {
+    slug: 'closest-to-the-pin',
+    puzzle_number: 20261230,
+    score: 109,
+    guesses: null,
+    solved: true,
+    now: new Date('2026-12-30T18:00:00.000Z'),
+    paste: '⛳ Closest To The Pin · Dec 30 🏒 NHL: 67 🏀 NBA: 42 ⚾ MLB: 0 Total: 109 / 300',
+  },
+  {
     slug: 'scorillion',
     puzzle_number: 11,
     score: 330,

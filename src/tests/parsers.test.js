@@ -602,6 +602,30 @@ describe('score parsers', () => {
     );
     expect(ahead.played_on).toBe('2025-12-20');
     expect(ahead.puzzle_number).toBe(20251220);
+    const hockey = parsePaste(
+      [
+        '⛳ Closest To The Pin · Dec 30',
+        '🏒 NHL: 67',
+        '🏀 NBA: 42',
+        '⚾ MLB: 0',
+        'Total: 109 / 300',
+        'https://closest2thepin.app',
+      ].join('\n'),
+      { now: new Date('2026-12-30T18:00:00.000Z') }
+    );
+    expect(hockey).toMatchObject({
+      slug: 'closest-to-the-pin',
+      puzzle_number: 20261230,
+      played_on: '2026-12-30',
+      score: 109,
+      guesses: null,
+      solved: true,
+    });
+    expect(hockey.snippet).toBe('🏒 NHL: 67\n🏀 NBA: 42\n⚾ MLB: 0');
+    expect(parsePaste(
+      'Closest To The Pin · Dec 30\nNFL: 1\nNHL: 2\nNBA: 0\nMLB: 0\nTotal: 3 / 300',
+      { now: new Date('2026-12-30T18:00:00.000Z') }
+    )).toBeNull();
   });
 
   test('reads a Scorillion share and files it on the upload day', () => {
@@ -687,6 +711,35 @@ describe('score parsers', () => {
       solved: true,
     });
     expect(puzzleDate('globle', 20220126)).toBe('2022-01-26');
+    expect(parsePaste([
+      'Globle Stats',
+      '🌎 Dec 29, 2026 🌍',
+      '🔥 1 | Avg. Guesses: 9',
+      '⬜🟨⬜🟨🟨🟧🟨🟧',
+      '🟩 = 9',
+      '',
+      'https://globle-game.com',
+      '#globle',
+    ].join('\n'), { now: globleNow })).toMatchObject({
+      slug: 'globle',
+      puzzle_number: 20261229,
+      played_on: '2026-12-29',
+      guesses: 9,
+      solved: true,
+      snippet: ['🔥 1 | Avg. Guesses: 9', '⬜🟨⬜🟨🟨🟧🟨🟧', '🟩 = 9'].join('\n'),
+    });
+    expect(parsePaste([
+      '🌎 Dec 29, 2026 🌍',
+      '🔥 1 | Avg. Guesses: 9',
+      '⬜🟨⬜🟨🟨🟧🟨🟧',
+      '🟩 = 9',
+      'https://globle-game.com',
+      '#globle',
+    ].join('\n'), { now: globleNow })).toMatchObject({
+      slug: 'globle',
+      guesses: 9,
+      solved: true,
+    });
     expect(parsePaste([
       '🌎 Dec 29, 2026 🌍',
       '🔥 1 | Avg. Guesses: 8',

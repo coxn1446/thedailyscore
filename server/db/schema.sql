@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS games (
   resets_at TIME NOT NULL DEFAULT '00:00',
   sort_order INTEGER NOT NULL,
   active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT games_sort_direction_check CHECK (sort_direction IN ('lower', 'higher')),
   CONSTRAINT games_rank_basis_check CHECK (rank_basis IN ('score', 'guesses')),
   CONSTRAINT games_board_check CHECK (board IN ('daily', 'weekly')),
@@ -128,6 +129,7 @@ VALUES
 ON CONFLICT (slug) DO NOTHING;
 
 UPDATE games SET active = FALSE WHERE slug IN ('hivemind', 'factoroid');
+UPDATE games SET created_at = TIMESTAMPTZ '2020-01-01 00:00:00+00';
 
 CREATE TABLE IF NOT EXISTS groups (
   group_id SERIAL PRIMARY KEY,
@@ -812,3 +814,14 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 
 CREATE INDEX IF NOT EXISTS oauth_tokens_grant_idx
   ON oauth_tokens (grant_id);
+
+CREATE TABLE IF NOT EXISTS tiktok_posts (
+  video_id VARCHAR(32) PRIMARY KEY,
+  url TEXT NOT NULL,
+  title VARCHAR(280) NOT NULL DEFAULT '',
+  posted_at TIMESTAMPTZ NOT NULL,
+  fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS tiktok_posts_posted_at_idx
+  ON tiktok_posts (posted_at DESC);

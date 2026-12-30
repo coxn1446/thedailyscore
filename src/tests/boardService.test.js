@@ -131,4 +131,31 @@ describe('boardService', () => {
     expect(board.games.map((game) => game.slug)).toEqual(['krillion']);
     expect(board.board).toBeNull();
   });
+
+  test('pages all-time scores and the leaderboard by 100', async () => {
+    const scores = Array.from({ length: 120 }, (_, index) => ({ rank: index + 1, user_id: index + 1 }));
+    const leaders = Array.from({ length: 105 }, (_, index) => ({ rank: index + 1, user_id: index + 1 }));
+    scoreService.globalBoard.mockResolvedValue({
+      standings: () => [standing('krillion')],
+      board: () => ({
+        slug: 'krillion',
+        all_time_rank: 101,
+        all_time_scores: scores,
+        all_time_leaderboard: leaders,
+        all_time_entries: scores,
+      }),
+    });
+    const first = await boardService.board({ user_id: 4, timezone: 'UTC' }, { game: 'krillion' });
+    expect(first.board.all_time_scores).toHaveLength(100);
+    expect(first.board.all_time_leaderboard).toHaveLength(100);
+    expect(first.board.all_time_rank).toBe(101);
+    expect(first.has_more).toBe(true);
+    expect(first.all_time_offset).toBe(0);
+
+    const second = await boardService.board({ user_id: 4, timezone: 'UTC' }, { game: 'krillion', offset: 100 });
+    expect(second.board.all_time_scores).toHaveLength(20);
+    expect(second.board.all_time_leaderboard).toHaveLength(5);
+    expect(second.has_more).toBe(false);
+    expect(second.all_time_offset).toBe(100);
+  });
 });

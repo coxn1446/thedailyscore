@@ -5,6 +5,34 @@ const friendService = require('./friendService');
 const { slugOrder, sortWith } = require('./gameOrder');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
+const ALL_TIME_PAGE = 100;
+
+const offsetOf = (value) => {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0) return 0;
+  return n;
+};
+
+const pageRows = (rows, offset) => (Array.isArray(rows) ? rows.slice(offset, offset + ALL_TIME_PAGE) : rows);
+
+const pageAllTime = (board, offset) => {
+  if (!board) return { board: null, has_more: false, all_time_offset: offset };
+  const scores = Array.isArray(board.all_time_scores) ? board.all_time_scores : [];
+  const leaders = Array.isArray(board.all_time_leaderboard) ? board.all_time_leaderboard : [];
+  const entries = Array.isArray(board.all_time_entries) ? board.all_time_entries : [];
+  return {
+    board: {
+      ...board,
+      all_time_scores: pageRows(board.all_time_scores, offset),
+      all_time_leaderboard: pageRows(board.all_time_leaderboard, offset),
+      all_time_entries: pageRows(board.all_time_entries, offset),
+    },
+    has_more: scores.length > offset + ALL_TIME_PAGE
+      || leaders.length > offset + ALL_TIME_PAGE
+      || entries.length > offset + ALL_TIME_PAGE,
+    all_time_offset: offset,
+  };
+};
 
 const httpError = (status, message) => {
   const err = new Error(message);
@@ -133,6 +161,11 @@ const board = async (user, input = {}) => {
     hints,
     category || undefined
   );
+  const offset = offsetOf(input.offset);
+  const fullBoard = game
+    ? standings.board(0, { ...presentGame(game), enabled: game.playing !== false })
+    : null;
+  const paged = pageAllTime(fullBoard, offset);
   return {
     scope,
     hints: slug === 'redactle' || slug === 'semantle' ? hints : null,
@@ -141,9 +174,9 @@ const board = async (user, input = {}) => {
     popularity: popularityOf(catalog),
     standings: sortWith(standings.standings(0), order, (row) => row.slug)
       .filter((row) => order.includes(row.slug)),
-    board: game
-      ? standings.board(0, { ...presentGame(game), enabled: game.playing !== false })
-      : null,
+    board: paged.board,
+    has_more: paged.has_more,
+    all_time_offset: paged.all_time_offset,
   };
 };
 

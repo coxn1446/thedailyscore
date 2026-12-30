@@ -135,7 +135,7 @@ describe('ScoreFeed', () => {
     };
     let feeds = 0;
     global.fetch.mockImplementation(async (url) => {
-      if (String(url) === '/api/feed') {
+      if (String(url) === '/api/feed' || String(url).startsWith('/api/feed?')) {
         feeds += 1;
         return {
           ok: true,
@@ -161,7 +161,7 @@ describe('ScoreFeed', () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url, options = {}) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path.endsWith('/like') && options.method === 'POST') {
         return { ok: true, status: 200, json: async () => ({ liked: true, like_count: 2 }) };
       }
@@ -382,7 +382,7 @@ describe('ScoreFeed', () => {
     });
     global.fetch.mockImplementation(async (url, options = {}) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path.endsWith('/like') && options.method === 'POST') {
         await gate;
         return { ok: true, status: 200, json: async () => ({ liked: true, like_count: 4 }) };
@@ -401,7 +401,7 @@ describe('ScoreFeed', () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       return { ok: false, status: 500, json: async () => ({ error: 'Could not like' }) };
     });
 
@@ -430,7 +430,7 @@ describe('ScoreFeed', () => {
     toast.success = jest.fn();
     global.fetch.mockImplementation(async (url) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path === '/api/feed/3') {
         return {
           ok: true,
@@ -607,7 +607,7 @@ describe('ScoreFeed', () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path.endsWith('/comments')) {
         return {
           ok: true,
@@ -790,5 +790,39 @@ describe('ScoreFeed', () => {
     renderFeed();
     expect(screen.getByText('355')).toBeInTheDocument();
     release();
+  });
+
+  test('asks for the friends feed when that scope is on', async () => {
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [post], scope: 'friends' }) });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: {
+        auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <ScoreFeed feedScope="friends" />
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByText('Bea')).toBeInTheDocument();
+    expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/feed?scope=friends'))).toBe(true);
+  });
+
+  test('shows a Songless point total instead of clip seconds', async () => {
+    const songlessPost = {
+      ...post,
+      score: 81,
+      songless_total: true,
+      snippet: 'Songless',
+      game: { slug: 'songless', name: 'Songless', rank_basis: 'score', guess_cap: null },
+    };
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [songlessPost] }) });
+    renderFeed();
+    expect(await screen.findByText('81')).toBeInTheDocument();
+    expect(screen.queryByText('0.1s')).not.toBeInTheDocument();
+    expect(screen.queryByText('81s')).not.toBeInTheDocument();
   });
 });

@@ -7,7 +7,9 @@ import { configureStore } from '@reduxjs/toolkit';
 import toast from 'react-hot-toast';
 import Board from '../routes/Board';
 import { clearGuest, fileGuestScore, saveGuestGames } from '../helpers/guestCache';
+import { SCORE_POSTED } from '../helpers/scoreHelpers';
 import authReducer from '../store/auth.reducer';
+import { visitClear } from '../utils/visitCache';
 
 jest.mock('react-hot-toast', () => ({
   __esModule: true,
@@ -133,6 +135,7 @@ describe('Board', () => {
     jest.clearAllMocks();
     toast.error.mockClear();
     clearGuest();
+    visitClear();
     fetchBoard.mockResolvedValue(payload);
     fetchBoardGlance.mockResolvedValue(glancePayload);
     fetchFriends.mockResolvedValue({ friends: [], incoming: [], outgoing: [] });
@@ -341,6 +344,88 @@ describe('Board', () => {
     expect(document.querySelector('img.portrait')).toHaveClass('shrink-0');
     await user.click(screen.getByRole('button', { name: 'How this average is calculated' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent('Multiplier 40%');
+  });
+
+  test('loads the next all-time page', async () => {
+    const user = userEvent.setup();
+    fetchBoard
+      .mockResolvedValueOnce({
+        ...payload,
+        has_more: true,
+        all_time_offset: 0,
+        board: {
+          ...payload.board,
+          all_time_scores: payload.board.daily_entries,
+        },
+      })
+      .mockResolvedValueOnce({
+        ...payload,
+        has_more: false,
+        all_time_offset: 100,
+        board: {
+          ...payload.board,
+          all_time_scores: [{
+            user_id: 9,
+            score_id: 3,
+            handle: 'cam',
+            display_name: 'Cam',
+            rank: 101,
+            score: 12,
+            mine: false,
+            played_on: '2026-11-01',
+            snippet: '',
+          }],
+        },
+      });
+    renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=krillion&period=all');
+    expect(await screen.findByRole('button', { name: 'Load more' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText(/Cam/)).toBeInTheDocument();
+    expect(fetchBoard).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 100, game: 'krillion' }));
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
+  test('keeps loaded all-time pages when the board refreshes', async () => {
+    const user = userEvent.setup();
+    const firstPage = {
+      ...payload,
+      has_more: true,
+      all_time_offset: 0,
+      board: {
+        ...payload.board,
+        all_time_scores: payload.board.daily_entries,
+      },
+    };
+    fetchBoard
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce({
+        ...payload,
+        has_more: false,
+        all_time_offset: 100,
+        board: {
+          ...payload.board,
+          all_time_scores: [{
+            user_id: 9,
+            score_id: 3,
+            handle: 'cam',
+            display_name: 'Cam',
+            rank: 101,
+            score: 12,
+            mine: false,
+            played_on: '2026-11-01',
+            snippet: '',
+          }],
+        },
+      })
+      .mockResolvedValue(firstPage);
+    renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=krillion&period=all');
+    expect(await screen.findByRole('button', { name: 'Load more' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText(/Cam/)).toBeInTheDocument();
+    window.dispatchEvent(new Event(SCORE_POSTED));
+    expect(await screen.findByText(/Cam/)).toBeInTheDocument();
+    expect(fetchBoard).toHaveBeenLastCalledWith(expect.objectContaining({ game: 'krillion' }));
+    expect(fetchBoard.mock.calls.at(-1)[0].offset).toBeUndefined();
   });
 
   test('opens Play Game in the in-app browser on iOS', async () => {

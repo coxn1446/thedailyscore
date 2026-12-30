@@ -10,24 +10,26 @@ import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const JUST_PLAYED_LIMIT = 3;
 
-const JustPlayed = () => {
+const JustPlayed = ({ scope = 'global' }) => {
   const user = useSelector(selectUser);
+  const activeScope = scope === 'friends' ? 'friends' : 'global';
   const [posts, setPosts] = useState(() => {
-    const cached = visitRead(user?.user_id, 'just-played');
+    const cached = visitRead(user?.user_id, 'just-played', activeScope);
     return Array.isArray(cached?.posts) ? cached.posts.slice(0, JUST_PLAYED_LIMIT) : null;
   });
   const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    const cached = visitRead(user?.user_id, 'just-played');
+    const cached = visitRead(user?.user_id, 'just-played', activeScope);
     if (Array.isArray(cached?.posts)) setPosts(cached.posts.slice(0, JUST_PLAYED_LIMIT));
+    else setPosts(null);
 
     const load = () => {
-      fetchFeed({ scope: 'global' })
+      fetchFeed({ scope: activeScope })
         .then((data) => {
           const next = (Array.isArray(data?.posts) ? data.posts : []).slice(0, JUST_PLAYED_LIMIT);
-          visitWrite(user?.user_id, 'just-played', '', { posts: next });
+          visitWrite(user?.user_id, 'just-played', activeScope, { posts: next });
           if (!cancelled) {
             setPosts(next);
             setError('');
@@ -48,12 +50,12 @@ const JustPlayed = () => {
       window.removeEventListener(SCORE_POSTED, load);
       window.removeEventListener(FRIENDS_EVENT, load);
     };
-  }, [user?.user_id]);
+  }, [activeScope, user?.user_id]);
 
   const replace = (next) => {
     setPosts((current) => {
       const updated = (current || []).map((post) => (post.score_id === next.score_id ? next : post));
-      visitWrite(user?.user_id, 'just-played', '', { posts: updated });
+      visitWrite(user?.user_id, 'just-played', activeScope, { posts: updated });
       return updated;
     });
   };

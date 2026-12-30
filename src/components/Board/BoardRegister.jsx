@@ -8,6 +8,7 @@ import { groupByRank } from '../../helpers/boardHelpers';
 import openGame from '../../helpers/openGame';
 import { portraitInitial } from '../../helpers/portrait';
 import { formatBestGuesses, formatGuesses, formatScore, weightExplanation } from '../../helpers/scoreHelpers';
+import { ruleButtonClass } from '../Auth/AuthPageLayout';
 import WeightTip from '../Groups/WeightTip';
 import { formatPuzzleDay } from '../../utils/relativeTime';
 import { ordinal } from '../../utils/ordinal';
@@ -348,7 +349,16 @@ const tabClass = (active) =>
     active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
   }`;
 
-const BoardRegister = ({ board, standing, period, view = '', onView }) => {
+const BoardRegister = ({
+  board,
+  standing,
+  period,
+  view = '',
+  onView,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
+}) => {
   const leaderboardPeriod = period === 'week' || period === 'all';
   const defaultView = board?.rank_basis === 'guesses' ? 'board' : 'scores';
   const activeView = view === 'scores' || view === 'board' ? view : defaultView;
@@ -416,6 +426,16 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
       ) : (
         <h2 className="mt-space-sm font-masthead text-headline-md text-primary">{emptyBoardTitle(period)}</h2>
       )}
+      {period === 'all' && hasMore ? (
+        <button
+          type="button"
+          onClick={onLoadMore}
+          disabled={loadingMore}
+          className={`mt-space-lg ${ruleButtonClass}`}
+        >
+          {loadingMore ? 'Loading' : 'Load more'}
+        </button>
+      ) : null}
     </section>
   );
 };

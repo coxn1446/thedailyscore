@@ -1170,7 +1170,7 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
       setPosts(null);
     }
     const load = () => {
-      fetchFeed()
+      fetchFeed({ scope: activeScope === 'friends' ? 'friends' : 'global' })
         .then((data) => {
           visitWrite(user?.user_id, 'feed', '', data);
           if (!cancelled) {

@@ -216,7 +216,7 @@ const Home = () => {
             <NewsDesk scope={scope} />
             <StreakDesk scope={scope} games={games} />
             <YouVsUsual games={games} />
-            <JustPlayed />
+            <JustPlayed scope={scope} />
           </div>
         </div>
       </div>

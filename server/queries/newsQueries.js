@@ -96,10 +96,19 @@ const findScope = `
   WHERE user_id = $1
 `;
 
+const listGamesAddedToday = `
+  SELECT slug, name, created_at
+  FROM games
+  WHERE active = TRUE
+    AND (created_at AT TIME ZONE $1)::date = (NOW() AT TIME ZONE $1)::date
+  ORDER BY created_at DESC, slug ASC
+`;
+
 module.exports = {
   listFiledToday,
   listScopeScores,
   listAuthorGameScores,
   listGameFiledDays,
   findScope,
+  listGamesAddedToday,
 };

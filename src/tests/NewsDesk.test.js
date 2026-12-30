@@ -120,4 +120,41 @@ describe('NewsDesk', () => {
       expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/news') && String(call[0]).includes('scope=friends'))).toBe(true);
     });
   });
+
+  test('opens a new game on the board and a TikTok on the video', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        scope: 'everyone',
+        top: null,
+        stories: [
+          {
+            id: 'game:closest-to-the-pin',
+            kind: 'new_game',
+            headline: 'Closest To The Pin is on The Daily Score',
+            href: '/board?game=closest-to-the-pin',
+            game: { slug: 'closest-to-the-pin', name: 'Closest To The Pin' },
+          },
+          {
+            id: 'tiktok:1',
+            kind: 'tiktok',
+            headline: 'Today on the desk',
+            href: 'https://www.tiktok.com/@thedailyscore.site/video/1',
+            game: null,
+          },
+        ],
+      }),
+    }));
+    renderNews();
+    expect(await screen.findByRole('link', { name: /Closest To The Pin is on The Daily Score/ })).toHaveAttribute(
+      'href',
+      '/board?game=closest-to-the-pin'
+    );
+    expect(screen.getByRole('link', { name: /Today on the desk/ })).toHaveAttribute(
+      'href',
+      'https://www.tiktok.com/@thedailyscore.site/video/1'
+    );
+    expect(screen.getByRole('link', { name: /Today on the desk/ })).toHaveAttribute('target', '_blank');
+  });
 });
