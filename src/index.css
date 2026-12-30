@@ -19,6 +19,30 @@
   --color-trophy-gold: #a4842a;
   --color-trophy-silver: #7a7a7a;
   --color-trophy-bronze: #8a5a32;
+  --color-game-map-tap: #1f7a6b;
+  --color-game-krillion: #e85a7a;
+  --color-game-size-it-up: #e07a6a;
+  --color-game-wordle: #6aaa64;
+  --color-game-redactle: #5c6b7a;
+  --color-game-time-guesser: #c45c4a;
+  --color-game-semantle: #7b5ea7;
+  --color-game-farflung: #c45c4a;
+  --color-game-eraly: #8a5a32;
+  --color-game-fermi: #e85a3a;
+  --color-game-noillirk: #e85a9a;
+  --color-game-world-warp: #6b5ce0;
+  --color-game-travle: #2e7d4f;
+  --color-game-medrare: #c45c7a;
+  --color-game-blird: #c4a035;
+  --color-game-krillion-nyc: #e07a2a;
+  --color-game-songless: #111111;
+  --color-game-closest-to-the-pin: #2e7d4f;
+  --color-game-scorillion: #9e2a2b;
+  --color-game-deep-sleeper: #c4a035;
+  --color-game-glyph: #111111;
+  --color-game-globle: #c4452d;
+  --color-game-flagle: #2f6fad;
+  --color-game-paint-swirl: #c45c4a;
 
   --text-masthead: 56px;
   --text-masthead--line-height: 60px;
@@ -97,6 +121,7 @@
 
   --animate-fade-up: fade-up 0.55s ease-out both;
   --animate-soft-pulse: soft-pulse 2.4s ease-in-out infinite;
+  --animate-logo-marquee: logo-marquee 36s linear infinite;
 
   @keyframes fade-up {
     0% {
@@ -116,6 +141,15 @@
     }
     50% {
       opacity: 0.72;
+    }
+  }
+
+  @keyframes logo-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
     }
   }
 }
@@ -142,6 +176,8 @@ html.night {
   --color-trophy-gold: #d4b45a;
   --color-trophy-silver: #c0c0c0;
   --color-trophy-bronze: #c48a5a;
+  --color-game-songless: #fbf9f5;
+  --color-game-glyph: #fbf9f5;
 }
 
 *,
@@ -186,6 +222,11 @@ html.night {
   transform-origin: center center;
 }
 
+.feed-snippet {
+  transform: scale(var(--feed-snippet-scale, 1));
+  transform-origin: center center;
+}
+
 .chart-pill {
   border-radius: 9999px;
 }
@@ -197,6 +238,25 @@ html.night {
 
 html.night .semantle-logo {
   filter: brightness(0) invert(1);
+}
+
+.logo-marquee {
+  animation: var(--animate-logo-marquee);
+}
+
+.logo-marquee:hover,
+.logo-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-marquee {
+    animation: none;
+  }
+
+  .logo-marquee-viewport {
+    overflow-x: auto;
+  }
 }
 
 html.night [data-story='ink'] .semantle-logo {

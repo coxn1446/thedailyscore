@@ -27,7 +27,7 @@ describe('join auth gate', () => {
       if (path.includes('/api/auth/config')) {
         return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
       }
-      if (path.includes('/api/board') || path.includes('/api/feed')) {
+      if (path.includes('/api/board') || path.includes('/api/news') || path.includes('/api/hill') || path.includes('/api/streaks')) {
         return { ok: true, status: 200, json: async () => ({ games: [], standings: [], board: null, posts: [] }) };
       }
       return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };

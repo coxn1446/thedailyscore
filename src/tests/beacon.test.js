@@ -33,6 +33,7 @@ describe('beacon', () => {
     expect(payload.has_handle).toBe(true);
     expect(payload.handle).toBeUndefined();
     expect(payload.score_id).toBe(9);
+    expect(payload.source).toBe('daily_score');
   });
 
   test('an account without a handle is not a profile', () => {

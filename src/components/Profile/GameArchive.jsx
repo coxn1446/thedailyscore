@@ -224,26 +224,24 @@ const GameArchive = ({ timeZone }) => {
 
   return (
     <div>
-      <nav aria-label="Archive game" className="mt-space-sm w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain">
-        <div className="flex w-max gap-space-sm">
-          {active.map((item) => {
-            const selected = game === item.slug;
-            return (
-              <button
-                key={item.slug}
-                type="button"
-                aria-label={item.name}
-                aria-pressed={selected}
-                onClick={() => setGame(selected ? '' : item.slug)}
-                className={`shrink-0 border p-space-xs ${
-                  selected ? 'border-primary bg-inset' : 'border-transparent hover:border-border hover:bg-surface'
-                }`}
-              >
-                <GameLogo slug={item.slug} className="h-8 w-8" />
-              </button>
-            );
-          })}
-        </div>
+      <nav aria-label="Archive game" className="mt-space-sm flex flex-wrap gap-space-sm">
+        {active.map((item) => {
+          const selected = game === item.slug;
+          return (
+            <button
+              key={item.slug}
+              type="button"
+              aria-label={item.name}
+              aria-pressed={selected}
+              onClick={() => setGame(selected ? '' : item.slug)}
+              className={`border p-space-xs ${
+                selected ? 'border-primary bg-inset' : 'border-transparent hover:border-border hover:bg-surface'
+              }`}
+            >
+              <GameLogo slug={item.slug} className="h-8 w-8" />
+            </button>
+          );
+        })}
       </nav>
       <nav aria-label="Archive sort" className="mt-space-sm flex gap-space-md">
         {[

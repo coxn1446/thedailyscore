@@ -1,6 +1,7 @@
 const { isDbHealthy, query, withTransaction } = require('../db');
 const { userQueries } = require('../queries');
 const profileQueries = require('../queries/profileQueries');
+const oauthService = require('./oauthService');
 const { presentUser } = require('../utils/policyVersions');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
@@ -389,6 +390,7 @@ const removeAccount = async (actorId, requestedId) => {
   requireDb();
   assertSelf(actorId, requestedId);
   const removed = await withTransaction(async (client) => {
+    await oauthService.revokeUser(actorId);
     await run(client, profileQueries.deleteOwnPublications, [actorId]);
     await run(client, profileQueries.deleteOwnScores, [actorId]);
     await run(client, profileQueries.promoteReplacementCurator, [actorId]);

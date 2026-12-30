@@ -41,6 +41,8 @@ const list = async ({ hidden = false } = {}) => {
       bug_report_id: Number(row.bug_report_id),
       message: row.message,
       detail: row.detail || '',
+      reply: row.reply || '',
+      replied_at: row.replied_at ? new Date(row.replied_at).toISOString() : null,
       seen: row.seen === true || row.seen === 't',
       hidden: row.hidden === true || row.hidden === 't',
       created_at: row.created_at ? new Date(row.created_at).toISOString() : null,

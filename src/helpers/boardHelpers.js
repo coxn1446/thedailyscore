@@ -19,3 +19,13 @@ export const fetchBoardGlance = ({ tz } = {}) => {
   params.set('tz', tz || clientTimezone());
   return request(`/api/board/glance?${params.toString()}`);
 };
+
+export const groupByRank = (entries) => {
+  const groups = [];
+  for (const entry of entries || []) {
+    const last = groups[groups.length - 1];
+    if (last && Number(last.rank) === Number(entry?.rank)) last.players.push(entry);
+    else groups.push({ rank: entry?.rank, players: [entry] });
+  }
+  return groups;
+};

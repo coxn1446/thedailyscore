@@ -124,4 +124,11 @@ describe('boardService', () => {
     expect(board.standings.map((row) => row.slug)).toEqual(['krillion', 'wordle']);
     expect(board.board).toEqual(expect.objectContaining({ slug: 'wordle', enabled: false }));
   });
+
+  test('leaves an inactive game off the board', async () => {
+    const user = { user_id: 4, timezone: 'UTC' };
+    const board = await boardService.board(user, { game: 'factoroid' });
+    expect(board.games.map((game) => game.slug)).toEqual(['krillion']);
+    expect(board.board).toBeNull();
+  });
 });

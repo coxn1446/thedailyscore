@@ -7,6 +7,7 @@ import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import { CloseMark, TikTokMark } from '../Brand/Marks';
 import LegalLinks from '../Legal/LegalLinks';
 import BlockedUsers from './BlockedUsers';
+import ConnectedGames from './ConnectedGames';
 import GamePicker from '../Games/GamePicker';
 import SupportMenu from '../Support/SupportMenu';
 import { markAccountDeleted } from '../../helpers/accountDeleted';
@@ -17,6 +18,7 @@ import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { deleteAccount, exportScores, updateProfile } from '../../helpers/profileHelpers';
 import { clearUser, selectUser, setUser } from '../../store/auth.reducer';
 import { applyNightMode } from '../../utils/nightMode';
+import { developersLocation, developersSiteUrl } from '../../helpers/developersHost';
 
 const SlideToggle = ({ on, label, disabled, onClick, track }) => (
   <div className="flex items-center justify-between gap-space-md border border-border px-space-sm py-space-sm">
@@ -46,12 +48,14 @@ export const SettingsDialog = ({
   onNightMode,
   onExport,
   onBlocked,
+  onConnected,
   onDelete,
   onSignOut,
   onGames,
   onHowTo,
   onFeature,
   onGame,
+  onDevelopers,
   onClose,
   lockEscape = false,
 }) => {
@@ -70,7 +74,7 @@ export const SettingsDialog = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-settings-title"
-        className="flex max-h-full min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
+        className="flex max-h-[70dvh] min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex shrink-0 items-start justify-between gap-space-md p-space-lg">
@@ -79,7 +83,7 @@ export const SettingsDialog = ({
             <CloseMark />
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-space-lg pb-space-lg">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-space-lg pb-space-lg">
         <div className="flex flex-col gap-space-sm">
           {account ? (
             <SlideToggle
@@ -108,6 +112,9 @@ export const SettingsDialog = ({
               <button type="button" data-track="Blocked Users" onClick={onBlocked} className={`${ruleButtonClass} w-44 justify-center`}>
                 Blocked Users
               </button>
+              <button type="button" data-track="Connected games" onClick={onConnected} className={`${ruleButtonClass} w-44 justify-center`}>
+                Connected games
+              </button>
               <button type="button" data-track="Delete Profile" onClick={onDelete} className={`${ruleButtonClass} w-44 justify-center`}>
                 Delete Profile
               </button>
@@ -127,6 +134,9 @@ export const SettingsDialog = ({
           </button>
           <button type="button" data-track="Support · Request a Game" onClick={onGame} className={`${ruleButtonClass} w-44 justify-center`}>
             Request A Game
+          </button>
+          <button type="button" data-track="Support · For Developers" onClick={onDevelopers} className={`${ruleButtonClass} w-44 justify-center`}>
+            For Developers
           </button>
           <a
             href="https://www.tiktok.com/@thedailyscore.site"
@@ -198,6 +208,7 @@ const SettingsMenu = ({ open, onClose }) => {
   const [guestNightOn, setGuestNightOn] = useState(() => guestNight());
   const [supportPanel, setSupportPanel] = useState(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
+  const [connectedOpen, setConnectedOpen] = useState(false);
   const notificationsOn = user?.notifications !== false;
   const nightOn = guest ? guestNightOn : user?.night_mode === true;
 
@@ -281,7 +292,7 @@ const SettingsMenu = ({ open, onClose }) => {
     if (!deleting) setConfirmingDelete(false);
   };
 
-  if (!open && !gamesOpen && !confirmingDelete && !supportPanel && !blockedOpen) return null;
+  if (!open && !gamesOpen && !confirmingDelete && !supportPanel && !blockedOpen && !connectedOpen) return null;
 
   const openFeature = () => {
     if (guest) {
@@ -312,6 +323,7 @@ const SettingsMenu = ({ open, onClose }) => {
           onNightMode={handleNightMode}
           onExport={handleExport}
           onBlocked={() => setBlockedOpen(true)}
+          onConnected={() => setConnectedOpen(true)}
           onDelete={() => setConfirmingDelete(true)}
           onSignOut={handleSignOut}
           onGames={() => {
@@ -321,8 +333,12 @@ const SettingsMenu = ({ open, onClose }) => {
           onHowTo={() => setSupportPanel('how')}
           onFeature={openFeature}
           onGame={openGame}
+          onDevelopers={() => {
+            onClose();
+            developersLocation.assign(developersSiteUrl());
+          }}
           onClose={onClose}
-          lockEscape={Boolean(supportPanel) || blockedOpen}
+          lockEscape={Boolean(supportPanel) || blockedOpen || connectedOpen}
         />
       ) : null}
       {supportPanel ? (
@@ -335,6 +351,7 @@ const SettingsMenu = ({ open, onClose }) => {
       ) : null}
       {gamesOpen ? <GamePicker onClose={() => setGamesOpen(false)} /> : null}
       <BlockedUsers open={blockedOpen} onClose={() => setBlockedOpen(false)} />
+      <ConnectedGames open={connectedOpen} onClose={() => setConnectedOpen(false)} />
       {confirmingDelete ? (
         <DeleteAccountDialog pending={deleting} onCancel={closeDelete} onConfirm={handleDelete} />
       ) : null}

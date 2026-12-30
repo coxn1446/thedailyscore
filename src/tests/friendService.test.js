@@ -96,7 +96,7 @@ describe('friendService', () => {
     });
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [8, 4, 'friend_request', null, sent.friendship_id, null]
+      [8, 4, 'friend_request', null, sent.friendship_id, null, null]
     );
 
     await expect(friendService.request(4, 'bea')).rejects.toMatchObject({
@@ -109,7 +109,7 @@ describe('friendService', () => {
     expect(pushService.notifyFriendAccept).toHaveBeenCalled();
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [4, 8, 'friend_accept', null, accepted.friendship_id, null]
+      [4, 8, 'friend_accept', null, accepted.friendship_id, null, null]
     );
 
     await expect(friendService.request(4, 'bea')).rejects.toMatchObject({
@@ -128,7 +128,7 @@ describe('friendService', () => {
     });
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [4, 8, 'friend_accept', null, sent.friendship_id, null]
+      [4, 8, 'friend_accept', null, sent.friendship_id, null, null]
     );
   });
 

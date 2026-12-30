@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS games (
   guess_cap INTEGER,
   resets_at TIME NOT NULL DEFAULT '00:00',
   sort_order INTEGER NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
   CONSTRAINT games_sort_direction_check CHECK (sort_direction IN ('lower', 'higher')),
   CONSTRAINT games_rank_basis_check CHECK (rank_basis IN ('score', 'guesses')),
   CONSTRAINT games_board_check CHECK (board IN ('daily', 'weekly')),
@@ -118,8 +119,15 @@ VALUES
   ('closest-to-the-pin', 'Closest To The Pin', 'higher', 'score', 'daily', NULL, NULL, '00:00', 18),
   ('scorillion', 'Scorillion', 'higher', 'score', 'daily', NULL, NULL, '00:00', 19),
   ('deep-sleeper', 'Deep Sleeper', 'higher', 'score', 'daily', NULL, NULL, '00:00', 20),
-  ('glyph', 'Glyph', 'lower', 'guesses', 'daily', NULL, 4, '00:00', 21)
+  ('glyph', 'Glyph', 'lower', 'guesses', 'daily', NULL, 4, '00:00', 21),
+  ('travle', 'Travle', 'lower', 'score', 'daily', NULL, NULL, '00:00', 22),
+  ('factoroid', 'Factoroid', 'higher', 'score', 'daily', NULL, NULL, '00:00', 23),
+  ('globle', 'Globle', 'lower', 'guesses', 'daily', NULL, NULL, '00:00', 24),
+  ('flagle', 'Flagle', 'lower', 'guesses', 'daily', NULL, 6, '00:00', 25),
+  ('paint-swirl', 'PaintSwirl', 'higher', 'score', 'daily', NULL, NULL, '00:00', 26)
 ON CONFLICT (slug) DO NOTHING;
+
+UPDATE games SET active = FALSE WHERE slug IN ('hivemind', 'factoroid');
 
 CREATE TABLE IF NOT EXISTS groups (
   group_id SERIAL PRIMARY KEY,
@@ -194,6 +202,7 @@ CREATE TABLE IF NOT EXISTS scores (
   category TEXT NOT NULL DEFAULT '', -- empty; Songless genres live in genres
   genres JSONB NOT NULL DEFAULT '[]'::jsonb, -- Songless: [{category, score, snippet, solved}]
   played_on DATE NOT NULL, -- puzzle post day, not the upload day
+  source VARCHAR(253) NOT NULL DEFAULT 'daily_score', -- daily_score, or the partner site host
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT scores_puzzle_number_check CHECK (puzzle_number >= 0),
@@ -206,6 +215,7 @@ CREATE TABLE IF NOT EXISTS scores (
   CONSTRAINT scores_caption_check CHECK (
     caption IS NULL OR char_length(btrim(caption)) BETWEEN 1 AND 280
   ),
+  CONSTRAINT scores_source_check CHECK (source ~ '^[a-z0-9._:-]{1,253}$'),
   CONSTRAINT scores_value_check CHECK (
     (score IS NOT NULL AND guesses IS NULL AND solved = TRUE)
     OR (score IS NULL AND guesses IS NOT NULL AND solved = TRUE)
@@ -349,6 +359,8 @@ CREATE TABLE IF NOT EXISTS game_requests (
   note TEXT,
   seen BOOLEAN NOT NULL DEFAULT FALSE,
   hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  reply TEXT,
+  replied_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -479,6 +491,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   score_id INTEGER REFERENCES scores (score_id) ON DELETE CASCADE,
   friendship_id INTEGER REFERENCES friendships (friendship_id) ON DELETE CASCADE,
   comment_id INTEGER REFERENCES score_comments (comment_id) ON DELETE CASCADE,
+  body TEXT,
   read_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT notifications_kind_check CHECK (kind IN (
@@ -491,7 +504,12 @@ CREATE TABLE IF NOT EXISTS notifications (
     'friend_accept',
     'game_request',
     'feature_request',
-    'bug_report'
+    'bug_report',
+    'developer_support',
+    'game_request_reply',
+    'feature_request_reply',
+    'bug_report_reply',
+    'developer_support_reply'
   ))
 );
 
@@ -529,6 +547,8 @@ CREATE TABLE IF NOT EXISTS bug_reports (
   detail TEXT,
   seen BOOLEAN NOT NULL DEFAULT FALSE,
   hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  reply TEXT,
+  replied_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -541,10 +561,40 @@ CREATE TABLE IF NOT EXISTS feature_requests (
   body TEXT NOT NULL,
   seen BOOLEAN NOT NULL DEFAULT FALSE,
   hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  reply TEXT,
+  replied_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS feature_requests_user_idx ON feature_requests (user_id);
+
+-- Signed-in developers ask for help from the developers site.
+CREATE TABLE IF NOT EXISTS developer_support_requests (
+  support_request_id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  seen BOOLEAN NOT NULL DEFAULT FALSE,
+  hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  reply TEXT,
+  replied_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS developer_support_requests_user_idx
+  ON developer_support_requests (user_id);
+
+CREATE TABLE IF NOT EXISTS developer_support_messages (
+  message_id SERIAL PRIMARY KEY,
+  support_request_id INTEGER NOT NULL REFERENCES developer_support_requests (support_request_id) ON DELETE CASCADE,
+  author_user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  from_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS developer_support_messages_request_idx
+  ON developer_support_messages (support_request_id, created_at, message_id);
 
 -- Permanent trophy awards for signed-in readers.
 -- Global trophies keep game_id null. New High and per-game volume set game_id.
@@ -684,3 +734,81 @@ CREATE INDEX IF NOT EXISTS user_trophies_score_idx
 CREATE INDEX IF NOT EXISTS user_trophies_game_idx
   ON user_trophies (game_id)
   WHERE game_id IS NOT NULL;
+
+-- Partner OAuth. Codes and tokens are stored as SHA-256 hashes.
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  client_id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  game_slug VARCHAR(32) REFERENCES games (slug),
+  redirect_uris TEXT[] NOT NULL,
+  allowed_origins TEXT[] NOT NULL,
+  owner_user_id INTEGER REFERENCES users (user_id) ON DELETE SET NULL,
+  requested_game_name VARCHAR(80),
+  review_status VARCHAR(16) NOT NULL DEFAULT 'approved',
+  review_note TEXT,
+  client_secret_hash VARCHAR(64),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT oauth_clients_review_status_check CHECK (review_status IN ('pending', 'approved', 'rejected'))
+);
+
+CREATE INDEX IF NOT EXISTS oauth_clients_owner_idx
+  ON oauth_clients (owner_user_id);
+
+CREATE INDEX IF NOT EXISTS oauth_clients_review_idx
+  ON oauth_clients (review_status);
+
+INSERT INTO oauth_clients (client_id, name, game_slug, redirect_uris, allowed_origins, requested_game_name, review_status)
+VALUES (
+  'factoroid',
+  'Factoroid',
+  'factoroid',
+  ARRAY['https://factoroid.io/oauth/callback'],
+  ARRAY['https://factoroid.io'],
+  'Factoroid',
+  'approved'
+)
+ON CONFLICT (client_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS oauth_grants (
+  grant_id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  client_id VARCHAR(64) NOT NULL REFERENCES oauth_clients (client_id),
+  scope TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  revoked_at TIMESTAMPTZ
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS oauth_grants_active_uidx
+  ON oauth_grants (user_id, client_id)
+  WHERE revoked_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS oauth_grants_user_idx
+  ON oauth_grants (user_id);
+
+CREATE TABLE IF NOT EXISTS oauth_authorization_codes (
+  code_hash VARCHAR(64) PRIMARY KEY,
+  client_id VARCHAR(64) NOT NULL REFERENCES oauth_clients (client_id),
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  grant_id INTEGER NOT NULL REFERENCES oauth_grants (grant_id) ON DELETE CASCADE,
+  redirect_uri TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  code_challenge TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS oauth_authorization_codes_user_idx
+  ON oauth_authorization_codes (user_id);
+
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  token_hash VARCHAR(64) PRIMARY KEY,
+  grant_id INTEGER NOT NULL REFERENCES oauth_grants (grant_id) ON DELETE CASCADE,
+  kind VARCHAR(16) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT oauth_tokens_kind_check CHECK (kind IN ('access', 'refresh'))
+);
+
+CREATE INDEX IF NOT EXISTS oauth_tokens_grant_idx
+  ON oauth_tokens (grant_id);

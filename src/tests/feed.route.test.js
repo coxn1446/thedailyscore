@@ -21,6 +21,7 @@ const invoke = (method, url, extra = {}) => {
       method,
       url,
       body: extra.body,
+      query: extra.query || {},
       headers: {},
       isAuthenticated: () => extra.authenticated === true,
       user: extra.user || { user_id: 4, suspended: false },
@@ -48,6 +49,17 @@ describe('feed routes', () => {
     jest.clearAllMocks();
   });
 
+  test('reads the global feed when scope is global and keeps friends signed in', async () => {
+    feedService.list.mockResolvedValue({ posts: [], scope: 'everyone' });
+    const global = await invoke('GET', '/', { query: { scope: 'global' } });
+    expect(global.status).toBe(200);
+    expect(feedService.list).toHaveBeenCalledWith(null, { scope: 'global' });
+
+    const friends = await invoke('GET', '/', { query: { scope: 'friends' } });
+    expect(friends.status).toBe(401);
+    expect(feedService.list).toHaveBeenCalledTimes(1);
+  });
+
   test('lets a guest read the feed and comments', async () => {
     feedService.list.mockResolvedValue({ posts: [] });
     feedService.comments.mockResolvedValue({ comments: [] });
@@ -60,7 +72,7 @@ describe('feed routes', () => {
     expect(listed.status).toBe(200);
     expect(one.status).toBe(200);
     expect(comments.status).toBe(200);
-    expect(feedService.list).toHaveBeenCalledWith(null);
+    expect(feedService.list).toHaveBeenCalledWith(null, {});
     expect(feedService.get).toHaveBeenCalledWith(null, 3);
     expect(liked.status).toBe(401);
     expect(posted.status).toBe(401);
@@ -73,7 +85,7 @@ describe('feed routes', () => {
     feedService.setLike.mockResolvedValue({ liked: true, like_count: 1 });
     const listed = await invoke('GET', '/', { authenticated: true });
     expect(listed.status).toBe(200);
-    expect(feedService.list).toHaveBeenCalledWith(4);
+    expect(feedService.list).toHaveBeenCalledWith(4, {});
     const liked = await invoke('POST', '/3/like', { authenticated: true });
     expect(liked.body.liked).toBe(true);
     expect(feedService.setLike).toHaveBeenCalledWith(4, 3, true);

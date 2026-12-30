@@ -42,7 +42,7 @@ const ProviderControl = ({ href, isNative, markSrc, children }) => {
   );
 };
 
-const OAuthButtons = () => {
+const OAuthButtons = ({ next } = {}) => {
   const [config, setConfig] = React.useState(null);
   const isNative = Capacitor.isNativePlatform();
 
@@ -64,12 +64,12 @@ const OAuthButtons = () => {
   return (
     <div className="space-y-space-sm" data-testid="oauth-buttons">
       {config.googleClientId ? (
-        <ProviderControl href={googleLoginUrl()} isNative={isNative} markSrc={googleMark}>
+        <ProviderControl href={googleLoginUrl(next)} isNative={isNative} markSrc={googleMark}>
           Continue with Google
         </ProviderControl>
       ) : null}
       {config.appleClientId ? (
-        <ProviderControl href={appleLoginUrl()} isNative={isNative} markSrc={appleMark}>
+        <ProviderControl href={appleLoginUrl(next)} isNative={isNative} markSrc={appleMark}>
           Continue with Apple
         </ProviderControl>
       ) : null}

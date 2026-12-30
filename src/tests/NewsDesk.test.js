@@ -1,0 +1,123 @@
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { MemoryRouter } from 'react-router-dom';
+import NewsDesk from '../components/Home/NewsDesk';
+import rootReducer from '../store/rootReducer';
+import { visitClear } from '../utils/visitCache';
+
+const edition = {
+  scope: 'everyone',
+  today: '2026-12-29',
+  top: {
+    id: '11:personal_best',
+    kind: 'personal_best',
+    headline: 'Ada just broke their all-time Krillion record',
+    score_id: 11,
+    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    game: { slug: 'krillion', name: 'Krillion' },
+  },
+  stories: [
+    {
+      id: '12:week_best',
+      kind: 'week_best',
+      headline: 'Bea just submitted their best Eraly for the week',
+      score_id: 12,
+      game: { slug: 'eraly', name: 'Eraly' },
+    },
+    {
+      id: '13:streak_7',
+      kind: 'streak_7',
+      headline: 'Cam played Map Tap 7 days in a row',
+      score_id: 13,
+      game: { slug: 'map-tap', name: 'Map Tap' },
+    },
+    {
+      id: '14:day_games_silver',
+      kind: 'day_games_silver',
+      headline: 'Dee filed 5 games today',
+      score_id: 14,
+      game: null,
+    },
+  ],
+};
+
+const renderNews = (scope = 'global') => {
+  const store = configureStore({
+    reducer: rootReducer,
+    preloadedState: { auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false } },
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <NewsDesk scope={scope} />
+      </MemoryRouter>
+    </Provider>
+  );
+};
+
+describe('NewsDesk', () => {
+  beforeEach(() => {
+    visitClear();
+    global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => edition }));
+  });
+
+  test('shows the top story and a smaller carousel of regular stories', async () => {
+    renderNews();
+    expect(await screen.findByTestId('news-top')).toHaveTextContent('Ada just broke their all-time Krillion record');
+    expect(screen.getByTestId('news-top')).toHaveClass('bg-game-krillion');
+    expect(screen.queryByRole('heading', { name: 'News' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('news-top').querySelector('img')).toHaveClass('h-16', 'w-16');
+    expect(screen.getByTestId('news-carousel').firstElementChild).toHaveClass('h-40');
+    expect(screen.getByTestId('news-carousel')).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'touch-pan-x');
+    expect(screen.queryByText('Krillion')).not.toBeInTheDocument();
+    expect(screen.getByTestId('news-carousel')).toBeInTheDocument();
+    expect(screen.getByTestId('news-top')).toHaveAttribute('data-track', 'News story');
+    expect(screen.getByRole('link', { name: /Bea just submitted their best Eraly for the week/ })).toHaveAttribute('data-track', 'News story');
+    expect(screen.getByText('Bea just submitted their best Eraly for the week')).toBeInTheDocument();
+    expect(screen.getByText('Cam played Map Tap 7 days in a row')).toBeInTheDocument();
+    expect(screen.getByText('Dee filed 5 games today')).toBeInTheDocument();
+    expect(screen.getByText('The Daily Score')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Dee filed 5 games today/ })).toHaveClass('bg-primary');
+    expect(screen.getByTestId('news-carousel').querySelectorAll('img').length).toBe(3);
+    expect(screen.getByRole('link', { name: /Ada just broke their all-time Krillion record/ })).toHaveAttribute('href', '/post/11');
+  });
+
+  test('marks a top story filed in the last hour as breaking news', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...edition,
+        top: { ...edition.top, created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString() },
+      }),
+    }));
+    renderNews();
+    expect(await screen.findByText('BREAKING NEWS!')).toBeInTheDocument();
+  });
+
+  test('leaves breaking news off a top story older than an hour', async () => {
+    renderNews();
+    expect(await screen.findByTestId('news-top')).toBeInTheDocument();
+    expect(screen.queryByText('BREAKING NEWS!')).not.toBeInTheDocument();
+  });
+
+  test('shows a quiet empty state when nothing notable happened', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ scope: 'everyone', top: null, stories: [] }),
+    }));
+    renderNews();
+    expect(await screen.findByText('No news today.')).toBeInTheDocument();
+    expect(screen.queryByTestId('news-top')).not.toBeInTheDocument();
+  });
+
+  test('asks for friends news when Home is on Friends', async () => {
+    renderNews('friends');
+    await waitFor(() => {
+      expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/news') && String(call[0]).includes('scope=friends'))).toBe(true);
+    });
+  });
+});

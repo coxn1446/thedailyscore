@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { checkboxClass } from '../Auth/AuthPageLayout';
 import { CloseMark, CopyMark } from '../Brand/Marks';
 import GameLogo from '../Brand/GameLogo';
+import instagramLogo from '../../assets/instagram.png';
 import StoryShare from '../Share/StoryShare';
 import { formatResult, formatTodayCopy } from '../../helpers/scoreHelpers';
 import { sendBeacon } from '../../helpers/beacon';
@@ -19,6 +20,7 @@ const rowButtonClass = (ready) =>
 
 const CopyModal = ({ on = '', scores = [], onClose }) => {
   const [picked, setPicked] = useState(() => new Set(scores.map((_, index) => index)));
+  const [shareOpen, setShareOpen] = useState(false);
   const chosen = scores.filter((_, index) => picked.has(index));
 
   useEffect(() => {
@@ -98,7 +100,18 @@ const CopyModal = ({ on = '', scores = [], onClose }) => {
           Copy
           <CopyMark className="h-4 w-4" />
         </button>
-        {iosApp() ? (
+        {iosApp() && !shareOpen ? (
+          <button
+            type="button"
+            data-track="Share to Instagram"
+            onClick={() => setShareOpen(true)}
+            className={`${rowButtonClass(true)} mt-space-sm shrink-0`}
+          >
+            <img src={instagramLogo} alt="" className="h-4 w-4 object-contain" />
+            Share to Instagram
+          </button>
+        ) : null}
+        {iosApp() && shareOpen ? (
           <div className="min-h-0 overflow-y-auto">
             <StoryShare embedded onClose={onClose} />
           </div>

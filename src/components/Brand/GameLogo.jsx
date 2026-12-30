@@ -7,7 +7,7 @@ const GameLogo = ({ slug, className = 'h-6 w-6' }) => {
     const mark = gameMark(slug);
     if (!mark) return null;
     return (
-      <span aria-hidden="true" className={`inline-flex items-center justify-center text-body-md leading-none ${className}`}>
+      <span aria-hidden="true" className={`inline-flex items-center justify-center leading-none ${/\btext-/.test(className) ? '' : 'text-body-md'} ${className}`}>
         {mark}
       </span>
     );

@@ -10,6 +10,8 @@ const listReports = `
     b.message,
     b.detail,
     b.seen,
+    b.reply,
+    b.replied_at,
     b.created_at,
     u.handle,
     u.display_name
@@ -39,10 +41,25 @@ const markSeen = `
   WHERE seen = FALSE
 `;
 
+const findReport = `
+  SELECT bug_report_id, user_id, message, reply
+  FROM bug_reports
+  WHERE bug_report_id = $1
+`;
+
+const saveReply = `
+  UPDATE bug_reports
+  SET reply = $2, replied_at = NOW()
+  WHERE bug_report_id = $1
+  RETURNING bug_report_id, user_id, reply, replied_at
+`;
+
 module.exports = {
   insertReport,
   listReports,
   countUnseen,
   markSeen,
   setHidden,
+  findReport,
+  saveReply,
 };

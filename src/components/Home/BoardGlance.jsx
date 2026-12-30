@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import GameLogo from '../Brand/GameLogo';
 import { CopyMark } from '../Brand/Marks';
 import Loading from '../Loading/Loading';
-import { fetchBoardGlance } from '../../helpers/boardHelpers';
+import { fetchBoardGlance, groupByRank } from '../../helpers/boardHelpers';
 import { FRIENDS_EVENT } from '../../helpers/friendHelpers';
 import { portraitInitial } from '../../helpers/portrait';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
@@ -102,6 +102,99 @@ const entryMark = (entry, game, songlessView) => {
   }) || '—';
 };
 
+const GlancePerson = ({ entry, linkedPost, portraitOnly = false }) => {
+  const label = entry.mine ? 'You' : nameOf(entry);
+  const postHref = linkedPost && entry.score_id && entry.layout !== 'summary' ? `/post/${entry.score_id}` : null;
+  const profileHref = entry.handle && !entry.mine && !entry.local ? `/profile/${entry.handle}` : '/profile';
+  if (portraitOnly) {
+    return (
+      <Link
+        to={postHref || profileHref}
+        aria-label={label}
+        className="shrink-0 text-primary"
+      >
+        <Portrait entry={entry} />
+      </Link>
+    );
+  }
+  if (postHref) {
+    return (
+      <Link
+        to={postHref}
+        className="flex min-w-0 items-center gap-space-sm text-primary"
+      >
+        <Portrait entry={entry} />
+        <span className="min-w-0 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
+          {label}
+        </span>
+      </Link>
+    );
+  }
+  return (
+    <span className="flex min-w-0 items-center gap-space-sm">
+      <Portrait entry={entry} />
+      <Link
+        to={profileHref}
+        className="min-w-0 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+      >
+        {label}
+      </Link>
+    </span>
+  );
+};
+
+const GlanceRankLine = ({ group, mark, first = false }) => {
+  const entry = group.players[0];
+  const mine = group.players.some((player) => player.mine);
+  const rankLabel = `${group.rank}.`;
+  const lineClass = `flex items-center gap-space-sm ${first ? 'border-b border-border' : ''} px-space-md py-space-sm ${mine ? podiumMineClass({ mine: true, rank: group.rank }) : ''}`;
+  if (group.players.length === 1 && entry.score_id && entry.layout !== 'summary') {
+    return (
+      <Link to={`/post/${entry.score_id}`} className={`${lineClass} text-primary`}>
+        <span className="w-8 shrink-0 font-mono text-body-md">{rankLabel}</span>
+        <Portrait entry={entry} />
+        <span className="min-w-0 flex-1 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
+          {entry.mine ? 'You' : nameOf(entry)}
+        </span>
+        <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
+          {mark(entry)}
+        </span>
+      </Link>
+    );
+  }
+  if (group.players.length === 1) {
+    return (
+      <div className={lineClass}>
+        <span className="w-8 shrink-0 font-mono text-body-md text-primary">{rankLabel}</span>
+        <Portrait entry={entry} />
+        <Link
+          to={entry.handle && !entry.mine && !entry.local ? `/profile/${entry.handle}` : '/profile'}
+          className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+        >
+          {entry.mine ? 'You' : nameOf(entry)}
+        </Link>
+        <span className="shrink-0 text-right font-mono text-caption text-muted">{mark(entry)}</span>
+      </div>
+    );
+  }
+  return (
+    <div className={lineClass}>
+      <span className="w-8 shrink-0 font-mono text-body-md text-primary">{rankLabel}</span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-space-sm">
+        {group.players.map((player) => (
+          <GlancePerson
+            key={`${player.user_id}-${player.score_id ?? player.rank}`}
+            entry={player}
+            linkedPost
+            portraitOnly
+          />
+        ))}
+      </span>
+      <span className="shrink-0 text-right font-mono text-caption text-muted">{mark(entry)}</span>
+    </div>
+  );
+};
+
 const glanceBundle = (row, scope, songlessView) => {
   if (row.slug === 'songless' && row.boards?.[songlessView]) {
     const pack = row.boards[songlessView];
@@ -142,8 +235,9 @@ export const GlanceCard = ({ row, period, scope }) => {
   const bundle = glanceBundle(row, scope, songlessView);
   const leaders = periodValue(bundle?.leaders, period) || [];
   const mine = periodValue(bundle?.mine, period);
-  const best = leaders[0] || null;
-  const rest = leaders.slice(1);
+  const groups = groupByRank(leaders);
+  const bestGroup = groups[0] || null;
+  const restGroups = groups.slice(1);
   const showYou = Boolean(mine) && !leaders.some((entry) => entry.mine || entry.user_id === mine.user_id);
   const boardHref = `/board?game=${encodeURIComponent(row.slug)}&period=${period}${
     scope === 'friends' ? '&scope=friends' : ''
@@ -215,78 +309,20 @@ export const GlanceCard = ({ row, period, scope }) => {
           ))}
         </nav>
       ) : null}
-      {best ? (
-        best.score_id && best.layout !== 'summary' ? (
-          <Link
-            to={`/post/${best.score_id}`}
-            className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-sm text-primary ${podiumMineClass({ ...best, rank: 1 })}`}
-          >
-            <span className="w-8 shrink-0 font-mono text-body-md">1.</span>
-            <Portrait entry={best} />
-            <span className="min-w-0 flex-1 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
-              {best.mine ? 'You' : nameOf(best)}
-            </span>
-            <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
-              {mark(best)}
-            </span>
-          </Link>
-        ) : (
-          <div className={`flex items-center gap-space-sm border-b border-border px-space-md py-space-sm ${podiumMineClass({ ...best, rank: 1 })}`}>
-            <span className="w-8 shrink-0 font-mono text-body-md text-primary">1.</span>
-            <Portrait entry={best} />
-            <Link
-              to={best.handle ? (best.mine ? '/profile' : `/profile/${best.handle}`) : '/profile'}
-              className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
-            >
-              {best.mine ? 'You' : nameOf(best)}
-            </Link>
-            <span className="shrink-0 text-right font-mono text-caption text-muted">{mark(best)}</span>
-          </div>
-        )
+      {bestGroup ? (
+        <GlanceRankLine group={bestGroup} mark={mark} first />
       ) : (
         <p className="border-b border-border px-space-md py-space-md font-sans text-body-md text-muted">
           Nothing filed.
         </p>
       )}
       <ol className="flex-1">
-        {rest.map((entry) => (
+        {restGroups.map((group) => (
           <li
-            key={`${entry.user_id}-${entry.score_id ?? entry.rank}`}
-            className={`border-b border-border ${podiumMineClass(entry)}`}
+            key={`${group.rank}-${group.players.map((player) => player.user_id).join('-')}`}
+            className={`border-b border-border ${group.players.some((player) => player.mine) ? podiumMineClass({ mine: true, rank: group.rank }) : ''}`}
           >
-            {entry.score_id && entry.layout !== 'summary' ? (
-              <Link
-                to={`/post/${entry.score_id}`}
-                className="flex items-center gap-space-sm px-space-md py-space-sm text-primary"
-              >
-                <span className="w-8 shrink-0 font-mono text-body-md">{entry.rank}.</span>
-                <Portrait entry={entry} />
-                <span className="min-w-0 flex-1 truncate font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary">
-                  {entry.mine ? 'You' : nameOf(entry)}
-                </span>
-                <span className="shrink-0 text-right font-mono text-caption text-muted underline decoration-muted underline-offset-2 hover:text-primary hover:decoration-primary">
-                  {mark(entry)}
-                </span>
-              </Link>
-            ) : (
-              <div className="flex items-center gap-space-sm px-space-md py-space-sm">
-                <span className="w-8 shrink-0 font-mono text-body-md text-primary">{entry.rank}.</span>
-                <Portrait entry={entry} />
-                {entry.handle ? (
-                  <Link
-                    to={entry.mine ? '/profile' : `/profile/${entry.handle}`}
-                    className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
-                  >
-                    {entry.mine ? 'You' : nameOf(entry)}
-                  </Link>
-                ) : (
-                  <span className="min-w-0 flex-1 truncate font-sans text-body-md text-primary">
-                    {entry.mine ? 'You' : nameOf(entry)}
-                  </span>
-                )}
-                <span className="shrink-0 text-right font-mono text-caption text-muted">{mark(entry)}</span>
-              </div>
-            )}
+            <GlanceRankLine group={group} mark={mark} />
           </li>
         ))}
       </ol>
@@ -310,16 +346,12 @@ export const GlanceCard = ({ row, period, scope }) => {
             <div className="flex items-center gap-space-sm py-space-sm">
               <span className="w-8 shrink-0 font-mono text-body-md text-primary">{mine.rank}.</span>
               <Portrait entry={mine} />
-              {mine.handle ? (
-                <Link
-                  to={mine.mine ? '/profile' : `/profile/${mine.handle}`}
-                  className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
-                >
-                  You
-                </Link>
-              ) : (
-                <span className="min-w-0 flex-1 truncate font-sans text-body-md text-primary">You</span>
-              )}
+              <Link
+                to="/profile"
+                className="min-w-0 flex-1 truncate font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+              >
+                You
+              </Link>
               <span className="shrink-0 text-right font-mono text-caption text-muted">
                 {mark(mine)}
               </span>

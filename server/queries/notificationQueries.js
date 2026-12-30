@@ -1,6 +1,6 @@
 const insertNotification = `
-  INSERT INTO notifications (user_id, actor_id, kind, score_id, friendship_id, comment_id)
-  VALUES ($1, $2, $3, $4, $5, $6)
+  INSERT INTO notifications (user_id, actor_id, kind, score_id, friendship_id, comment_id, body)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)
   RETURNING notification_id
 `;
 
@@ -11,6 +11,7 @@ const listNotifications = `
     n.score_id,
     n.friendship_id,
     n.comment_id,
+    n.body,
     n.read_at,
     n.created_at,
     a.user_id AS actor_id,

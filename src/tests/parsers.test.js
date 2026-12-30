@@ -16,7 +16,6 @@ describe('score parsers', () => {
       'farflung',
       'eraly',
       'fermi',
-      'hivemind',
       'noillirk',
       'world-warp',
       'medrare',
@@ -27,6 +26,10 @@ describe('score parsers', () => {
       'scorillion',
       'deep-sleeper',
       'glyph',
+      'travle',
+      'globle',
+      'flagle',
+      'paint-swirl',
     ]);
   });
 
@@ -163,6 +166,38 @@ describe('score parsers', () => {
       score: 10,
     });
     expect(parsePaste('Size It Up\nScore: 96/500', { now })).toBeNull();
+  });
+
+  test('reads a Size It Up card that prints the puzzle number on the title line', () => {
+    const paste = [
+      'Size It Up #137',
+      '',
+      'Score: 216/500',
+      '',
+      '🟥🟥🟥🟥⬜ 83',
+      '🟥🟥⬜⬜⬜ 32',
+      '🟥⬜⬜⬜⬜ 13',
+      '🟥⬜⬜⬜⬜ 18',
+      '🟥🟥🟥🟥⬜ 70',
+      '',
+      'https://magnitudle.com/size-it-up',
+    ].join('\n');
+    const parsed = parsePaste(paste, { now, timezone: 'America/New_York' });
+    expect(parsed).toMatchObject({
+      slug: 'size-it-up',
+      puzzle_number: 137,
+      score: 216,
+      guesses: null,
+      solved: true,
+    });
+    expect(puzzleDate('size-it-up', 137)).toBe('2026-12-24');
+    expect(parsed.snippet).toBe([
+      '🟥🟥🟥🟥⬜ 83',
+      '🟥🟥⬜⬜⬜ 32',
+      '🟥⬜⬜⬜⬜ 13',
+      '🟥⬜⬜⬜⬜ 18',
+      '🟥🟥🟥🟥⬜ 70',
+    ].join('\n'));
   });
 
   test('maps a Wordle share number onto the NYT print date', () => {
@@ -312,31 +347,37 @@ describe('score parsers', () => {
     expect(parsePaste('Fermi · No. 8\n27.655× score', { now })).toBeNull();
   });
 
-  test('reads a Hivemind share and keeps the honey total', () => {
+  test('leaves a Hivemind share unrecognized', () => {
     const paste = [
       '🐝 PlayPinDrop Hivemind #24',
       '⬡⬛🍯🟨🔍',
       '434 / 1000 · Forager',
       'https://playpindrop.app/hivemind?r=tbiv0i31',
     ].join('\n');
-    const parsed = parsePaste(paste, { now });
+    expect(parsePaste(paste, { now })).toBeNull();
+    expect(puzzleDate('hivemind', 1)).toBe('2026-10-27');
+    expect(puzzleDate('hivemind', 24)).toBe('2026-11-19');
+  });
+
+  test('reads a Travle share and keeps the extra guesses', () => {
+    const parsed = parsePaste('#travle #1470 +0 🟩🟩✅ https://travle.earth', { now });
     expect(parsed).toMatchObject({
-      slug: 'hivemind',
-      puzzle_number: 24,
-      score: 434,
+      slug: 'travle',
+      puzzle_number: 1470,
+      score: 0,
       guesses: null,
       solved: true,
     });
-    expect(parsed.snippet).toBe('⬡⬛🍯🟨🔍\nForager');
-    expect(parsed.snippet).not.toContain('playpindrop.app');
-    expect(puzzleDate('hivemind', 1)).toBe('2026-10-27');
-    expect(puzzleDate('hivemind', 24)).toBe('2026-11-19');
+    expect(parsed.snippet).toBe('🟩🟩✅');
+    expect(puzzleDate('travle', 1)).toBe('2022-12-15');
+    expect(puzzleDate('travle', 1470)).toBe('2026-12-23');
+    expect(puzzleDate('travle', 1471)).toBe('2026-12-24');
 
-    const perfect = parsePaste('Hivemind #3\n🍯🍯🍯🍯✨\n1,000 / 1000 · Queen Bee', { now });
-    expect(perfect).toMatchObject({ slug: 'hivemind', puzzle_number: 3, score: 1000 });
-    expect(parsePaste('Hivemind #3\n1001 / 1000 · Queen Bee', { now })).toBeNull();
-    expect(parsePaste('Hivemind #0\n0 / 1000 · Lost Drone', { now })).toBeNull();
-    expect(parsePaste('Hivemind #3\n434 / 500 · Forager', { now })).toBeNull();
+    const multiline = parsePaste('#travle #1471 +2\n🟩🟧✅\nhttps://travle.earth', { now });
+    expect(multiline).toMatchObject({ slug: 'travle', puzzle_number: 1471, score: 2 });
+    expect(multiline.snippet).toBe('🟩🟧✅');
+    expect(parsePaste('#travle #1470 +3 (2 away)\n🟩🟩\nhttps://travle.earth', { now })).toBeNull();
+    expect(parsePaste('#travle_challenge #12 +1 🟩✅ https://travle.earth/challenge', { now })).toBeNull();
   });
 
   test('reads a Noillirk daily climb and keeps the altitude', () => {
@@ -627,6 +668,140 @@ describe('score parsers', () => {
       solved: false,
     });
     expect(parsePaste('Glyph Challenge from Ada | 2/4\nhttps://glyph.today/', { now })).toBeNull();
+  });
+
+  test('reads Globle, Flagle, and PaintSwirl daily shares', () => {
+    const globleNow = new Date('2026-12-29T18:00:00.000Z');
+    expect(parsePaste([
+      '🌎 Dec 29, 2026 🌍',
+      '🔥 1 | Avg. Guesses: 8',
+      '⬜⬜🟨🟧⬜⬜🟧🟩 = 8',
+      '',
+      'https://globle-game.com',
+      '#globle',
+    ].join('\n'), { now: globleNow })).toMatchObject({
+      slug: 'globle',
+      puzzle_number: 20261229,
+      played_on: '2026-12-29',
+      guesses: 8,
+      solved: true,
+    });
+    expect(puzzleDate('globle', 20220126)).toBe('2022-01-26');
+    expect(parsePaste([
+      '🌎 Dec 29, 2026 🌍',
+      '🔥 1 | Avg. Guesses: 8',
+      '⬜⬜🟨🟧⬜⬜🟧⬜ = 8',
+      'https://globle-game.com/practice',
+      '#globle',
+    ].join('\n'), { now: globleNow })).toBeNull();
+    expect(parsePaste([
+      '🌎 Dec 29, 2026 🌍',
+      '🔥 1 | Avg. Guesses: 8',
+      '⬜⬜🟨🟧⬜⬜🟧⬜ = 8',
+      '#globle',
+    ].join('\n'), { now: globleNow })).toBeNull();
+
+    expect(parsePaste([
+      '#Flagle #1772 (29.12.2026) 1/6',
+      '🟩🟩🟩',
+      '🟩🟩🟩',
+      '',
+      'https://www.flagle.io/?utm_source=share&utm_medium=clipboard',
+    ].join('\n'), { now: globleNow })).toMatchObject({
+      slug: 'flagle',
+      puzzle_number: 1772,
+      played_on: '2026-12-29',
+      guesses: 1,
+      solved: true,
+    });
+    expect(puzzleDate('flagle', 1)).toBe('2022-02-22');
+    expect(puzzleDate('flagle', 1772)).toBe('2026-12-29');
+    expect(parsePaste('#Flagle #1772 (29.12.2026) X/6\n🟥🟥🟥\n🟥🟥🟥', { now: globleNow })).toMatchObject({
+      slug: 'flagle',
+      guesses: null,
+      solved: false,
+    });
+    expect(parsePaste([
+      '#Flagle #1772 (29.12.2026) 1/6',
+      '🟩🟩🟩',
+      '🟩🟩🟩',
+      'Can you beat today\'s special game?',
+      'https://www.flagle.io',
+    ].join('\n'), { now: globleNow })).toBeNull();
+
+    expect(parsePaste([
+      'PaintSwirl #33 — 210/300',
+      '🟨 52   🟩 87   🟩 71',
+      'https://paintswirl.com/',
+    ].join('\n'), { now: globleNow })).toMatchObject({
+      slug: 'paint-swirl',
+      puzzle_number: 33,
+      score: 210,
+      solved: true,
+    });
+    expect(puzzleDate('paint-swirl', 1)).toBe('2026-11-27');
+    expect(puzzleDate('paint-swirl', 33)).toBe('2026-12-29');
+    expect(parsePaste('PaintSwirl #33 — 52/300\n🟨 52', { now: globleNow })).toBeNull();
+    expect(parsePaste('PaintSwirl Practice — 80/100\n🟩 80', { now: globleNow })).toBeNull();
+  });
+
+  test('leaves a Factoroid share unrecognized', () => {
+    const factoroidNow = new Date('2026-12-27T18:00:00.000Z');
+    const parseFactoroid = require('../../server/parsers/factoroid').parse;
+    const paste = [
+      'https://factoroid.io',
+      'Sunday, December 27',
+      '1000/1000',
+      'I reached the Exosphere! 🌕',
+    ].join('\n');
+    expect(parsePaste(paste, { now: factoroidNow })).toBeNull();
+    expect(parseFactoroid(paste, { now: factoroidNow })).toMatchObject({
+      slug: 'factoroid',
+      puzzle_number: 20261227,
+      played_on: '2026-12-27',
+      score: 1000,
+      guesses: null,
+      solved: true,
+    });
+    expect(parseFactoroid(paste, { now: factoroidNow }).snippet).toBe('1000/1000\nI reached the Exosphere! 🌕');
+    expect(puzzleDate('factoroid', 20261227)).toBe('2026-12-27');
+    expect(puzzleDate('factoroid', 20261216)).toBe('2026-12-16');
+
+    const mid = parseFactoroid([
+      'factoroid.io',
+      'Sunday, December 27',
+      '400/1000',
+      'I reached the Stratosphere! 🎈',
+    ].join('\n'), { now: factoroidNow });
+    expect(mid).toMatchObject({ slug: 'factoroid', score: 400, puzzle_number: 20261227 });
+
+    const ahead = parseFactoroid([
+      'https://factoroid.io',
+      'Saturday, December 27',
+      '1000/1000',
+      'I reached the Exosphere! 🌕',
+    ].join('\n'), { now: new Date('2026-12-14T18:00:00.000Z') });
+    expect(ahead.played_on).toBe('2025-12-27');
+    expect(ahead.puzzle_number).toBe(20251227);
+
+    expect(parseFactoroid([
+      'https://factoroid.io',
+      'Sunday, December 27',
+      '1000/1000',
+      'I reached the Stratosphere! 🎈',
+    ].join('\n'), { now: factoroidNow })).toBeNull();
+    expect(parseFactoroid([
+      'https://factoroid.io',
+      'Sunday, December 27',
+      '1000/500',
+      'I reached the Exosphere! 🌕',
+    ].join('\n'), { now: factoroidNow })).toBeNull();
+    expect(parseFactoroid('Wordle 1,627 4/6\n⬛⬛⬛🟨⬛\n⬛🟨🟨⬛⬛\n🟨⬛⬛⬛⬛\n🟩🟩🟩🟩🟩', { now: factoroidNow })).toBeNull();
+    expect(parseFactoroid([
+      'Sunday, December 27',
+      '1000/1000',
+      'I reached the Exosphere! 🌕',
+    ].join('\n'), { now: factoroidNow })).toBeNull();
   });
 
   test('rejects a nonsense string', () => {

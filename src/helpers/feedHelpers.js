@@ -3,7 +3,13 @@ import { apiJson, apiUpload } from './sessionClient';
 
 const request = (url, options = {}) => apiJson(url, options);
 
-export const fetchFeed = () => request('/api/feed');
+export const fetchFeed = ({ scope } = {}) => {
+  const params = new URLSearchParams();
+  if (scope === 'friends') params.set('scope', 'friends');
+  else if (scope === 'global' || scope === 'everyone') params.set('scope', 'global');
+  const text = params.toString();
+  return request(text ? `/api/feed?${text}` : '/api/feed');
+};
 
 export const saveFeedScope = (scope) =>
   request('/api/profile', { method: 'PATCH', body: JSON.stringify({ feed_scope: scope }) });

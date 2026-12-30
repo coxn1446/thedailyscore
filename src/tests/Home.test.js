@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import Home from '../routes/Home';
 import { clearGuest } from '../helpers/guestCache';
 import rootReducer from '../store/rootReducer';
+import { visitClear, visitWrite } from '../utils/visitCache';
 
 jest.mock('react-hot-toast', () => ({
   __esModule: true,
@@ -82,6 +83,7 @@ describe('Home paste desk', () => {
     });
     toast.success.mockClear();
     toast.error.mockClear();
+    visitClear();
   });
 
   test('posts a pasted score in one tap and offers a caption', async () => {
@@ -360,6 +362,10 @@ describe('Home paste desk', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Copy' });
     const share = within(dialog).getByRole('button', { name: 'Share to Instagram' });
     expect(share.querySelector('img')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Paper' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'This week' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('thedailyscore.site')).not.toBeInTheDocument();
+    await user.click(share);
     expect(within(dialog).getByRole('button', { name: 'Paper' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog).getByRole('button', { name: 'This week' })).toBeInTheDocument();
     expect(within(dialog).getByText('thedailyscore.site')).toBeInTheDocument();
@@ -392,13 +398,16 @@ describe('Home paste desk', () => {
         ['Time Guesser', 'https://timeguessr.com'],
         ['Farflung', 'https://farflung.game'],
         ['World Warp', 'https://geographido.com/world-warp'],
+        ['🌍Travle', 'https://travle.earth'],
+        ['Globle', 'https://globle-game.com'],
+        ['Flagle', 'https://www.flagle.io'],
         ['Wordle', 'https://www.nytimes.com/games/wordle/index.html'],
         ['Redactle', 'https://redactle.net'],
         ['Semantle', 'https://semantle.com'],
         ['Glyph', 'https://glyph.today/'],
         ['Size it Up', 'https://magnitudle.com/size-it-up'],
         ['Fermi', 'https://fermi.gg'],
-        ['Hivemind', 'https://playpindrop.app/hivemind'],
+        ['PaintSwirl', 'https://paintswirl.com'],
         ['Eraly', 'https://eraly.io'],
         ['Krillion', 'https://krillion.io'],
         ['Noillirk', 'https://noillirkgame.com/'],
@@ -564,8 +573,8 @@ describe('Home paste desk', () => {
       if (String(url).includes('/api/board/glance')) {
         return { ok: true, status: 200, json: async () => emptyGlance };
       }
-      if (String(url) === '/api/feed') {
-        return { ok: true, status: 200, json: async () => ({ posts: [], scope: 'everyone' }) };
+      if (String(url).includes('/api/news')) {
+        return { ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'everyone' }) };
       }
       if (String(url) === '/api/profile' && options.method === 'PATCH') {
         return { ok: true, status: 200, json: async () => ({}) };
@@ -587,6 +596,73 @@ describe('Home paste desk', () => {
         && String(call[1]?.body || '').includes('"feed_scope":"friends"')
       ))).toBe(true);
     });
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('opens Friends first when the account already saved that scope', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      if (String(url).includes('/api/news')) {
+        return { ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'friends' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    renderHome({ user_id: 4, handle: 'ada', feed_scope: 'friends' });
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'false');
+    await screen.findByTestId('board-glance');
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('keeps Friends after a tap even if the first news load is still in flight', async () => {
+    const user = userEvent.setup();
+    let release;
+    const pending = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      if (String(url).includes('/api/news')) return pending;
+      if (String(url) === '/api/profile' && options.method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({}) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    renderHome({ user_id: 4, handle: 'ada' });
+    expect(await screen.findByTestId('board-glance')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+    release({ ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'everyone' }) });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
+
+  test('paints a cached friends news edition only when that cache matches Friends', async () => {
+    visitWrite(4, 'news', '', {
+      top: { id: '9:personal_best', headline: 'Global only', score_id: 9, game: { slug: 'krillion', name: 'Krillion' } },
+      stories: [],
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      if (String(url).includes('/api/news')) {
+        return { ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'friends' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    renderHome({ user_id: 4, handle: 'ada', feed_scope: 'friends' });
+    expect(screen.queryByText('Global only')).not.toBeInTheDocument();
+    await screen.findByTestId('board-glance');
+    expect(screen.queryByText('Global only')).not.toBeInTheDocument();
   });
 
   test('pins the desk to the view', () => {
@@ -604,7 +680,7 @@ describe('Home paste desk', () => {
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
   });
 
-  test('shows a guest caption on the feed', async () => {
+  test('keeps a guest caption on this device and off News', async () => {
     const user = userEvent.setup();
     clearGuest();
     global.fetch.mockImplementation(async (url) => {
@@ -614,6 +690,9 @@ describe('Home paste desk', () => {
       if (String(url).includes('/api/board/glance')) {
         return { ok: true, json: async () => ({ games: [], rows: [] }) };
       }
+      if (String(url).includes('/api/news')) {
+        return { ok: true, json: async () => ({ top: null, stories: [], scope: 'everyone' }) };
+      }
       return { ok: true, json: async () => ({ posts: [] }) };
     });
     renderHome();
@@ -621,7 +700,13 @@ describe('Home paste desk', () => {
     await user.click(screen.getByRole('button', { name: 'Add caption' }));
     await user.type(await screen.findByLabelText('Caption'), 'On the shelf');
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('On the shelf')).toBeInTheDocument();
+    expect(await screen.findByTestId('news-desk')).toBeInTheDocument();
+    expect(screen.getByTestId('streak-desk')).toBeInTheDocument();
+    expect(screen.getByTestId('king-hill')).toBeInTheDocument();
+    expect(screen.queryByTestId('you-vs-usual')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('longest-streaks')).not.toBeInTheDocument();
+    expect(screen.getByTestId('just-played')).toBeInTheDocument();
+    expect(screen.queryByText('On the shelf')).not.toBeInTheDocument();
     expect(global.fetch.mock.calls.some((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST')).toBe(false);
     clearGuest();
   });

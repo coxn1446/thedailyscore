@@ -8,11 +8,18 @@ Cheapest setup: **Cloud Run** (scale to zero) + shared Cloud SQL in **`nash-data
 | **Cloud Run region** | `us-central1` |
 | **QA** | https://qa.thedailyscore.site |
 | **Prod** | https://thedailyscore.site |
+| **Developers** | https://developers.thedailyscore.site |
 | **Cloud SQL** | `nash-data:northamerica-northeast1:shared-pg` |
 | **Database** | `thedailyscore` (schemas `qa`, `prod`) |
 | **Portraits** | `gs://thedailyscore-528401-uploads` |
 
-Public hosts are `https://qa.thedailyscore.site` and `https://thedailyscore.site`. `_DEFAULT_CLIENT_URL` in the Cloud Build files is those hosts. Cloud Run still serves `https://thedailyscore-qa-911430136543.us-central1.run.app` and `https://thedailyscore-prod-911430136543.us-central1.run.app`. Test accounts belong on QA only.
+Public hosts are `https://qa.thedailyscore.site`, `https://thedailyscore.site`, and `https://developers.thedailyscore.site`. Map the developers host to `thedailyscore-developers`:
+
+```bash
+gcloud beta run domain-mappings create --service=thedailyscore-developers --domain=developers.thedailyscore.site --region=us-central1 --project=thedailyscore-528401
+```
+
+Then add the DNS records Cloud Run prints. `_DEFAULT_CLIENT_URL` in the Cloud Build files is the QA or prod site host. Session cookies stay host-only. The developers service proxies `/api` and `/uploads` to `https://thedailyscore.site` and forwards `X-Forwarded-Host` so Google and Apple callbacks stay on the developers host. Cloud Run still serves `https://thedailyscore-qa-911430136543.us-central1.run.app` and `https://thedailyscore-prod-911430136543.us-central1.run.app`. Test accounts belong on QA only. Local developers UI is `http://developers.localhost:3001`.
 
 ## Cost estimate (monthly)
 
@@ -33,6 +40,12 @@ npm run deploy:qa
 npm run deploy:prod
 ```
 
+From `dailyscore-developers`:
+
+```bash
+npm run deploy:prod
+```
+
 The npm scripts already pass `--project=thedailyscore-528401`. Cloud Build sets `DEFAULT_CLIENT_URL` from `_DEFAULT_CLIENT_URL` in `cloudbuild-qa.yaml` / `cloudbuild-prod.yaml`. Runtime secrets (DB, session, Google OAuth, cron, portrait bucket) load from Secret Manager.
 
 `--allow-unauthenticated` may fail on this project (org policy). After the first deploy of a new service, grant public invoke once:
@@ -40,6 +53,7 @@ The npm scripts already pass `--project=thedailyscore-528401`. Cloud Build sets 
 ```bash
 gcloud beta run services add-iam-policy-binding thedailyscore-qa --region=us-central1 --project=thedailyscore-528401 --member=allUsers --role=roles/run.invoker
 gcloud beta run services add-iam-policy-binding thedailyscore-prod --region=us-central1 --project=thedailyscore-528401 --member=allUsers --role=roles/run.invoker
+gcloud beta run services add-iam-policy-binding thedailyscore-developers --region=us-central1 --project=thedailyscore-528401 --member=allUsers --role=roles/run.invoker
 ```
 
 ## Google Sign-In (Console)
@@ -48,16 +62,20 @@ OAuth web clients cannot be created with gcloud on a user-owned project (no orga
 
 1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview?project=thedailyscore-528401) while signed in as `williamwildernash@gmail.com`.
 2. OAuth consent screen: **External**, **Testing**. App name **The Daily Score**. Support email `williamwildernash@gmail.com`. Add that same address as a **test user**.
-3. Create an OAuth 2.0 Client ID, type **Web application**. Authorized JavaScript origins:
+3. Keep the existing OAuth 2.0 Client ID. Do not create a second client for the developers host. Add these Authorized JavaScript origins:
    - `http://localhost:3000`
+   - `http://developers.localhost:3001`
    - `https://thedailyscore-qa-911430136543.us-central1.run.app`
    - `https://thedailyscore-prod-911430136543.us-central1.run.app`
+   - `https://developers.thedailyscore.site`
 
    Authorized redirect URIs:
    - `http://localhost:8080/api/auth/google/callback`
    - `http://localhost:3000/api/auth/google/callback`
+   - `http://developers.localhost:3001/api/auth/google/callback`
    - `https://thedailyscore-qa-911430136543.us-central1.run.app/api/auth/google/callback`
    - `https://thedailyscore-prod-911430136543.us-central1.run.app/api/auth/google/callback`
+   - `https://developers.thedailyscore.site/api/auth/google/callback`
 4. Store the client id/secret and bounce Cloud Run so it reloads Secret Manager:
 
 ```bash
@@ -85,8 +103,9 @@ Google Sign-In stays in Testing until you publish the consent screen. Only liste
 | --- | --- | --- | --- |
 | QA | `QA_APPLE_CLIENT_ID` | `site.thedailyscore.thedailyscore` | `https://qa.thedailyscore.site/api/auth/apple/callback` |
 | Prod | `APPLE_CLIENT_ID` | `site.thedailyscore.app` | `https://thedailyscore.site/api/auth/apple/callback` |
+| Developers | `APPLE_CLIENT_ID` | `site.thedailyscore.app` | `https://developers.thedailyscore.site/api/auth/apple/callback` |
 
-App ID `co.thedailyscore.thedailyscore`. Apple matches the Return URL exactly.
+Keep the existing Services ID. Add the developers Return URL to that ID. Local Apple sign-in on `http://developers.localhost:3001/api/auth/apple/callback` works only if Apple accepts that Return URL. App ID `co.thedailyscore.thedailyscore`. Apple matches the Return URL exactly.
 
 ## Reminders
 

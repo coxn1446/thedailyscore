@@ -5,7 +5,6 @@ import GameLogo from '../Brand/GameLogo';
 import Loading from '../Loading/Loading';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
 import { FRIENDS_EVENT } from '../../helpers/friendHelpers';
-import { portraitInitial } from '../../helpers/portrait';
 import { mergeGuestIntoGlance } from '../../helpers/guestBoard';
 import { gamesByGenre } from '../../helpers/gameCatalog';
 import { guestGameOn, guestGameOrder, guestHasCustomGames } from '../../helpers/guestCache';
@@ -52,29 +51,6 @@ const orderGuestRows = (rows) => {
   const rank = new Map(guestGameOrder().map((slug, index) => [slug, index]));
   return [...rows].sort(
     (a, b) => (rank.get(a.slug) ?? rank.size) - (rank.get(b.slug) ?? rank.size)
-  );
-};
-
-const nameOf = (entry) => entry?.display_name || entry?.handle || 'Reader';
-
-const Portrait = ({ entry, className = 'h-8 w-8' }) => {
-  const initial = portraitInitial(nameOf(entry));
-  if (entry?.portrait_url) {
-    return (
-      <img
-        src={entry.portrait_url}
-        alt=""
-        className={`portrait shrink-0 border border-primary object-cover ${className}`}
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className={`portrait flex shrink-0 items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary ${className}`}
-    >
-      {initial}
-    </span>
   );
 };
 
@@ -151,7 +127,6 @@ const BoardOverview = ({ period, onPeriod }) => {
             <thead>
               <tr className="border-b border-border">
                 <th className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Game</th>
-                <th className="px-space-md py-space-sm text-center font-sans text-kicker uppercase tracking-kicker text-muted">Leader</th>
                 <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Global</th>
                 <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Friends</th>
               </tr>
@@ -160,7 +135,7 @@ const BoardOverview = ({ period, onPeriod }) => {
               {gamesByGenre(rows, popularity).map((genre) => (
                 <React.Fragment key={genre.id}>
                   <tr className="border-b border-border bg-inset">
-                    <th colSpan={4} className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">
+                    <th colSpan={3} className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">
                       {genre.name}
                     </th>
                   </tr>
@@ -175,7 +150,6 @@ const BoardOverview = ({ period, onPeriod }) => {
                         periodValue(row.friends?.players, period)
                       )
                       : '—';
-                    const top = (periodValue(row.global?.leaders, period) || [])[0] || null;
                     return (
                       <tr key={row.slug} className="border-b border-border">
                         <td className="px-space-md py-space-sm">
@@ -190,25 +164,6 @@ const BoardOverview = ({ period, onPeriod }) => {
                             <GameLogo slug={row.slug} className="h-6 w-6" />
                             <span className="font-sans text-body-md">{row.name}</span>
                           </Link>
-                        </td>
-                        <td className="px-space-md py-space-sm text-center">
-                          {top ? (
-                            <Link
-                              to={
-                                top.score_id && top.layout !== 'summary'
-                                  ? `/post/${top.score_id}`
-                                  : (top.handle ? `/profile/${top.handle}` : '/profile')
-                              }
-                              aria-label={nameOf(top)}
-                              data-track="Leader"
-                              data-track-game={row.slug}
-                              className="inline-flex"
-                            >
-                              <Portrait entry={top} />
-                            </Link>
-                          ) : (
-                            <span className="font-mono text-body-md text-muted">—</span>
-                          )}
                         </td>
                         <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{global}</td>
                         <td className="px-space-md py-space-sm text-right font-mono text-body-md text-primary">{friends}</td>

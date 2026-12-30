@@ -83,14 +83,16 @@ describe('BoardOverview', () => {
     });
   });
 
-  test('shows the game table with top portrait and ranks', async () => {
+  test('shows the game table with global and friends ranks', async () => {
     const onPeriod = jest.fn();
     const user = userEvent.setup();
     renderOverview('today', onPeriod);
     const table = await screen.findByTestId('board-overview-table');
-    expect(within(table).getByRole('columnheader', { name: 'Leader' })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: 'Leader' })).not.toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Global' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Friends' })).toBeInTheDocument();
     expect(within(table).getByText('Words')).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/post/10');
+    expect(within(table).queryByRole('link', { name: 'Ace' })).not.toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
       'href',
       '/board?game=wordle&period=today'

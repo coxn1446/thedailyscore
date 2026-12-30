@@ -15,6 +15,7 @@ jest.mock('react-hot-toast', () => ({
 }));
 
 jest.mock('../helpers/boardHelpers', () => ({
+  ...jest.requireActual('../helpers/boardHelpers'),
   fetchBoard: jest.fn(),
   fetchBoardGlance: jest.fn(),
 }));
@@ -143,7 +144,8 @@ describe('Board', () => {
     expect(screen.queryByRole('heading', { name: 'Krillion' })).not.toBeInTheDocument();
     expect(table).toHaveTextContent('2nd/5');
     expect(table).toHaveTextContent('1st/2');
-    expect(screen.getByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/post/2');
+    expect(screen.queryByRole('columnheader', { name: 'Leader' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Bea' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Krillion' })).toHaveAttribute(
       'href',
       '/board?game=krillion&period=today'
@@ -177,6 +179,59 @@ describe('Board', () => {
     await user.click(screen.getByRole('button', { name: 'Paste Score' }));
     expect(screen.getByRole('dialog', { name: 'Paste Score' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('copy and paste your score from any daily game here.')).toBeInTheDocument();
+  });
+
+  test('puts tied players on the same board line', async () => {
+    fetchBoard.mockResolvedValue({
+      ...payload,
+      standings: [{ slug: 'krillion', daily_rank: 3, weekly_rank: null, all_time_rank: null }],
+      board: {
+        ...payload.board,
+        daily_entries: [
+          {
+            user_id: 8,
+            score_id: 2,
+            handle: 'bea',
+            display_name: 'Bea',
+            rank: 1,
+            score: 400,
+            mine: false,
+            played_on: '2026-11-16',
+            snippet: '',
+          },
+          {
+            user_id: 9,
+            score_id: 3,
+            handle: 'cam',
+            display_name: 'Cam',
+            rank: 1,
+            score: 400,
+            mine: false,
+            played_on: '2026-11-16',
+            snippet: '',
+          },
+          {
+            user_id: 4,
+            score_id: 1,
+            handle: 'ada',
+            display_name: 'Ada',
+            rank: 3,
+            score: 355,
+            mine: true,
+            played_on: '2026-11-16',
+            snippet: '',
+          },
+        ],
+      },
+    });
+    renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=krillion');
+    expect(await screen.findByRole('heading', { name: 'Krillion' })).toBeInTheDocument();
+    const first = screen.getByText('1st').closest('li');
+    expect(first).toHaveTextContent('Bea');
+    expect(first).toHaveTextContent('Cam');
+    expect(first).toHaveTextContent('400');
+    expect(screen.getByRole('link', { name: /Ada/ }).closest('li')).toHaveTextContent('3rd');
+    expect(screen.queryByText('2nd')).not.toBeInTheDocument();
   });
 
   test('opens a deselected game from its board route', async () => {

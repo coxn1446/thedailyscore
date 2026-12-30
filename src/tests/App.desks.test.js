@@ -9,6 +9,7 @@ import App from '../components/App';
 import { resetSessionClientForTests, sessionDocument } from '../helpers/sessionClient';
 import rootReducer from '../store/rootReducer';
 import { AUTH_USER_KEY, cacheGet, cacheSet } from '../utils/sessionCache';
+import { developersLocation } from '../helpers/developersHost';
 
 jest.mock('react-hot-toast', () => ({
   __esModule: true,
@@ -53,7 +54,7 @@ describe('App desks and sign-in', () => {
       if (path.includes('/api/auth/config')) {
         return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
       }
-      if (path.includes('/api/board/glance') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
+      if (path.includes('/api/board/glance') || path.includes('/api/news') || path.includes('/api/hill') || path.includes('/api/streaks') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
         return { ok: true, status: 200, json: async () => ({ posts: [], scores: [], games: [], rows: [] }) };
       }
       return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
@@ -67,6 +68,24 @@ describe('App desks and sign-in', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 
+  test('opens the feed for a guest', async () => {
+    global.fetch = jest.fn(async (url) => {
+      const path = String(url);
+      if (path.includes('/api/auth/config')) {
+        return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
+      }
+      if (path.includes('/api/feed')) {
+        return { ok: true, status: 200, json: async () => ({ posts: [], scope: 'everyone' }) };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
+    });
+    renderApp('/feed');
+    expect(await screen.findByTestId('desk-feed')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Feed' })).toBeInTheDocument();
+    expect(screen.getByTestId('masthead')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
   test('opens Support and keeps a feature request behind sign-in', async () => {
     toast.error.mockClear();
     const user = userEvent.setup();
@@ -75,7 +94,7 @@ describe('App desks and sign-in', () => {
       if (path.includes('/api/auth/config')) {
         return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
       }
-      if (path.includes('/api/board/glance') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
+      if (path.includes('/api/board/glance') || path.includes('/api/news') || path.includes('/api/hill') || path.includes('/api/streaks') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
         return { ok: true, status: 200, json: async () => ({ posts: [], scores: [], games: [], rows: [] }) };
       }
       return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
@@ -98,7 +117,7 @@ describe('App desks and sign-in', () => {
       if (path.includes('/api/auth/config')) {
         return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
       }
-      if (path.includes('/api/board/glance') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
+      if (path.includes('/api/board/glance') || path.includes('/api/news') || path.includes('/api/hill') || path.includes('/api/streaks') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
         return { ok: true, status: 200, json: async () => ({ posts: [], scores: [], games: [], rows: [] }) };
       }
       return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
@@ -207,7 +226,7 @@ describe('App desks and sign-in', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Terms and Privacy' });
     expect(dialog).toHaveClass('max-w-sm');
     expect(dialog.parentElement).toHaveClass('items-center', 'justify-center');
-    expect(screen.getByText(/changed on December 17, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/changed on December 27, 2026/)).toBeInTheDocument();
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getByTestId('desk-home')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox'));
@@ -238,6 +257,74 @@ describe('App desks and sign-in', () => {
     expect(await screen.findByRole('heading', { name: 'Choose a handle' })).toBeInTheDocument();
     expect(screen.getByLabelText('Handle')).toBeInTheDocument();
     expect(screen.queryByTestId('masthead')).not.toBeInTheDocument();
+  });
+
+  test('keeps partner authorize bare for a signed-in reader', async () => {
+    global.fetch = jest.fn(async (url) => {
+      if (String(url).includes('/api/auth/me')) {
+        return { ok: true, json: async () => ({ user: signedInUser }) };
+      }
+      if (String(url).includes('/api/oauth/authorize')) {
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            status: 'consent',
+            client: { client_id: 'factoroid', name: 'Factoroid' },
+            user: { handle: 'ada_l', display_name: 'Ada Lovelace', portrait_url: null },
+            csrf: 'csrf',
+            facts: [
+              'Factoroid wants to see your Daily Score handle, display name, and portrait',
+              'Factoroid wants to post your Factoroid result to The Daily Score',
+              'Factoroid will not receive your email, friends, or other games',
+              'You can disconnect in Settings',
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    renderApp('/oauth/authorize?response_type=code&client_id=factoroid&redirect_uri=https%3A%2F%2Ffactoroid.io%2Foauth%2Fcallback&scope=profile%3Aread%20scores%3Awrite&state=state-123&code_challenge=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ&code_challenge_method=S256');
+    expect(await screen.findByRole('heading', { name: 'Connect Factoroid' })).toBeInTheDocument();
+    expect(screen.queryByTestId('masthead')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-tab-bar')).not.toBeInTheDocument();
+  });
+
+  test('opens For Developers from Settings and keeps the page bare', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url) => {
+      const path = String(url);
+      if (path.includes('/api/auth/config')) {
+        return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
+      }
+      if (path.includes('/api/board/glance') || path.includes('/api/news') || path.includes('/api/hill') || path.includes('/api/streaks') || path.includes('/api/feed') || path.includes('/api/scores/today')) {
+        return { ok: true, status: 200, json: async () => ({ posts: [], scores: [], games: [], rows: [] }) };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
+    });
+    renderApp('/');
+    expect(await screen.findByTestId('desk-home')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const assign = jest.spyOn(developersLocation, 'assign').mockImplementation(() => {});
+    await user.click(screen.getByRole('button', { name: 'For Developers' }));
+    expect(assign).toHaveBeenCalledWith('http://developers.localhost:3001');
+    assign.mockRestore();
+  });
+
+  test('redirects /developers to the developers site', async () => {
+    const replace = jest.spyOn(developersLocation, 'replace').mockImplementation(() => {});
+    global.fetch = jest.fn(async (url) => {
+      if (String(url).includes('/api/auth/me')) {
+        return { ok: true, json: async () => ({ user: signedInUser }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    renderApp('/developers');
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('http://developers.localhost:3001');
+    });
+    replace.mockRestore();
   });
 
   test('shows Admin and an unseen badge only for an admin', async () => {

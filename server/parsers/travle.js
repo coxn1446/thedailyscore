@@ -1,0 +1,41 @@
+// Travle daily share. Extra guesses over the shortest route. Lower wins.
+// #1 is 15 December 2022, so #1470 is 23 December 2026.
+// Challenge, weekly, and other maps are not filed. An unfinished "(N away)" share is not filed.
+
+const HEADER = /^#travle\s+#(\d+)\s+\+(\d+)(.*)$/i;
+const SQUARES = /[✅🟩🟧🟥⬜⬛🟨🟢🟠🔴]/u;
+
+const isLink = (line) => /^<?https?:\/\//i.test(line) || /^<?(?:www\.)?travle\.earth\b/i.test(line);
+
+const squaresOf = (text) => {
+  const marks = String(text || '').match(/[✅🟩🟧🟥⬜⬛🟨🟢🟠🔴]/gu);
+  return marks ? marks.join('') : '';
+};
+
+const parse = (text) => {
+  const raw = String(text || '').replace(/\r\n/g, '\n').trim();
+  if (/^#travle_/i.test(raw) || /travle\.earth\/challenge/i.test(raw)) return null;
+  const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const header = lines[0].match(HEADER);
+  if (!header) return null;
+  if (/\(\d+\s+away\)/i.test(header[3] || '')) return null;
+  const puzzleNumber = Number(header[1]);
+  const score = Number(header[2]);
+  if (!Number.isInteger(puzzleNumber) || puzzleNumber < 1) return null;
+  if (!Number.isInteger(score) || score < 0) return null;
+  const fromHeader = squaresOf(header[3]);
+  const fromBody = lines.slice(1).filter((line) => !isLink(line)).map(squaresOf).filter(Boolean);
+  const snippet = fromBody.join('\n') || fromHeader;
+  if (!snippet || !SQUARES.test(snippet)) return null;
+  return {
+    slug: 'travle',
+    puzzle_number: puzzleNumber,
+    score,
+    guesses: null,
+    solved: true,
+    snippet,
+  };
+};
+
+module.exports = { slug: 'travle', parse };

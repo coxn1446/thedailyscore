@@ -52,6 +52,7 @@ describe('scoreHelpers', () => {
     ).toBe('X/6');
     expect(formatResult({ game: { rank_basis: 'score' }, score: 355, guesses: null, solved: true })).toBe('355');
     expect(formatResult({ game: { slug: 'noillirk', rank_basis: 'score' }, score: 1922, solved: true })).toBe('1922m');
+    expect(formatResult({ game: { slug: 'travle', rank_basis: 'score' }, score: 0, solved: true })).toBe('+0');
     expect(formatScore(27.6)).toBe('27.6');
     expect(formatScore(1.94)).toBe('1.94');
     expect(formatScore('1.90')).toBe('1.9');
@@ -73,6 +74,7 @@ describe('scoreHelpers', () => {
     expect(weightExplanation({ slug: 'wordle', rank_basis: 'guesses' })).toContain('miss counts as 7');
     expect(weightExplanation({ slug: 'blird', rank_basis: 'guesses', guess_cap: 5 })).toContain('miss counts as 6');
     expect(weightExplanation({ slug: 'fermi', rank_basis: 'score' })).toContain('Lower is better');
+    expect(weightExplanation({ slug: 'travle', rank_basis: 'score' })).toContain('extra guesses');
     expect(weightExplanation({ slug: 'songless', rank_basis: 'score' })).toContain('missing list is 20');
     expect(formatResult({ slug: 'songless', score: 2 })).toBe('2s');
     expect(formatResult({ slug: 'songless', score: 24, songless_total: true })).toBe('24');
@@ -127,6 +129,16 @@ describe('scoreHelpers', () => {
       '7th Ada (@ada)\n200\n🐟',
       '.https://thedailyscore.site/board?game=krillion&period=today.',
     ].join('\n\n'));
+    expect(formatGlanceCopy({
+      name: 'Krillion',
+      scope: 'global',
+      entries: [
+        { rank: 1, display_name: 'Ranger', handle: 'ranger', result: '400', snippet: '🦐' },
+        { rank: 1, display_name: 'Bea', handle: 'bea', result: '400', snippet: '🐟' },
+        { rank: 3, display_name: 'Ada', handle: 'ada', result: '200', snippet: '' },
+      ],
+      url: 'https://thedailyscore.site/board?game=krillion&period=today',
+    })).toContain('1st Ranger (@ranger) and Bea (@bea)\n400\n🦐\n🐟');
     expect(formatResult({
       score: 1,
       game: { slug: 'world-warp', rank_basis: 'score' },

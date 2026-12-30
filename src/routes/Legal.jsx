@@ -114,6 +114,14 @@ export const TermsOfService = () => (
         as described in <Link to="/account-deletion" className={linkClass}>Account Deletion</Link>.
       </p>
     </Section>
+    <Section title="Partner games">
+      <p>
+        You can connect a partner game and sign in there with The Daily Score. After you
+        allow it, that game can read your handle, display name, and portrait, and it can post that game’s paste to
+        your Daily Score account. The partner does not receive your email, friends, or other games. You can
+        disconnect the game in Settings. Disconnecting stops that game from reading your profile or posting scores.
+      </p>
+    </Section>
     <Section title="Games you paste from">
       <p>
         Map Tap, Krillion, Size it Up, Wordle, Redactle, Time Guesser, Semantle, and any later catalog game belong to
@@ -243,6 +251,10 @@ export const Privacy = () => (
         <li>Comments and captions you write, and pictures attached to a comment.</li>
         <li>Likes on a score or a comment.</li>
         <li>
+          A partner-game grant: the partner name, the scopes you allowed, and hashed authorization codes and tokens.
+          A paste the partner submits is stored like a Home paste.
+        </li>
+        <li>
           A flag on a comment: the comment, the reason you chose, any note you add, and that you filed
           the flag.
         </li>
@@ -337,6 +349,11 @@ export const Privacy = () => (
         We may disclose information if the law requires it, or if we need to protect the rights, safety, and security
         of readers and the service.
       </p>
+      <p>
+        If you connect a partner game, that partner receives your handle, display name, and portrait. A paste the
+        partner submits is stored like a Home paste. We keep the grant records until you disconnect that game or
+        delete the account.
+      </p>
     </Section>
     <Section title="Cookies">
       <p>
@@ -368,6 +385,7 @@ export const Privacy = () => (
         <li>Choose which catalog games appear.</li>
         <li>Export your scores as a CSV from Settings before you delete anything.</li>
         <li>Delete one score from the archive, or delete the account.</li>
+        <li>Disconnect a connected partner game in Settings.</li>
         <li>
           Email <MailLink subject="Privacy request" /> to ask for a copy, a correction, or deletion if you cannot do
           it in the app.
@@ -440,6 +458,7 @@ export const AccountDeletion = () => (
         <li>Device tokens used for notifications.</li>
         <li>Game requests you filed.</li>
         <li>Your session.</li>
+        <li>Partner-game grants and the hashed tokens for those grants.</li>
         <li>Measurement rows that carry your account number: the client id linked to that account, its sessions, and its events.</li>
       </ul>
       <p>

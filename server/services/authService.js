@@ -556,6 +556,31 @@ function captureOAuthReturnToNativeFromQuery(req) {
   if (v === '1' || v === 'true') req.session.oauthReturnToNative = true;
 }
 
+function captureOAuthNextFromQuery(req) {
+  const next = req?.query?.next;
+  if (!isSafeOAuthWebRedirectPath(next)) return;
+  req.session.oauthNext = next;
+}
+
+function takeOAuthNext(session, fallback) {
+  const next = session?.oauthNext;
+  if (session) delete session.oauthNext;
+  if (isSafeOAuthWebRedirectPath(next)) return next;
+  return fallback;
+}
+
+function afterOAuthPath(session, user, fallback) {
+  if (fallback === '/register') {
+    const next = session?.oauthNext;
+    if (session) delete session.oauthNext;
+    if (isSafeOAuthWebRedirectPath(next)) {
+      return `/register?next=${encodeURIComponent(next)}`;
+    }
+    return fallback;
+  }
+  return takeOAuthNext(session, fallback);
+}
+
 function isSafeOAuthWebRedirectPath(target) {
   if (target == null || typeof target !== 'string') return false;
   if (!target.startsWith('/') || target.startsWith('//')) return false;
@@ -617,6 +642,9 @@ module.exports = {
   NATIVE_OAUTH_URL_SCHEME,
   isSafeOAuthWebRedirectPath,
   captureOAuthReturnToNativeFromQuery,
+  captureOAuthNextFromQuery,
+  takeOAuthNext,
+  afterOAuthPath,
   createOAuthReturnNativeState,
   hydrateOAuthReturnToNativeFromOAuthState,
   takeOAuthClientRedirect,

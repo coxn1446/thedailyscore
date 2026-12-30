@@ -31,7 +31,14 @@ describe('group catalog sql', () => {
       "('scorillion', 'Scorillion', 'higher', 'score', 'daily', NULL, NULL, '00:00', 19)",
       "('deep-sleeper', 'Deep Sleeper', 'higher', 'score', 'daily', NULL, NULL, '00:00', 20)",
       "('glyph', 'Glyph', 'lower', 'guesses', 'daily', NULL, 4, '00:00', 21)",
+      "('travle', 'Travle', 'lower', 'score', 'daily', NULL, NULL, '00:00', 22)",
+      "('factoroid', 'Factoroid', 'higher', 'score', 'daily', NULL, NULL, '00:00', 23)",
+      "('globle', 'Globle', 'lower', 'guesses', 'daily', NULL, NULL, '00:00', 24)",
+      "('flagle', 'Flagle', 'lower', 'guesses', 'daily', NULL, 6, '00:00', 25)",
+      "('paint-swirl', 'PaintSwirl', 'higher', 'score', 'daily', NULL, NULL, '00:00', 26)",
     ];
+    expect(schema).toContain('active BOOLEAN NOT NULL DEFAULT TRUE');
+    expect(schema).toContain("UPDATE games SET active = FALSE WHERE slug IN ('hivemind', 'factoroid')");
     for (const tuple of tuples) {
       expect(schema).toContain(tuple);
     }

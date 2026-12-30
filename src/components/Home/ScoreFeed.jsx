@@ -17,6 +17,7 @@ import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { portraitInitial } from '../../helpers/portrait';
 import { SCORE_POSTED, formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
+import { snippetFitScale } from '../../helpers/snippetFit';
 import { relativeTime } from '../../utils/relativeTime';
 import { copyText } from '../../utils/copyText';
 import { useKeyboardInputClearance } from '../../hooks/useKeyboardInputClearance';
@@ -600,6 +601,60 @@ const scoreOf = (result) => {
   return text || '—';
 };
 
+const LEFT_SNIPPET_SLUGS = new Set(['songless', 'time-guesser', 'closest-to-the-pin']);
+
+const FeedSnippet = ({ text, href, className, slug }) => {
+  const boxRef = useRef(null);
+  const textRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const node = textRef.current;
+    if (!box || !node) return undefined;
+
+    let cancelled = false;
+    const fit = () => {
+      if (cancelled) return;
+      node.style.setProperty('--feed-snippet-scale', '1');
+      const style = window.getComputedStyle(box);
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const scale = snippetFitScale(
+        box.clientWidth - padX,
+        box.clientHeight - padY,
+        node.offsetWidth,
+        node.offsetHeight
+      );
+      node.style.setProperty('--feed-snippet-scale', String(scale));
+    };
+
+    fit();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    observer?.observe(box);
+    document.fonts?.ready?.then(fit);
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
+  }, [text]);
+
+  const paste = (
+    <pre ref={textRef} className={`feed-snippet max-w-full whitespace-pre-wrap ${LEFT_SNIPPET_SLUGS.has(slug) ? 'text-left' : 'text-center'} font-mono text-body-md text-primary`}>
+      {text}
+    </pre>
+  );
+
+  return (
+    <div ref={boxRef} className={className}>
+      {href ? (
+        <Link to={href} className="max-w-full text-primary">
+          {paste}
+        </Link>
+      ) : paste}
+    </div>
+  );
+};
+
 const SealStrip = ({ trophies = [] }) => {
   const seals = Array.isArray(trophies) ? trophies.slice(0, 3) : [];
   if (!seals.length) return null;
@@ -744,18 +799,11 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage, caption = null })
     <ul className="mt-space-md space-y-space-md">
       {rows.map((row) => (
         <li key={row.key} className="border-b border-border pb-space-md">
-          {row.key === 'author' ? (
-            <>
-              <div className="flex items-center gap-space-md">{who(row)}</div>
-              {caption}
-              <p className="mt-space-sm font-mono text-headline-md text-primary">{scoreOf(row.result)}</p>
-            </>
-          ) : (
-            <div className="flex items-center justify-between gap-space-md">
-              {who(row)}
-              <p className="shrink-0 font-mono text-body-md text-primary">{scoreOf(row.result)}</p>
-            </div>
-          )}
+          <div className="flex items-center justify-between gap-space-md">
+            {who(row)}
+            <p className="shrink-0 text-right font-mono text-headline-md text-primary">{scoreOf(row.result)}</p>
+          </div>
+          {row.key === 'author' ? caption : null}
           {row.result?.snippet ? (
             <pre className="mt-space-sm whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
           ) : null}
@@ -855,15 +903,19 @@ export const ScoreCard = ({
     />
   );
   const person = post.local ? (
-    <span className="font-sans text-body-md text-primary">{nameOf(post.user)}</span>
+    <span className="block truncate text-center font-sans text-caption text-primary">{nameOf(post.user)}</span>
   ) : (
-    <Link to={`/post/${post.score_id}`} className={linkClass} onClick={(event) => event.stopPropagation()}>
+    <Link
+      to={`/post/${post.score_id}`}
+      className="block truncate text-center font-sans text-caption text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+      onClick={(event) => event.stopPropagation()}
+    >
       {nameOf(post.user)}
     </Link>
   );
 
   const face = post.local ? (
-    <Portrait user={post.user} className="h-8 w-8 shrink-0" />
+    <Portrait user={post.user} className={`${detail ? 'h-8 w-8' : 'h-12 w-12'} shrink-0`} />
   ) : (
     <Link
       to={`/post/${post.score_id}`}
@@ -871,10 +923,13 @@ export const ScoreCard = ({
       className="inline-flex shrink-0"
       onClick={(event) => event.stopPropagation()}
     >
-      <Portrait user={post.user} className="h-8 w-8 shrink-0" />
+      <Portrait user={post.user} className={`${detail ? 'h-8 w-8' : 'h-12 w-12'} shrink-0`} />
     </Link>
   );
   const feedName = slug === 'closest-to-the-pin' ? 'CTTP' : post.game?.name;
+  const boardHref = `/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today${
+    post.game?.slug === 'redactle' || post.game?.slug === 'semantle' ? '&hints=none' : ''
+  }${post.game?.slug === 'songless' ? '&category=all' : ''}`;
 
   const likeLabel = `${post.liked ? 'Liked' : 'Like'} ${post.like_count}`;
   const commentLabel = `Comment ${post.comment_count}`;
@@ -888,12 +943,102 @@ export const ScoreCard = ({
     />
   ) : null;
 
-  const body = (
+  const likeButton = (
+    <button
+      type="button"
+      aria-label={likeLabel}
+      data-track="Like"
+      data-track-score={post.score_id}
+      aria-pressed={post.liked}
+      onClick={toggleLike}
+      className={`inline-flex items-center justify-center gap-space-xs ${
+        detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+      } ${post.liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
+    >
+      <LikeMark filled={post.liked} className={detail ? undefined : 'h-6 w-6'} />
+      {post.like_count}
+    </button>
+  );
+  const commentControl = detail || post.local ? (
+    <span className={`inline-flex items-center justify-center gap-space-xs text-muted ${
+      detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+    }`}
+    >
+      <CommentMark className={detail ? undefined : 'h-6 w-6'} />
+      {post.comment_count}
+    </span>
+  ) : (
+    <Link
+      to={`/post/${post.score_id}`}
+      aria-label={commentLabel}
+      data-track="Comment"
+      data-track-score={post.score_id}
+      className={`inline-flex items-center justify-center gap-space-xs text-muted hover:text-primary ${
+        detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+      }`}
+    >
+      <CommentMark className={detail ? undefined : 'h-6 w-6'} />
+      {post.comment_count}
+    </Link>
+  );
+  const copyButton = post.local ? null : (
+    <button
+      type="button"
+      aria-label="Copy score"
+      data-track="Copy score"
+      data-track-game={post.game?.slug || post.slug || undefined}
+      data-track-score={post.score_id}
+      onClick={shareScore}
+      className={`inline-flex items-center justify-center gap-space-xs text-muted hover:text-primary ${
+        detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+      }`}
+    >
+      <CopyMark className={detail ? undefined : 'h-6 w-6'} />
+    </button>
+  );
+  const trophyMarks = featured.length ? (
+    <div className="flex flex-col items-end gap-space-sm">
+      <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Achievements</p>
+      <div className="flex flex-wrap items-center justify-end gap-space-sm">
+        {featured.map((row) => (
+          <TrophyTip
+            key={`${row.trophy_id}:${row.game_id || 0}:${row.source_score_id || 0}`}
+            trophyId={row.trophy_id}
+            title={row.title}
+            description={row.description}
+            className="h-8 w-8"
+          />
+        ))}
+      </div>
+    </div>
+  ) : null;
+
+  const feedScore = (
+    <p className="font-mono text-headline-xl text-primary">{formatResult(post)}</p>
+  );
+  const snippetClass = 'feed-snippet-box flex min-h-32 min-w-0 items-center justify-center p-space-xs';
+  const feedResult = (
+    <div className="mt-space-md">
+      {post.snippet ? (
+        <FeedSnippet
+          text={post.snippet}
+          href={post.local ? null : `/post/${post.score_id}`}
+          className={snippetClass}
+          slug={slug}
+        />
+      ) : null}
+      {trophyMarks ? (
+        <div className="mt-space-sm mb-space-md flex justify-end">
+          {trophyMarks}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const body = detail ? (
     <>
       <div className="flex items-start justify-between gap-space-md">
         <div className="flex items-center gap-space-md whitespace-nowrap">
-          {detail ? null : face}
-          {detail ? null : person}
           {when ? (
             <time dateTime={post.created_at} className="font-mono text-caption text-muted">
               {when}
@@ -902,9 +1047,7 @@ export const ScoreCard = ({
         </div>
         <div className="flex shrink-0 items-center gap-space-sm">
           <Link
-            to={`/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today${
-              post.game?.slug === 'redactle' || post.game?.slug === 'semantle' ? '&hints=none' : ''
-            }${post.game?.slug === 'songless' ? '&category=all' : ''}`}
+            to={boardHref}
             onClick={(event) => event.stopPropagation()}
             className="inline-flex items-center gap-space-sm text-secondary underline decoration-secondary underline-offset-2 hover:text-primary"
           >
@@ -916,96 +1059,67 @@ export const ScoreCard = ({
           </Link>
         </div>
       </div>
-      {detail ? (
-        <div className="mt-space-md">
-          <CompareTable
-            post={post}
-            viewer={viewer}
-            viewerScore={viewerScore}
-            dayAverage={dayAverage}
-            caption={caption}
-          />
-        </div>
-      ) : post.local ? (
-        <>
-          {caption}
-          <div className="mt-space-md">
-            <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
-            {post.snippet ? (
-              <pre className="mt-space-md whitespace-pre-wrap font-mono text-caption text-primary">
-                {post.snippet}
-              </pre>
-            ) : null}
-          </div>
-        </>
-      ) : (
-        <>
-          {caption}
-          <Link to={`/post/${post.score_id}`} className="mt-space-md block text-primary">
-            <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
-            {post.snippet ? (
-              <pre className="mt-space-md whitespace-pre-wrap font-mono text-caption text-primary">
-                {post.snippet}
-              </pre>
-            ) : null}
-          </Link>
-        </>
-      )}
-      <div className="mt-space-md flex items-center justify-between gap-space-md">
-        <div className="flex items-center gap-space-lg">
-          <button
-            type="button"
-            aria-label={likeLabel}
-            data-track="Like"
-            data-track-score={post.score_id}
-            aria-pressed={post.liked}
-            onClick={toggleLike}
-            className={`inline-flex items-center gap-space-xs font-mono text-caption ${post.liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
-          >
-            <LikeMark filled={post.liked} />
-            {post.like_count}
-          </button>
-          {detail || post.local ? (
-            <span className="inline-flex items-center gap-space-xs font-mono text-caption text-muted">
-              <CommentMark />
-              {post.comment_count}
-            </span>
-          ) : (
-            <Link to={`/post/${post.score_id}`} aria-label={commentLabel} data-track="Comment" data-track-score={post.score_id} className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary">
-              <CommentMark />
-              {post.comment_count}
-            </Link>
-          )}
-          {post.local ? null : (
-            <button
-              type="button"
-              aria-label="Copy score"
-              data-track="Copy score"
-              data-track-game={post.game?.slug || post.slug || undefined}
-              data-track-score={post.score_id}
-              onClick={shareScore}
-              className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary"
-            >
-              <CopyMark />
-            </button>
-          )}
-        </div>
-        {detail ? null : featured.length ? (
-          <div className="flex shrink-0 items-center gap-space-sm">
-            {featured.map((row) => (
-              <TrophyTip
-                key={`${row.trophy_id}:${row.game_id || 0}:${row.source_score_id || 0}`}
-                trophyId={row.trophy_id}
-                title={row.title}
-                description={row.description}
-                gameSlug={row.game_slug}
-                className="h-8 w-8"
-              />
-            ))}
-          </div>
-        ) : null}
+      <div className="mt-space-md">
+        <CompareTable
+          post={post}
+          viewer={viewer}
+          viewerScore={viewerScore}
+          dayAverage={dayAverage}
+          caption={caption}
+        />
+      </div>
+      <div className="mt-space-md flex items-center gap-space-lg">
+        {likeButton}
+        {commentControl}
+        {copyButton}
       </div>
       {thread}
+    </>
+  ) : (
+    <>
+      <div className="grid grid-cols-3 items-start gap-space-sm">
+        <div className="flex min-w-0 flex-col items-center gap-space-xs">
+          <div className="flex h-12 w-full items-center justify-center">
+            {face}
+          </div>
+          <div className="min-w-0 w-full">
+            {person}
+          </div>
+        </div>
+        <Link
+          to={boardHref}
+          onClick={(event) => event.stopPropagation()}
+          className="flex min-w-0 flex-col items-center gap-space-xs text-primary"
+        >
+          <span className="flex h-12 w-full items-center justify-center">
+            <GameLogo slug={post.game?.slug} className="h-12 w-12" />
+          </span>
+          <span className="w-full truncate text-center font-sans text-caption text-primary">{feedName}</span>
+        </Link>
+        <div className="flex min-w-0 flex-col items-center gap-space-xs">
+          <div className="flex h-12 w-full items-center justify-center">
+            {post.local ? (
+              feedScore
+            ) : (
+              <Link to={`/post/${post.score_id}`} className="text-primary">
+                {feedScore}
+              </Link>
+            )}
+          </div>
+          {when ? (
+            <time dateTime={post.created_at} className="block w-full text-center font-mono text-caption text-muted">
+              {when}
+            </time>
+          ) : null}
+        </div>
+      </div>
+      {caption}
+      {feedResult}
+      <div className="flex w-full items-stretch">
+        {likeButton}
+        {commentControl}
+        {copyButton}
+      </div>
     </>
   );
 
@@ -1021,7 +1135,7 @@ export const ScoreCard = ({
   }
 
   return (
-    <article className="border-t border-border py-space-md" onClick={openPost}>
+    <article className="border-b border-border py-space-lg" onClick={openPost}>
       {body}
     </article>
   );
@@ -1038,6 +1152,9 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
   const [posts, setPosts] = useState(() => {
     const cached = visitRead(user?.user_id, 'feed');
     if (!cached) return null;
+    const cachedScope = cached.scope === 'friends' ? 'friends' : 'everyone';
+    const wanted = feedScope === 'friends' ? 'friends' : 'everyone';
+    if (cachedScope !== wanted) return null;
     return mergePosts(Array.isArray(cached.posts) ? cached.posts : [], !user?.user_id);
   });
   const [error, setError] = useState('');
@@ -1046,7 +1163,12 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
     let cancelled = false;
     const includeLocal = !user?.user_id;
     const cached = visitRead(user?.user_id, 'feed');
-    if (cached) setPosts(mergePosts(Array.isArray(cached.posts) ? cached.posts : [], includeLocal));
+    const cachedScope = cached?.scope === 'friends' ? 'friends' : 'everyone';
+    if (cached && cachedScope === activeScope) {
+      setPosts(mergePosts(Array.isArray(cached.posts) ? cached.posts : [], includeLocal));
+    } else if (cached) {
+      setPosts(null);
+    }
     const load = () => {
       fetchFeed()
         .then((data) => {
@@ -1088,7 +1210,7 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
   };
 
   return (
-    <section aria-label="Feed" className="w-full">
+    <section aria-label="Feed" className="w-full border-t border-border">
       {error ? (
         <p role="alert" className="mt-space-lg font-sans text-body-md text-error">{error}</p>
       ) : null}

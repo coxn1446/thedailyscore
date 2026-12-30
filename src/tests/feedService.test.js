@@ -322,6 +322,20 @@ describe('feed service', () => {
     expect(feed.posts.map((post) => post.score_id)).toEqual([2]);
   });
 
+  test('lists the site feed when global is requested', async () => {
+    feedScope = 'friends';
+    const feed = await feedService.list(8, { scope: 'global' });
+    expect(feed.scope).toBe('everyone');
+    expect(feed.posts.map((post) => post.score_id)).toEqual([1, 2]);
+  });
+
+  test('requires a session for friends scope', async () => {
+    await expect(feedService.list(null, { scope: 'friends' })).rejects.toMatchObject({
+      status: 401,
+      message: 'Not authenticated',
+    });
+  });
+
   test('returns the viewer score for the same puzzle', async () => {
     const payload = await feedService.get(4, 2);
     expect(payload.viewer_score).toMatchObject({ score_id: 1, score: 355 });

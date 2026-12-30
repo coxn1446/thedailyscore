@@ -32,6 +32,7 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   const [rows, setRows] = useState(() => cachedChart?.scores || null);
   const [order, setOrder] = useState(() => cachedChart?.order || []);
   const [hidden, setHidden] = useState(() => new Set());
+  const [hiddenKey, setHiddenKey] = useState('');
   const [focus, setFocus] = useState(null);
   const [active, setActive] = useState(null);
   const [tip, setTip] = useState(null);
@@ -116,7 +117,15 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   }, [active, chart]);
 
   if (!chart?.series.length) return null;
-  const visible = chart.series.filter((series) => !hidden.has(series.slug));
+  const seriesKey = chart.series.map((series) => series.slug).join('|');
+  if (seriesKey !== hiddenKey) {
+    setHiddenKey(seriesKey);
+    setHidden(new Set(chart.series.slice(1).map((series) => series.slug)));
+  }
+  const hiddenSlugs = seriesKey !== hiddenKey
+    ? new Set(chart.series.slice(1).map((series) => series.slug))
+    : hidden;
+  const visible = chart.series.filter((series) => !hiddenSlugs.has(series.slug));
 
   const plotWidth = WIDTH - PAD_X * 2;
   const plotHeight = HEIGHT - PAD_TOP - PAD_BOTTOM;
@@ -184,18 +193,19 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
           </g>
         ) : null}
       </svg>
-      <ul className="mt-space-sm flex gap-space-md overflow-x-auto">
+      <ul className="mt-space-sm flex flex-wrap gap-space-sm">
         {chart.series.map((series) => {
-          const shown = !hidden.has(series.slug);
+          const shown = !hiddenSlugs.has(series.slug);
           return (
-            <li key={series.slug} className="shrink-0">
+            <li key={series.slug}>
               <button
                 type="button"
+                aria-label={series.name}
                 aria-pressed={shown}
                 data-track={`Chart · ${series.name}`}
                 onClick={() => {
                   setHidden((current) => {
-                    const next = new Set(current);
+                    const next = new Set(hiddenSlugs);
                     if (next.has(series.slug)) next.delete(series.slug);
                     else next.add(series.slug);
                     return next;
@@ -204,12 +214,11 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
                 }}
                 onMouseEnter={() => setFocus(series.slug)}
                 onMouseLeave={() => setFocus(null)}
-                className={`chart-pill inline-flex items-center gap-space-xs whitespace-nowrap border px-space-sm py-space-xs font-sans text-caption ${
-                  shown ? 'border-primary bg-inset text-primary' : 'border-border bg-background text-muted'
+                className={`border p-space-xs ${
+                  shown ? 'border-primary bg-inset' : 'border-transparent hover:border-border hover:bg-surface'
                 } ${focus && focus !== series.slug ? 'opacity-20' : ''}`}
               >
-                <GameLogo slug={series.slug} className="h-4 w-4" />
-                {series.name}
+                <GameLogo slug={series.slug} className="h-8 w-8" />
               </button>
             </li>
           );

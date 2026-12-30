@@ -76,6 +76,7 @@ const presentPost = (row, extras = {}) => ({
   played_on: row.played_on,
   image_url: row.image_url || null,
   caption: row.caption ? String(row.caption) : '',
+  source: row.source || 'daily_score',
   created_at: loggedAt(row.created_at),
   like_count: Number(row.like_count) || 0,
   liked: flagged(row.liked),
@@ -108,7 +109,12 @@ const requireScore = async (scoreId) => {
   return score;
 };
 
-const readScope = async (userId) => {
+const readScope = async (userId, requested) => {
+  if (requested === 'friends') {
+    if (!userId) httpError(401, 'Not authenticated');
+    return 'friends';
+  }
+  if (requested === 'global' || requested === 'everyone') return 'everyone';
   if (!userId) return 'everyone';
   const row = await one(feedQueries.findScope, [userId]);
   return row?.feed_scope === 'friends' ? 'friends' : 'everyone';
@@ -169,9 +175,9 @@ const decoratePosts = async (rows) => {
   });
 };
 
-const list = async (userId) => {
+const list = async (userId, queryParams = {}) => {
   requireDb();
-  const scope = await readScope(userId);
+  const scope = await readScope(userId, queryParams.scope);
   const listed = await query(scope === 'friends' ? feedQueries.listFriendsFeed : feedQueries.listFeed, [userId]);
   return { scope, played: await playedSlugs(userId), posts: await decoratePosts(listed.rows) };
 };

@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-19
+Last Updated: 2026-12-29
 
 Local database name: `thedailyscore`.
 
@@ -69,6 +69,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - guess_cap (INTEGER) — solved guesses must fall inside 1..cap when set. Wordle is 6. Null means the guess count is open.
   - resets_at (TIME NOT NULL DEFAULT '00:00') — day boundary in the group timezone. Midnight for every current game.
   - sort_order (INTEGER NOT NULL) — switcher order
+  - active (BOOLEAN NOT NULL DEFAULT TRUE) — false retires the game from the catalog. Old scores still open.
 - **Indexes**:
   - games_slug_key — unique slug
   - games_name_key — unique name
@@ -91,7 +92,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Farflung — `higher`, `score`, `daily`, resets `00:00`. The share total out of 500 km is the score. Higher wins. #1 is 5 October 2026.
   - Eraly — `higher`, `score`, `daily`, resets `00:00`. The share total out of 700 is the score. Higher wins. #1 is 16 October 2026.
   - Fermi — `lower`, `score`, `daily`, resets `00:00`. The score is the geometric mean of the three multiples, each capped at 1,000×. Lower wins. #1 is 27 July 2026.
-  - Hivemind — `higher`, `score`, `daily`, resets `00:00`. The share total out of 1,000 is the score. Higher wins. #1 is 27 October 2026.
+  - Hivemind — `higher`, `score`, `daily`, resets `00:00`. The share total out of 1,000 is the score. Higher wins. #1 is 27 October 2026. `active` is false. Old scores still open. New pastes are unrecognized.
   - Noillirk — `higher`, `score`, `daily`, resets `00:00`. The score is the printed altitude in metres. Higher wins. Daily #1 is 27 September 2026. Classic and Endless are not filed.
   - World Warp — `higher`, `score`, `daily`, resets `00:00`. The score is maps correct out of five. Higher wins. No shared puzzle number; files on the upload day.
   - MedRare — `higher`, `score`, `daily`, resets `00:00`. The depth total is the score. Higher wins. #1 is 28 October 2026.
@@ -102,7 +103,12 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Scorillion — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. The share keeps its puzzle number and files on the upload day.
   - Deep Sleeper — `higher`, `score`, `daily`, resets `00:00`. The challenge token carries the points. Higher wins. #1 is 15 November 2026. The day resets at midnight Eastern. Unlimited runs are not filed.
   - Glyph — `lower`, `guesses`, `daily`, `guess_cap` 4, resets `00:00`. Fewer guesses rank higher. A miss counts as 5 in a longer-range average. #1 is 1 January 2026. The printed UTC date is the puzzle day. Challenge shares are not filed.
-- **Last Modified**: 2026-12-19
+  - Travle — `lower`, `score`, `daily`, resets `00:00`. The extra guesses over the shortest route are the score. +0 is a perfect route. Lower wins. #1 is 15 December 2022. Challenge and other maps are not filed.
+  - Factoroid — `higher`, `score`, `daily`, resets `00:00`. The printed total out of 1000 is the score. Higher wins. The printed weekday, month, and day is the puzzle day, and the puzzle number is that date as YYYYMMDD. A month and day still ahead of the reader uses the previous year. First listed day for all-time possible days is 16 December 2026. `active` is false. Old scores still open. New pastes are unrecognized.
+  - Globle — `lower`, `guesses`, `daily`, no guess cap, resets `00:00`. Fewer guesses rank higher. The printed date is the puzzle day, and the puzzle number is that date as YYYYMMDD. First listed day for all-time possible days is 26 January 2022. Practice, Unlimited, and unfinished shares are not filed.
+  - Flagle — `lower`, `guesses`, `daily`, `guess_cap` 6, resets `00:00`. Fewer guesses rank higher. A miss counts as 7 in a longer-range average. #1 is 22 February 2022. Archive, challenge, and special-game shares are not filed.
+  - PaintSwirl — `higher`, `score`, `daily`, resets `00:00`. The total out of 300 is the score. Higher wins. #1 is 27 November 2026. Practice and unfinished days are not filed.
+- **Last Modified**: 2026-12-29
 
 ### groups
 
@@ -183,7 +189,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - hints (INTEGER) — hints used. Null when the share does not report hints. Redactle sums every hint count on the line. `Hints: none` is 0.
   - category (TEXT NOT NULL DEFAULT '') — empty. Older Songless rows may still name one genre until `050_songless_genres.sql` folds them.
   - genres (JSONB NOT NULL DEFAULT `[]`) — Songless only. Each item is `{ category, score, snippet, solved }` for `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`. The board still filters with `?category=`. The row’s `score` stays the first genre filed.
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. Closest To The Pin uses the printed month and day. The puzzle number is that date as YYYYMMDD. Dec 14 filed on 14 December 2026 is 20261214. Scorillion keeps the printed puzzle number and files on the upload day. Deep Sleeper #1 is 15 November 2026, so #35 is 19 December 2026, and the day resets at midnight Eastern. Glyph #1 is 1 January 2026, so #270 is 27 September 2026, and the printed UTC date is the puzzle day. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. Not the upload day for numbered puzzles.
+  - source (VARCHAR(253) NOT NULL DEFAULT 'daily_score') — `daily_score` when the paste was filed on The Daily Score, including guest import. A partner post stores the requesting site host, such as `factoroid.io` or `localhost:4173`. If that host is missing, the partner `client_id` is stored.
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. Closest To The Pin uses the printed month and day. The puzzle number is that date as YYYYMMDD. Dec 14 filed on 14 December 2026 is 20261214. Scorillion keeps the printed puzzle number and files on the upload day. Deep Sleeper #1 is 15 November 2026, so #35 is 19 December 2026, and the day resets at midnight Eastern. Glyph #1 is 1 January 2026, so #270 is 27 September 2026, and the printed UTC date is the puzzle day. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. A Size It Up card that prints `Size It Up #137` on the first line, then `Score:`, uses that puzzle number. #137 is 24 December 2026. Travle #1 is 15 December 2022, so #1470 is 23 December 2026. Globle uses the printed date, and the puzzle number is that date as YYYYMMDD. Flagle #1 is 22 February 2022, so #1772 is 29 December 2026. PaintSwirl #1 is 27 November 2026, so #33 is 29 December 2026. Factoroid uses the printed weekday, month, and day. The puzzle number is that date as YYYYMMDD. Sunday, December 27 filed on 27 December 2026 is 20261227. Not the upload day for numbered puzzles.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
@@ -201,12 +208,13 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - `scores_category_check` allows `''`, `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`
   - `scores_genres_check` requires `genres` to be a JSON array
   - `scores_caption_check` requires null, or a trimmed caption of 1–280 characters
+  - `scores_source_check` requires `source` to match `^[a-z0-9._:-]{1,253}$`
   - `scores_value_check` allows a score, a solved guess count, an unsolved row with both null, or an unsolved row that still has a guess count
 - **Foreign Keys**:
   - user_id → users(user_id)
   - game_id → games(game_id)
 - **Triggers**: `scores_set_updated_at` via `set_scores_updated_at()`. `updated_at` changes when a gameplay column changes. A caption-only or picture-only update keeps the previous stamp, so editing a caption does not count as filing today.
-- **Last Modified**: 2026-12-15
+- **Last Modified**: 2026-12-28
 
 ### score_publications
 
@@ -312,6 +320,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - note (TEXT)
   - seen (BOOLEAN NOT NULL DEFAULT FALSE) — false until an admin opens the request desk
   - hidden (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin hides the row
+  - reply (TEXT) — the admin’s note to the filer
+  - replied_at (TIMESTAMPTZ)
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - game_requests_user_idx — requests by reader
@@ -480,16 +490,17 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - notification_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL) — the reader who receives it
   - actor_id (INTEGER) — the reader who liked, commented, mentioned, requested, or accepted
-  - kind (VARCHAR(32) NOT NULL) — `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
+  - kind (VARCHAR(32) NOT NULL) — `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, `bug_report`, `developer_support`, `game_request_reply`, `feature_request_reply`, `bug_report_reply`, or `developer_support_reply`
   - score_id (INTEGER) — the score for a like, a comment, or a mention
   - friendship_id (INTEGER) — the request
   - comment_id (INTEGER) — the comment for a mention or a comment like
+  - body (TEXT) — the admin reply on a request notice
   - read_at (TIMESTAMPTZ) — null until the list is opened
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - notifications_user_created_idx — a reader’s list, newest first
   - notifications_unread_idx — unread rows for one reader
-- **Checks**: `notifications_kind_check` allows `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, or `bug_report`
+- **Checks**: `notifications_kind_check` allows `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, `bug_report`, `developer_support`, `game_request_reply`, `feature_request_reply`, `bug_report_reply`, or `developer_support_reply`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - actor_id → users(user_id) ON DELETE SET NULL
@@ -497,7 +508,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - friendship_id → friendships(friendship_id) ON DELETE CASCADE
   - comment_id → score_comments(comment_id) ON DELETE CASCADE
 - **Triggers**: None
-- **Last Modified**: 2026-12-17
+- **Last Modified**: 2026-12-27
 
 ### comment_mentions
 
@@ -558,6 +569,96 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Triggers**: None
 - **Last Modified**: 2026-12-07
 
+### oauth_clients
+
+- **Purpose**: Partner registry for Sign in with The Daily Score. A developer creates a live `client_id` and a one-time `client_secret` on the developers site. Only the secret hash is stored. The seeded Factoroid row stays approved and has no secret.
+- **Columns**:
+  - client_id (VARCHAR(64) PRIMARY KEY)
+  - name (VARCHAR(80) NOT NULL)
+  - game_slug (VARCHAR(32)) — catalog slug bound on review; null until then
+  - redirect_uris (TEXT[] NOT NULL) — exact allow-list, up to 10
+  - allowed_origins (TEXT[] NOT NULL) — CORS origins for partner token and API routes, up to 10
+  - owner_user_id (INTEGER) — developer who created the app; null on the seeded Factoroid row
+  - requested_game_name (VARCHAR(80)) — game name filed with the app
+  - review_status (VARCHAR(16) NOT NULL DEFAULT 'approved') — `pending`, `approved`, or `rejected`
+  - review_note (TEXT) — admin message when the app is Not Approved
+  - client_secret_hash (VARCHAR(64)) — SHA-256 of the current client secret; null on Factoroid
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - PRIMARY KEY (client_id)
+  - oauth_clients_owner_idx — apps for one developer
+  - oauth_clients_review_idx — pending review list
+- **Checks**:
+  - oauth_clients_review_status_check — `pending`, `approved`, or `rejected`
+- **Foreign Keys**:
+  - game_slug → games(slug)
+  - owner_user_id → users(user_id) ON DELETE SET NULL
+- **Triggers**: None
+- **Last Modified**: 2026-12-28
+
+### oauth_grants
+
+- **Purpose**: One active grant per reader and partner. Disconnect, suspend, and account deletion revoke it.
+- **Columns**:
+  - grant_id (SERIAL PRIMARY KEY)
+  - user_id (INTEGER NOT NULL)
+  - client_id (VARCHAR(64) NOT NULL)
+  - scope (TEXT NOT NULL)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+  - revoked_at (TIMESTAMPTZ)
+- **Indexes**:
+  - oauth_grants_active_uidx — unique (user_id, client_id) WHERE revoked_at IS NULL
+  - oauth_grants_user_idx — grants for one reader
+- **Checks**: None
+- **Foreign Keys**:
+  - user_id → users(user_id) ON DELETE CASCADE
+  - client_id → oauth_clients(client_id)
+- **Triggers**: None
+- **Last Modified**: 2026-12-27
+
+### oauth_authorization_codes
+
+- **Purpose**: One-time PKCE authorization codes. Only the SHA-256 hash is stored. TTL is 60 seconds.
+- **Columns**:
+  - code_hash (VARCHAR(64) PRIMARY KEY)
+  - client_id (VARCHAR(64) NOT NULL)
+  - user_id (INTEGER NOT NULL)
+  - grant_id (INTEGER NOT NULL)
+  - redirect_uri (TEXT NOT NULL)
+  - scope (TEXT NOT NULL)
+  - code_challenge (TEXT NOT NULL)
+  - expires_at (TIMESTAMPTZ NOT NULL)
+  - consumed_at (TIMESTAMPTZ)
+- **Indexes**:
+  - PRIMARY KEY (code_hash)
+  - oauth_authorization_codes_user_idx — codes for one reader
+- **Checks**: None
+- **Foreign Keys**:
+  - client_id → oauth_clients(client_id)
+  - user_id → users(user_id) ON DELETE CASCADE
+  - grant_id → oauth_grants(grant_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-27
+
+### oauth_tokens
+
+- **Purpose**: Opaque partner access and refresh tokens. Only the SHA-256 hash is stored. Access lasts 1 hour. Refresh lasts 30 days and rotates.
+- **Columns**:
+  - token_hash (VARCHAR(64) PRIMARY KEY)
+  - grant_id (INTEGER NOT NULL)
+  - kind (VARCHAR(16) NOT NULL) — `access` or `refresh`
+  - expires_at (TIMESTAMPTZ NOT NULL)
+  - revoked_at (TIMESTAMPTZ)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - PRIMARY KEY (token_hash)
+  - oauth_tokens_grant_idx — tokens for one grant
+- **Checks**: kind is `access` or `refresh`
+- **Foreign Keys**:
+  - grant_id → oauth_grants(grant_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-27
+
 ### bug_reports
 
 - **Purpose**: An error a reader sent from an unrecognized paste. Admins read them with game requests.
@@ -568,6 +669,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - detail (TEXT) — the paste
   - seen (BOOLEAN NOT NULL DEFAULT FALSE)
   - hidden (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin hides the row
+  - reply (TEXT) — the admin’s note to the filer
+  - replied_at (TIMESTAMPTZ)
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - bug_reports_user_idx — reports from one reader
@@ -586,6 +689,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - body (TEXT NOT NULL) — trimmed length up to 500
   - seen (BOOLEAN NOT NULL DEFAULT FALSE) — false until an admin opens the request desk
   - hidden (BOOLEAN NOT NULL DEFAULT FALSE) — true after an admin hides the row
+  - reply (TEXT) — the admin’s note to the filer
+  - replied_at (TIMESTAMPTZ)
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - feature_requests_user_idx — requests by reader
@@ -594,6 +699,47 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - user_id → users(user_id) ON DELETE CASCADE
 - **Triggers**: None
 - **Last Modified**: 2026-12-06
+
+### developer_support_requests
+
+- **Purpose**: A signed-in developer opens a support conversation from the developers site. Admins continue that conversation on the Admin desk.
+- **Columns**:
+  - support_request_id (SERIAL PRIMARY KEY)
+  - user_id (INTEGER NOT NULL)
+  - subject (TEXT NOT NULL) — conversation name, trimmed length up to 80
+  - body (TEXT NOT NULL) — opening message, trimmed length up to 500
+  - seen (BOOLEAN NOT NULL DEFAULT FALSE)
+  - hidden (BOOLEAN NOT NULL DEFAULT FALSE)
+  - reply (TEXT) — latest admin message
+  - replied_at (TIMESTAMPTZ)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - developer_support_requests_user_idx — requests by developer
+- **Checks**: None
+- **Foreign Keys**:
+  - user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-27
+
+### developer_support_messages
+
+- **Purpose**: One message in a developer support conversation. The developer and an admin can both keep writing.
+- **Columns**:
+  - message_id (SERIAL PRIMARY KEY)
+  - support_request_id (INTEGER NOT NULL)
+  - author_user_id (INTEGER NOT NULL)
+  - body (TEXT NOT NULL) — trimmed length up to 500
+  - from_admin (BOOLEAN NOT NULL DEFAULT FALSE) — true when the message was posted from the Admin desk
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - PRIMARY KEY (message_id)
+  - developer_support_messages_request_idx — messages for one conversation, oldest first
+- **Checks**: None
+- **Foreign Keys**:
+  - support_request_id → developer_support_requests(support_request_id) ON DELETE CASCADE
+  - author_user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-27
 
 ### session
 
@@ -608,6 +754,90 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 072_factoroid_inactive.sql
+
+- Set Factoroid inactive so old scores still open and new pastes stay unrecognized
+- **Last Modified**: 2026-12-28
+
+### 071_oauth_client_secret.sql
+
+- Added `oauth_clients.client_secret_hash` for developer-created partner apps
+- **Last Modified**: 2026-12-28
+
+### 069_developer_support_subject.sql
+
+- Added required `developer_support_requests.subject` and backfilled existing rows from the opening message
+- **Last Modified**: 2026-12-27
+
+### 068_developer_support_from_admin.sql
+
+- Added `developer_support_messages.from_admin` so Admin desk replies stay marked as admin
+- **Last Modified**: 2026-12-27
+
+### 067_developer_origins_and_support_threads.sql
+
+- Replaced `oauth_clients.allowed_origin` with `allowed_origins`
+- Created `developer_support_messages` and copied existing support bodies and replies into that table
+- **Last Modified**: 2026-12-27
+
+### 066_developer_support_and_review.sql
+
+- Created `developer_support_requests`
+- Added `oauth_clients.review_note` and `rejected` review status
+- Added `developer_support` and `developer_support_reply` notification kinds
+- **Last Modified**: 2026-12-27
+
+### 065_developer_oauth_clients.sql
+
+- Made `oauth_clients.game_slug` nullable until review binds a catalog game
+- Added `owner_user_id`, `requested_game_name`, and `review_status`
+- Kept Factoroid approved
+- **Last Modified**: 2026-12-27
+
+### 064_clear_policy_acceptance.sql
+
+- Set `tos_accepted_version` and `privacy_accepted_version` to null on every account so the next sign-in accepts the Terms and Privacy Policy dated December 27, 2026
+- **Last Modified**: 2026-12-27
+
+### 073_globle_flagle_paintswirl.sql
+
+- Added Globle to `games` as a daily guesses board with no cap. Fewer guesses win. The printed date is the puzzle day. First listed day is 26 January 2022
+- Added Flagle to `games` as a daily guesses board with `guess_cap` 6. Fewer guesses win. #1 is 22 February 2022
+- Added PaintSwirl to `games` as a daily score board. Higher total out of 300 wins. #1 is 27 November 2026
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-29
+
+### 063_oauth_partners.sql
+
+- Created `oauth_clients`, `oauth_grants`, `oauth_authorization_codes`, and `oauth_tokens`
+- Seeded Factoroid as client `factoroid` with origin `https://factoroid.io` and redirect `https://factoroid.io/oauth/callback`
+- **Last Modified**: 2026-12-27
+
+### 062_factoroid.sql
+
+- Added Factoroid to `games`. It is a daily score board, and the higher total out of 1000 wins. The printed date as YYYYMMDD is the puzzle number. First listed day is 16 December 2026
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-27
+
+### 061_request_replies.sql
+
+- Added `reply` and `replied_at` on `game_requests`, `feature_requests`, and `bug_reports`
+- Added `body` on `notifications`
+- Extended `notifications_kind_check` with `game_request_reply`, `feature_request_reply`, and `bug_report_reply`
+- **Last Modified**: 2026-12-24
+
+### 060_travle.sql
+
+- Added Travle to `games`. It is a daily score board, and lower extra guesses win. #1 is 15 December 2022
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-24
+
+### 059_game_active.sql
+
+- Added `active` on `games`. Default true
+- Set Hivemind inactive so old scores still open and new pastes stay unrecognized
+- **Last Modified**: 2026-12-24
 
 ### 058_deep_sleeper_and_glyph.sql
 

@@ -129,7 +129,7 @@ const Notifications = () => {
   };
 
   const openItem = (item) => {
-    if (item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report' || item.kind === 'comment_flag') {
+    if (item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report' || item.kind === 'comment_flag' || item.kind === 'developer_support') {
       navigate('/admin');
       return;
     }
@@ -163,7 +163,7 @@ const Notifications = () => {
         {(items || []).map((item) => {
           const when = relativeTime(item.created_at);
           const pending = item.kind === 'friend_request' && item.friendship_status === 'pending' && item.friendship_id;
-          const staff = item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report' || item.kind === 'comment_flag';
+          const staff = item.kind === 'game_request' || item.kind === 'feature_request' || item.kind === 'bug_report' || item.kind === 'comment_flag' || item.kind === 'developer_support';
           const target = item.score_id
             || staff
             || ((item.kind === 'friend_request' || item.kind === 'friend_accept') && item.actor?.handle);
@@ -236,6 +236,30 @@ const Notifications = () => {
                       {item.kind === 'comment_flag' ? <>
                         <ActorLink actor={item.actor} />
                         {' flagged a comment.'}
+                      </> : null}
+                      {item.kind === 'game_request_reply' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' replied to your game request.'}
+                        {item.body ? <span className="mt-space-xs block whitespace-pre-wrap break-words">{item.body}</span> : null}
+                      </> : null}
+                      {item.kind === 'feature_request_reply' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' replied to your feature request.'}
+                        {item.body ? <span className="mt-space-xs block whitespace-pre-wrap break-words">{item.body}</span> : null}
+                      </> : null}
+                      {item.kind === 'bug_report_reply' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' replied to your bug report.'}
+                        {item.body ? <span className="mt-space-xs block whitespace-pre-wrap break-words">{item.body}</span> : null}
+                      </> : null}
+                      {item.kind === 'developer_support' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' asked for developer help.'}
+                      </> : null}
+                      {item.kind === 'developer_support_reply' ? <>
+                        <ActorLink actor={item.actor} />
+                        {' replied to your developer support request.'}
+                        {item.body ? <span className="mt-space-xs block whitespace-pre-wrap break-words">{item.body}</span> : null}
                       </> : null}
                       </span>
                     </p>

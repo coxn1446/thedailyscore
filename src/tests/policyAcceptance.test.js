@@ -23,6 +23,12 @@ describe('policy acceptance gate', () => {
     );
     expect(content).toMatch(/tos_accepted_version = NULL/);
     expect(content).toMatch(/privacy_accepted_version = NULL/);
+    const partner = fs.readFileSync(
+      path.join(__dirname, '../../server/db/migrations/064_clear_policy_acceptance.sql'),
+      'utf8'
+    );
+    expect(partner).toMatch(/tos_accepted_version = NULL/);
+    expect(partner).toMatch(/privacy_accepted_version = NULL/);
   });
 
   test('sends a reader who has not accepted the current policies to the agreement page', () => {
@@ -32,8 +38,8 @@ describe('policy acceptance gate', () => {
       needs_tos_acceptance: true,
       needs_privacy_acceptance: true,
     };
-    expect(CURRENT_TOS_VERSION).toBe('2026-12-17');
-    expect(CURRENT_PRIVACY_VERSION).toBe('2026-12-17');
+    expect(CURRENT_TOS_VERSION).toBe('2026-12-27');
+    expect(CURRENT_PRIVACY_VERSION).toBe('2026-12-27');
     expect(needsPolicyAcceptance(reader)).toBe(true);
     expect(postAuthPath(reader)).toBe('/');
     expect(postAuthPath({ handle: 'ada', needs_handle: false })).toBe('/');

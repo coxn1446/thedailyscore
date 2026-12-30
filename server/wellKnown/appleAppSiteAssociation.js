@@ -15,6 +15,7 @@ const appleAppSiteAssociation = {
           { '/': '/api/*', exclude: true },
           { '/': '/.well-known/*', exclude: true },
           { '/': '/uploads/*', exclude: true },
+          { '/': '/oauth/*', exclude: true },
           { '/': '/*' },
         ],
       },

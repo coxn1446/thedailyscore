@@ -1,10 +1,12 @@
 const { Router } = require('express');
 const passport = require('passport');
 const authService = require('../services/authService');
-const { buildGoogleAuthenticateOptions } = require('../utils/googleOAuthPassportOptions');
+const { buildGoogleAuthenticateOptions, getGoogleCallbackURL } = require('../utils/googleOAuthPassportOptions');
 const { postAuthPath } = require('../utils/policyVersions');
+const { clientUrlForRequest } = require('../utils/developersHost');
+const { getAppleCallbackURL } = require('../utils/appleOAuthPassportOptions');
 
-const getClientUrl = () => process.env.DEFAULT_CLIENT_URL || 'http://localhost:3000';
+const getClientUrl = (req) => clientUrlForRequest(req, process.env.DEFAULT_CLIENT_URL || 'http://localhost:3000');
 
 const getCookie = (req, name) => {
   const header = req.headers.cookie || '';
@@ -31,10 +33,10 @@ const oauthConfigured = (name) => {
   return false;
 };
 
-const redirectOAuthClient = (res, session, webPath, options) => {
+const redirectOAuthClient = (req, res, session, webPath, options) => {
   const target = authService.takeOAuthClientRedirect(session, webPath, options);
   if (/^Thedailyscore:/i.test(target)) return res.redirect(target);
-  const base = getClientUrl().replace(/\/$/, '');
+  const base = getClientUrl(req).replace(/\/$/, '');
   const path = target.startsWith('/') ? target : `/${target}`;
   return res.redirect(`${base}${path}`);
 };
@@ -159,8 +161,12 @@ module.exports = () => {
       return res.status(503).json({ error: 'Google OAuth is not configured' });
     }
     authService.captureOAuthReturnToNativeFromQuery(req);
+    authService.captureOAuthNextFromQuery(req);
     const signedState = authService.createOAuthReturnNativeState(req);
-    const authOpts = buildGoogleAuthenticateOptions(signedState ? { state: signedState } : {});
+    const authOpts = buildGoogleAuthenticateOptions({
+      callbackURL: getGoogleCallbackURL({ req }),
+      ...(signedState ? { state: signedState } : {}),
+    });
     return passport.authenticate('google', authOpts)(req, res, next);
   });
 
@@ -168,16 +174,17 @@ module.exports = () => {
     const returnNativeFromSignedState = authService.hydrateOAuthReturnToNativeFromOAuthState(req);
     const nativeRedirectOpts = { returnNativeFromSignedState };
     if (!oauthConfigured('google')) {
-      return redirectOAuthClient(res, req.session, '/login?error=google', nativeRedirectOpts);
+      return redirectOAuthClient(req, res, req.session, '/login?error=google', nativeRedirectOpts);
     }
-    return passport.authenticate('google', (err, user) => {
+    return passport.authenticate('google', { callbackURL: getGoogleCallbackURL({ req }) }, (err, user) => {
       if (err) return next(err);
       if (!user) {
-        return redirectOAuthClient(res, req.session, '/login?error=google', nativeRedirectOpts);
+        return redirectOAuthClient(req, res, req.session, '/login?error=google', nativeRedirectOpts);
       }
       return req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
-        return redirectOAuthClient(res, req.session, postAuthPath(user), {
+        const nextPath = authService.afterOAuthPath(req.session, user, postAuthPath(user));
+        return redirectOAuthClient(req, res, req.session, nextPath, {
           ...nativeRedirectOpts,
           handoffUserId: user.user_id,
         });
@@ -187,23 +194,23 @@ module.exports = () => {
 
   router.post('/google/callback', async (req, res, next) => {
     if (!oauthConfigured('google')) {
-      return res.redirect(`${getClientUrl()}/login?error=google`);
+      return res.redirect(`${getClientUrl(req)}/login?error=google`);
     }
     try {
       const csrfCookie = getCookie(req, 'g_csrf_token');
       const csrfBody = req.body?.g_csrf_token;
       if (!csrfCookie || !csrfBody || csrfCookie !== csrfBody) {
-        return res.redirect(`${getClientUrl()}/login?error=google`);
+        return res.redirect(`${getClientUrl(req)}/login?error=google`);
       }
       const profile = await authService.verifyGoogleCredential(req.body?.credential);
       const user = await authService.findOrCreateOAuthUser('google', profile);
       return req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
-        const path = postAuthPath(user);
-        return res.redirect(`${getClientUrl().replace(/\/$/, '')}${path}`);
+        const path = authService.afterOAuthPath(req.session, user, postAuthPath(user));
+        return res.redirect(`${getClientUrl(req).replace(/\/$/, '')}${path}`);
       });
     } catch {
-      return res.redirect(`${getClientUrl()}/login?error=google`);
+      return res.redirect(`${getClientUrl(req)}/login?error=google`);
     }
   });
 
@@ -212,8 +219,9 @@ module.exports = () => {
       return res.status(503).json({ error: 'Apple Sign In is not configured' });
     }
     authService.captureOAuthReturnToNativeFromQuery(req);
+    authService.captureOAuthNextFromQuery(req);
     const signedState = authService.createOAuthReturnNativeState(req);
-    const authOpts = { scope: ['name', 'email'] };
+    const authOpts = { scope: ['name', 'email'], callbackURL: getAppleCallbackURL({ req }) };
     if (signedState) authOpts.state = signedState;
     return passport.authenticate('apple', authOpts)(req, res, next);
   });
@@ -222,15 +230,16 @@ module.exports = () => {
     const returnNativeFromSignedState = authService.hydrateOAuthReturnToNativeFromOAuthState(req);
     const nativeRedirectOpts = { returnNativeFromSignedState };
     if (!oauthConfigured('apple')) {
-      return redirectOAuthClient(res, req.session, '/login?error=apple', nativeRedirectOpts);
+      return redirectOAuthClient(req, res, req.session, '/login?error=apple', nativeRedirectOpts);
     }
-    return passport.authenticate('apple', (err, user) => {
+    return passport.authenticate('apple', { callbackURL: getAppleCallbackURL({ req }) }, (err, user) => {
       if (err || !user) {
-        return redirectOAuthClient(res, req.session, '/login?error=apple', nativeRedirectOpts);
+        return redirectOAuthClient(req, res, req.session, '/login?error=apple', nativeRedirectOpts);
       }
       return req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
-        return redirectOAuthClient(res, req.session, postAuthPath(user), {
+        const nextPath = authService.afterOAuthPath(req.session, user, postAuthPath(user));
+        return redirectOAuthClient(req, res, req.session, nextPath, {
           ...nativeRedirectOpts,
           handoffUserId: user.user_id,
         });

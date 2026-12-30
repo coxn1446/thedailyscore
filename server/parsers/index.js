@@ -8,7 +8,6 @@ const semantle = require('./semantle');
 const farflung = require('./farflung');
 const eraly = require('./eraly');
 const fermi = require('./fermi');
-const hivemind = require('./hivemind');
 const noillirk = require('./noillirk');
 const worldWarp = require('./worldWarp');
 const medRare = require('./medRare');
@@ -19,6 +18,10 @@ const closestToThePin = require('./closestToThePin');
 const scorillion = require('./scorillion');
 const deepSleeper = require('./deepSleeper');
 const glyph = require('./glyph');
+const travle = require('./travle');
+const globle = require('./globle');
+const flagle = require('./flagle');
+const paintSwirl = require('./paintSwirl');
 
 // A later game is a catalog row plus one module added here.
 const parsers = new Map([
@@ -32,7 +35,6 @@ const parsers = new Map([
   [farflung.slug, farflung],
   [eraly.slug, eraly],
   [fermi.slug, fermi],
-  [hivemind.slug, hivemind],
   [noillirk.slug, noillirk],
   [worldWarp.slug, worldWarp],
   [medRare.slug, medRare],
@@ -43,6 +45,10 @@ const parsers = new Map([
   [scorillion.slug, scorillion],
   [deepSleeper.slug, deepSleeper],
   [glyph.slug, glyph],
+  [travle.slug, travle],
+  [globle.slug, globle],
+  [flagle.slug, flagle],
+  [paintSwirl.slug, paintSwirl],
 ]);
 
 const otherGameMatch = (text, options = {}) => {

@@ -31,7 +31,11 @@ export function pathFromIncomingAppUrl(url) {
   }
   if (parsed.protocol !== 'https:') return null;
   if (!SITE_HOSTS.has(parsed.hostname.toLowerCase())) return null;
-  if (parsed.pathname.startsWith('/api/') || parsed.pathname.startsWith('/.well-known/')) return null;
+  if (
+    parsed.pathname.startsWith('/api/')
+    || parsed.pathname.startsWith('/.well-known/')
+    || parsed.pathname.startsWith('/oauth/')
+  ) return null;
   const pathPart = parsed.pathname === '' ? '/' : parsed.pathname;
   return `${pathPart}${parsed.search || ''}`;
 }

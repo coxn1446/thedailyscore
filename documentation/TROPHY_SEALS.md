@@ -7,7 +7,7 @@ One-page construction kit for The Daily Score trophy seals. Chat is not the sour
 - `documentation/BRAND_GUIDELINES.md` — paper, ink, carmine, metal trophy tokens, square corners
 - `src/components/Brand/Marks.jsx` — stroke language
 - `src/components/Brand/GameLogo.jsx` — game mark inside metal seals
-- Feed bottom-right (~32px) and Profile Trophy Case (~48px)
+- Feed seals in the bottom right under an Achievements kicker (~32px), without the game logo, and Profile Trophy Case (~48px)
 
 Metaphor language: printer’s marks, colophons, newspaper seals, metal edition borders. Not cups, medals, or app-store badges.
 

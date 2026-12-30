@@ -1,6 +1,7 @@
 // Numbered share: "Size It Up #128 · 780/1000" then the five blocks.
 // Dateless share: "Size It Up" / "Overall Score 282" and the blocks.
 // Edition card: "Size It Up", then "#100", then "Score: 96/500", then the five blocks.
+// Numbered card: "Size It Up #137", then "Score: 216/500", then the five blocks.
 // #1 is 10 August 2026, so #100 is 17 November 2026.
 // Magnitudle card: "Magnitudle — Size It Up", the puzzle date, and "Score: 212/500".
 // A dateless paste uses the upload date as the puzzle id. The edition card uses #N.
@@ -31,7 +32,7 @@ const snippetFrom = (lines) => lines
   .map((line) => line.trim())
   .filter((line) => line
     && !/^https?:\/\//i.test(line)
-    && !/^Size It Up$/i.test(line)
+    && !/^Size It Up(?:\s+#\d+)?$/i.test(line)
     && !/^Magnitudle\b/i.test(line)
     && !/^Overall Score\b/i.test(line)
     && !/^Score:\s/i.test(line)
@@ -67,11 +68,14 @@ const parseNumbered = (lines) => {
 };
 
 const parseEdition = (lines) => {
-  if (!/^Size It Up\s*$/i.test(lines[0].trim())) return null;
-  const edition = lines.map((line) => line.trim()).find((line) => /^#(\d+)\s*$/.test(line));
+  const titled = lines[0].trim().match(/^Size It Up(?:\s+#(\d+))?\s*$/i);
+  if (!titled) return null;
+  const edition = titled[1]
+    ? titled[1]
+    : (lines.map((line) => line.trim()).find((line) => /^#(\d+)\s*$/.test(line)) || '').replace(/^#/, '');
   const scoreLine = lines.map((line) => line.trim()).find((line) => /^Score:\s*[\d,]+\s*\/\s*[\d,]+\s*$/i.test(line));
   if (!edition || !scoreLine) return null;
-  const puzzleNumber = Number(edition.match(/^#(\d+)/)[1]);
+  const puzzleNumber = Number(edition);
   const score = Number(scoreLine.match(/^Score:\s*([\d,]+)/i)[1].replace(/,/g, ''));
   if (!Number.isInteger(puzzleNumber) || puzzleNumber < 0) return null;
   if (!Number.isInteger(score) || score < 0) return null;

@@ -18,13 +18,16 @@ describe('feedHelpers', () => {
     global.fetch
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ posts: [] }) })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ liked: true, like_count: 1 }) })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ liked: false, like_count: 0 }) });
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ liked: false, like_count: 0 }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ posts: [] }) });
 
     await expect(fetchFeed()).resolves.toEqual({ posts: [] });
     await likeScore(3);
     await unlikeScore(3);
 
     expect(global.fetch).toHaveBeenNthCalledWith(1, '/api/feed', expect.objectContaining({ credentials: 'include' }));
+    await fetchFeed({ scope: 'global' });
+    expect(global.fetch).toHaveBeenNthCalledWith(4, '/api/feed?scope=global', expect.objectContaining({ credentials: 'include' }));
     expect(global.fetch).toHaveBeenNthCalledWith(2, '/api/feed/3/like', expect.objectContaining({ method: 'POST' }));
     expect(global.fetch).toHaveBeenNthCalledWith(3, '/api/feed/3/like', expect.objectContaining({ method: 'DELETE' }));
   });

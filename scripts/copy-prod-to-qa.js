@@ -10,116 +10,183 @@
  *   node scripts/copy-prod-to-qa.js
  */
 
-const { spawnSync } = require('child_process');
+const { Client } = require('pg');
 const path = require('path');
 
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const TABLES = [
-  'bug_reports',
-  'comment_mentions',
-  'friendships',
-  'feature_requests',
-  'game_requests',
+  'users',
   'games',
-  'group_games',
-  'group_members',
   'groups',
-  'notifications',
-  'parlor_messages',
-  'parlor_reactions',
-  'parlor_reads',
+  'group_members',
+  'group_games',
   'parlors',
+  'scores',
+  'score_publications',
+  'score_likes',
   'score_comments',
   'comment_likes',
   'comment_reports',
-  'score_likes',
-  'score_publications',
-  'scores',
+  'comment_mentions',
+  'score_mentions',
+  'parlor_messages',
+  'parlor_reactions',
+  'parlor_reads',
+  'friendships',
+  'user_blocks',
   'user_games',
-  'users',
+  'notifications',
+  'game_requests',
+  'feature_requests',
+  'bug_reports',
+  'developer_support_requests',
+  'developer_support_messages',
+  'user_trophies',
+  'oauth_clients',
+  'oauth_grants',
+  'oauth_authorization_codes',
+  'oauth_tokens',
+];
+
+const TRUNCATE = [
+  ...TABLES,
+  'device_tokens',
+  'session',
 ];
 
 const SKIP = ['device_tokens', 'session'];
 
-const sql = `
-BEGIN;
+const SERIALS = [
+  ['users', 'user_id'],
+  ['games', 'game_id'],
+  ['scores', 'score_id'],
+  ['score_comments', 'comment_id'],
+  ['friendships', 'friendship_id'],
+  ['notifications', 'notification_id'],
+  ['game_requests', 'request_id'],
+  ['feature_requests', 'feature_request_id'],
+  ['bug_reports', 'bug_report_id'],
+  ['developer_support_requests', 'support_request_id'],
+  ['developer_support_messages', 'message_id'],
+  ['oauth_grants', 'grant_id'],
+  ['device_tokens', 'device_token_id'],
+];
 
-TRUNCATE TABLE
-  qa.bug_reports,
-  qa.comment_likes,
-  qa.comment_reports,
-  qa.comment_mentions,
-  qa.device_tokens,
-  qa.friendships,
-  qa.feature_requests,
-  qa.game_requests,
-  qa.games,
-  qa.group_games,
-  qa.group_members,
-  qa.groups,
-  qa.notifications,
-  qa.parlor_messages,
-  qa.parlor_reactions,
-  qa.parlor_reads,
-  qa.parlors,
-  qa.score_comments,
-  qa.score_likes,
-  qa.score_publications,
-  qa.scores,
-  qa.session,
-  qa.user_games,
-  qa.users
-RESTART IDENTITY CASCADE;
-
-${TABLES.map((table) => `INSERT INTO qa.${table} SELECT * FROM prod.${table};`).join('\n')}
-
--- Leave qa.device_tokens and qa.session empty on purpose (${SKIP.join(', ')}).
-
-SELECT setval(pg_get_serial_sequence('qa.users', 'user_id'), COALESCE((SELECT MAX(user_id) FROM qa.users), 1));
-SELECT setval(pg_get_serial_sequence('qa.feature_requests', 'feature_request_id'), COALESCE((SELECT MAX(feature_request_id) FROM qa.feature_requests), 1));
-SELECT setval(pg_get_serial_sequence('qa.scores', 'score_id'), COALESCE((SELECT MAX(score_id) FROM qa.scores), 1));
-SELECT setval(pg_get_serial_sequence('qa.games', 'game_id'), COALESCE((SELECT MAX(game_id) FROM qa.games), 1));
-SELECT setval(pg_get_serial_sequence('qa.friendships', 'friendship_id'), COALESCE((SELECT MAX(friendship_id) FROM qa.friendships), 1));
-SELECT setval(pg_get_serial_sequence('qa.notifications', 'notification_id'), COALESCE((SELECT MAX(notification_id) FROM qa.notifications), 1));
-SELECT setval(pg_get_serial_sequence('qa.device_tokens', 'device_token_id'), 1, false);
-
-COMMIT;
-
-SELECT
-  (SELECT COUNT(*) FROM qa.users) AS users,
-  (SELECT COUNT(*) FROM qa.scores) AS scores,
-  (SELECT COUNT(*) FROM qa.device_tokens) AS device_tokens,
-  (SELECT COUNT(*) FROM qa.session) AS sessions;
-`;
-
-const env = {
-  ...process.env,
-  PGUSER: process.env.PGUSER || process.env.DB_USER || 'postgres',
-  PGDATABASE: process.env.PGDATABASE || process.env.DB_DATABASE || 'thedailyscore',
-  PGHOST: process.env.PGHOST || '127.0.0.1',
-  PGPORT: process.env.PGPORT || '5433',
+const config = {
+  user: process.env.PGUSER || process.env.DB_USER || 'postgres',
+  password: process.env.PGPASSWORD || process.env.DB_PASSWORD,
+  database: process.env.PGDATABASE || process.env.DB_DATABASE || 'thedailyscore',
+  host: process.env.PGHOST || '127.0.0.1',
+  port: Number(process.env.PGPORT || 5433),
 };
 
-if (!env.PGPASSWORD && process.env.DB_PASSWORD) {
-  env.PGPASSWORD = process.env.DB_PASSWORD;
-}
-
-if (!env.PGPASSWORD) {
+if (!config.password) {
   console.error('Set PGPASSWORD or DB_PASSWORD (or export from Secret Manager).');
   process.exit(1);
 }
 
-const result = spawnSync('psql', ['-v', 'ON_ERROR_STOP=1', '-c', sql], {
-  env,
-  encoding: 'utf8',
-  stdio: ['ignore', 'pipe', 'pipe'],
+const quoteIdent = (name) => `"${String(name).replace(/"/g, '""')}"`;
+
+const tableExists = async (client, schema, table) => {
+  const present = await client.query(
+    `SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = $2`,
+    [schema, table]
+  );
+  return present.rowCount > 0;
+};
+
+const jsonColumns = async (client, schema, table) => {
+  const types = await client.query(
+    `SELECT column_name
+     FROM information_schema.columns
+     WHERE table_schema = $1 AND table_name = $2 AND data_type IN ('json', 'jsonb')`,
+    [schema, table]
+  );
+  return new Set(types.rows.map((row) => row.column_name));
+};
+
+const resetSerial = async (client, table, column) => {
+  if (!(await tableExists(client, 'qa', table))) return;
+  const sequence = await client.query('SELECT pg_get_serial_sequence($1, $2) AS seq', [`qa.${table}`, column]);
+  const seq = sequence.rows[0]?.seq;
+  if (!seq) return;
+  const max = await client.query(
+    `SELECT COALESCE(MAX(${quoteIdent(column)}), 1) AS max FROM qa.${quoteIdent(table)}`
+  );
+  const empty = Number(max.rows[0].max) === 1
+    && !(await client.query(`SELECT 1 FROM qa.${quoteIdent(table)} LIMIT 1`)).rowCount;
+  await client.query('SELECT setval($1::regclass, $2, $3)', [seq, empty ? 1 : max.rows[0].max, !empty]);
+};
+
+const copyTable = async (client, table) => {
+  if (!(await tableExists(client, 'prod', table))) {
+    console.log(`  ${table}: skipped (not on prod)`);
+    return 0;
+  }
+  if (!(await tableExists(client, 'qa', table))) {
+    console.log(`  ${table}: skipped (not on qa)`);
+    return 0;
+  }
+  const selected = await client.query(`SELECT * FROM prod.${quoteIdent(table)}`);
+  if (!selected.rows.length) {
+    console.log(`  ${table}: 0`);
+    return 0;
+  }
+  const columns = Object.keys(selected.rows[0]);
+  const json = await jsonColumns(client, 'prod', table);
+  const colSql = columns.map(quoteIdent).join(', ');
+  const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
+  const insert = `INSERT INTO qa.${quoteIdent(table)} (${colSql}) VALUES (${placeholders})`;
+  for (const row of selected.rows) {
+    await client.query(insert, columns.map((column) => {
+      const value = row[column];
+      if (json.has(column) && value != null && typeof value === 'object') return JSON.stringify(value);
+      return value;
+    }));
+  }
+  console.log(`  ${table}: ${selected.rows.length}`);
+  return selected.rows.length;
+};
+
+const main = async () => {
+  const client = new Client(config);
+  await client.connect();
+  try {
+    const truncate = [];
+    for (const table of TRUNCATE) {
+      if (await tableExists(client, 'qa', table)) truncate.push(`qa.${quoteIdent(table)}`);
+    }
+    await client.query('BEGIN');
+    if (truncate.length) {
+      await client.query(`TRUNCATE TABLE ${truncate.join(', ')} RESTART IDENTITY CASCADE`);
+    }
+    console.log('Copying prod → qa');
+    for (const table of TABLES) {
+      await copyTable(client, table);
+    }
+    for (const [table, column] of SERIALS) {
+      await resetSerial(client, table, column);
+    }
+    await client.query('COMMIT');
+    const counts = await client.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM qa.users) AS users,
+        (SELECT COUNT(*)::int FROM qa.scores) AS scores,
+        (SELECT COUNT(*)::int FROM qa.device_tokens) AS device_tokens,
+        (SELECT COUNT(*)::int FROM qa.session) AS sessions
+    `);
+    console.log(counts.rows[0]);
+    console.log(`Copied prod → qa. ${SKIP.join(' and ')} were left empty.`);
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
+    throw err;
+  } finally {
+    await client.end().catch(() => {});
+  }
+};
+
+main().catch((err) => {
+  console.error(err.message || err);
+  process.exit(1);
 });
-
-if (result.stdout) process.stdout.write(result.stdout);
-if (result.stderr) process.stderr.write(result.stderr);
-if (result.status !== 0) {
-  process.exit(result.status || 1);
-}
-
-console.log('Copied prod → qa. device_tokens and session were left empty.');

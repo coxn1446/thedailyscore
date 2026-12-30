@@ -10,6 +10,7 @@ import { MobileTabBar } from '../Nav/DeskNav';
 
 const GUEST_PATHS = new Set([
   '/',
+  '/feed',
   '/login',
   '/register',
   '/forgot-password',
@@ -20,6 +21,8 @@ const GUEST_PATHS = new Set([
   '/privacy',
   '/account-deletion',
   '/support',
+  '/developers',
+  '/oauth/authorize',
 ]);
 
 const ContentArea = ({ children }) => {
@@ -27,8 +30,10 @@ const ContentArea = ({ children }) => {
   const isLoading = useSelector(selectAuthLoading);
   const user = useSelector(selectUser);
   const { pathname } = useLocation();
-  const legal = pathname === '/terms' || pathname === '/privacy' || pathname === '/account-deletion' || pathname === '/support';
+  const legal = pathname === '/terms' || pathname === '/privacy' || pathname === '/account-deletion' || pathname === '/support' || pathname === '/developers';
+  const oauth = pathname === '/oauth/authorize';
   const desk = pathname === '/'
+    || pathname === '/feed'
     || pathname === '/board'
     || pathname === '/profile'
     || pathname.startsWith('/profile/')
@@ -43,7 +48,7 @@ const ContentArea = ({ children }) => {
     );
   }
 
-  if (!showChrome || legal) {
+  if (!showChrome || legal || oauth) {
     const guestShell = GUEST_PATHS.has(pathname) || pathname.startsWith('/reset-password');
     return (
       <div data-testid="content-pane" className="app-shell">

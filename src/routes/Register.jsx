@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AuthPageLayout from '../components/Auth/AuthPageLayout';
 import LegalLinks from '../components/Legal/LegalLinks';
@@ -12,10 +12,13 @@ import { markGuestImport } from '../helpers/guestCache';
 import { importGuestIntoAccount } from '../helpers/guestImport';
 import { clientTimezone, needsHandle } from '../helpers/identity';
 import { selectIsAuthenticated, selectUser, setUser } from '../store/auth.reducer';
+import { safeInternalPath } from '../utils/internalPath';
 
 const Register = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextPath = safeInternalPath(searchParams.get('next'));
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const user = useSelector(selectUser);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,7 +42,7 @@ const Register = () => {
     } catch (err) {
       toast.error(err.message || 'Scores stayed on this device');
     }
-    navigate('/', { replace: true });
+    navigate(nextPath || '/', { replace: true });
   };
 
   const handleRegister = async (values) => {
@@ -69,7 +72,7 @@ const Register = () => {
   };
 
   if (isAuthenticated && !needsHandle(user)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={nextPath || '/'} replace />;
   }
 
   return (

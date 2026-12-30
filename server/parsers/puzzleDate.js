@@ -15,6 +15,13 @@
 // Songless #1 is 29 August 2025, so #464 is 5 December 2026.
 // Deep Sleeper #1 is 15 November 2026.
 // Glyph #1 is 1 January 2026.
+// Travle #1 is 15 December 2022, so #1470 is 23 December 2026.
+// Factoroid uses the printed month and day. The puzzle number is that date as YYYYMMDD.
+// First listed day for all-time possible days is 16 December 2026.
+// Globle uses the printed date. The puzzle number is that date as YYYYMMDD.
+// First listed day for all-time possible days is 26 January 2022.
+// Flagle #1 is 22 February 2022, so #1772 is 29 December 2026.
+// PaintSwirl #1 is 27 November 2026, so #33 is 29 December 2026.
 // World Warp and Blird have no shared puzzle number and file on the upload day.
 // Scorillion keeps the printed puzzle number and files on the upload day.
 
@@ -48,6 +55,22 @@ const puzzleDate = (slug, puzzleNumber) => {
   if (slug === 'songless') return addDays('2025-08-29', number - 1);
   if (slug === 'deep-sleeper') return addDays('2026-11-15', number - 1);
   if (slug === 'glyph') return addDays('2026-01-01', number - 1);
+  if (slug === 'travle') return addDays('2022-12-15', number - 1);
+  if (slug === 'flagle') return addDays('2022-02-22', number - 1);
+  if (slug === 'paint-swirl') return addDays('2026-11-27', number - 1);
+  if (slug === 'globle' || slug === 'factoroid') {
+    const text = String(number);
+    if (!/^\d{8}$/.test(text)) return null;
+    const year = Number(text.slice(0, 4));
+    const month = Number(text.slice(4, 6));
+    const day = Number(text.slice(6, 8));
+    const played = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const check = new Date(`${played}T00:00:00.000Z`);
+    if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) {
+      return null;
+    }
+    return played;
+  }
   return null;
 };
 

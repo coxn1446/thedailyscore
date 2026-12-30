@@ -178,6 +178,37 @@ describe('Notifications', () => {
     expect(await screen.findByRole('heading', { name: 'Admin desk' })).toBeInTheDocument();
   });
 
+  test('shows an admin reply and stays on Notifications', async () => {
+    const user = userEvent.setup();
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 12,
+          kind: 'bug_report_reply',
+          body: 'Size It Up is fixed.',
+          created_at: new Date().toISOString(),
+          read: true,
+          actor: { user_id: 1, handle: 'will', display_name: 'Will', portrait_url: null },
+        },
+      ],
+    });
+
+    renderNotes(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <Routes>
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/admin" element={<h1>Admin desk</h1>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/replied to your bug report/)).toBeInTheDocument();
+    expect(screen.getByText('Size It Up is fixed.')).toBeInTheDocument();
+    await user.click(screen.getByText(/replied to your bug report/));
+    expect(screen.queryByRole('heading', { name: 'Admin desk' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
+  });
+
   test('accepts a friend request before the server answers', async () => {
     const user = userEvent.setup();
     const { acceptFriend } = require('../helpers/friendHelpers');

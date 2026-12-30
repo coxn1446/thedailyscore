@@ -447,6 +447,9 @@ describe('Profile bests', () => {
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
     renderSettings();
     expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
+    const settings = screen.getByRole('dialog', { name: 'Settings' });
+    expect(settings).toHaveClass('max-h-[70dvh]', 'overflow-hidden');
+    expect(settings.querySelector('.overflow-y-auto')).toHaveClass('flex-1', 'overflow-y-auto');
     await user.click(screen.getByRole('button', { name: 'Delete Profile' }));
     expect(screen.getByRole('dialog', { name: 'Delete account' })).toHaveTextContent('permanent and cannot be reversed');
     expect(screen.getByText('The Daily Score')).toBeInTheDocument();
@@ -494,6 +497,8 @@ describe('Profile bests', () => {
     expect(screen.queryByRole('checkbox', { name: 'Monday desk' })).not.toBeInTheDocument();
     const archiveSort = screen.getByRole('navigation', { name: 'Archive sort' });
     const archiveGames = screen.getByRole('navigation', { name: 'Archive game' });
+    expect(archiveGames).toHaveClass('flex-wrap');
+    expect(archiveGames).not.toHaveClass('overflow-x-auto');
     await user.click(within(archiveSort).getByRole('button', { name: 'Oldest' }));
     expect(within(archiveSort).getByRole('button', { name: 'Oldest' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(within(archiveSort).getByRole('button', { name: 'Best' }));

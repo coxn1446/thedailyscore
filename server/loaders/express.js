@@ -9,6 +9,14 @@ const pgSession = require('connect-pg-simple')(session);
 const { getPool, isDbHealthy } = require('../db');
 const { buildSessionOptions } = require('../utils/sessionOptions');
 const { getDevelopmentClientOrigins } = require('../helpers/devClientOrigins');
+const oauthService = require('../services/oauthService');
+
+const PARTNER_CORS_PATHS = new Set([
+  '/api/oauth/token',
+  '/api/oauth/revoke',
+  '/api/oauth/profile',
+  '/api/oauth/scores',
+]);
 
 module.exports = async ({ app }) => {
   const env = process.env.NODE_ENV || 'development';
@@ -17,20 +25,31 @@ module.exports = async ({ app }) => {
   app.set('trust proxy', 1);
 
   const clientOrigin = process.env.DEFAULT_CLIENT_URL || 'http://localhost:3000';
-  app.use(
-    cors({
-      origin: isProd
-        ? clientOrigin
-        : (origin, callback) => {
-          if (!origin || origin === clientOrigin || getDevelopmentClientOrigins().includes(origin)) {
-            callback(null, true);
-            return;
-          }
-          callback(null, false);
-        },
-      credentials: true,
-    })
-  );
+  const siteCors = cors({
+    origin: isProd
+      ? clientOrigin
+      : (origin, callback) => {
+        if (!origin || origin === clientOrigin || getDevelopmentClientOrigins().includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
+    credentials: true,
+  });
+  const partnerCors = cors({
+    origin: (origin, callback) => {
+      oauthService.isAllowedPartnerOrigin(origin).then(
+        (allowed) => callback(null, allowed),
+        () => callback(null, false)
+      );
+    },
+    credentials: false,
+  });
+  app.use((req, res, next) => {
+    if (PARTNER_CORS_PATHS.has(req.path)) return partnerCors(req, res, next);
+    return siteCors(req, res, next);
+  });
 
   app.use(compression());
   app.use(express.json({ limit: '10mb' }));

@@ -1,0 +1,91 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { ScoreCard } from './ScoreFeed';
+import { fetchFeed } from '../../helpers/feedHelpers';
+import { FRIENDS_EVENT } from '../../helpers/friendHelpers';
+import { SCORE_POSTED } from '../../helpers/scoreHelpers';
+import { selectUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
+
+const JUST_PLAYED_LIMIT = 3;
+
+const JustPlayed = () => {
+  const user = useSelector(selectUser);
+  const [posts, setPosts] = useState(() => {
+    const cached = visitRead(user?.user_id, 'just-played');
+    return Array.isArray(cached?.posts) ? cached.posts.slice(0, JUST_PLAYED_LIMIT) : null;
+  });
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const cached = visitRead(user?.user_id, 'just-played');
+    if (Array.isArray(cached?.posts)) setPosts(cached.posts.slice(0, JUST_PLAYED_LIMIT));
+
+    const load = () => {
+      fetchFeed({ scope: 'global' })
+        .then((data) => {
+          const next = (Array.isArray(data?.posts) ? data.posts : []).slice(0, JUST_PLAYED_LIMIT);
+          visitWrite(user?.user_id, 'just-played', '', { posts: next });
+          if (!cancelled) {
+            setPosts(next);
+            setError('');
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setPosts((current) => current || []);
+            setError(err.message || 'Could not load the latest posts');
+          }
+        });
+    };
+    load();
+    window.addEventListener(SCORE_POSTED, load);
+    window.addEventListener(FRIENDS_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SCORE_POSTED, load);
+      window.removeEventListener(FRIENDS_EVENT, load);
+    };
+  }, [user?.user_id]);
+
+  const replace = (next) => {
+    setPosts((current) => {
+      const updated = (current || []).map((post) => (post.score_id === next.score_id ? next : post));
+      visitWrite(user?.user_id, 'just-played', '', { posts: updated });
+      return updated;
+    });
+  };
+
+  return (
+    <section aria-label="Just Played" data-testid="just-played" className="mt-space-md w-full border border-border-strong bg-background px-space-sm py-space-sm">
+      <div className="flex items-baseline justify-between gap-space-sm">
+        <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">Just Played</p>
+        <Link
+          to="/feed"
+          data-track="View All"
+          className="font-sans text-kicker uppercase tracking-kicker text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+        >
+          View All
+        </Link>
+      </div>
+      {error ? (
+        <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p>
+      ) : null}
+      {posts && !posts.length && !error ? (
+        <p className="mt-space-sm font-masthead text-headline-md text-primary">No scores yet.</p>
+      ) : null}
+      {(posts || []).map((post) => (
+        <ScoreCard
+          key={post.score_id}
+          post={post}
+          viewerId={user?.user_id}
+          onChange={replace}
+        />
+      ))}
+    </section>
+  );
+};
+
+export default JustPlayed;

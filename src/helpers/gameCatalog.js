@@ -8,7 +8,6 @@ import semantleLogo from '../assets/gamelogos/semantle.png';
 import farflungLogo from '../assets/gamelogos/farflung.png';
 import eralyLogo from '../assets/gamelogos/eraly.png';
 import fermiLogo from '../assets/gamelogos/fermi.png';
-import hivemindLogo from '../assets/gamelogos/hivemind.png';
 import noillirkLogo from '../assets/gamelogos/noillirk.png';
 import worldWarpLogo from '../assets/gamelogos/worldwarp.png';
 import medRareLogo from '../assets/gamelogos/medrare.png';
@@ -17,6 +16,9 @@ import krillionNycLogo from '../assets/gamelogos/krillion-nyc.png';
 import songlessLogo from '../assets/gamelogos/songless.png';
 import deepSleeperLogo from '../assets/gamelogos/deepsleeper.png';
 import glyphLogo from '../assets/gamelogos/glyph.png';
+import globleLogo from '../assets/gamelogos/globle.png';
+import flagleLogo from '../assets/gamelogos/flagle.png';
+import paintSwirlLogo from '../assets/gamelogos/paint-swirl.png';
 
 export const GAME_GENRES = [
   { id: 'geography', name: 'Geography' },
@@ -41,9 +43,12 @@ export const GAME_LINKS = [
   { slug: 'farflung', name: 'Farflung', mark: '📍', href: 'https://farflung.game', logo: farflungLogo, genre: 'geography' },
   { slug: 'eraly', name: 'Eraly', mark: '⏳', href: 'https://eraly.io', logo: eralyLogo, genre: 'history' },
   { slug: 'fermi', name: 'Fermi', mark: '🧮', href: 'https://fermi.gg', logo: fermiLogo, genre: 'logic' },
-  { slug: 'hivemind', name: 'Hivemind', mark: '🐝', href: 'https://playpindrop.app/hivemind', logo: hivemindLogo, genre: 'logic' },
+  { slug: 'paint-swirl', name: 'PaintSwirl', mark: '🎨', href: 'https://paintswirl.com', logo: paintSwirlLogo, genre: 'logic' },
   { slug: 'noillirk', name: 'Noillirk', mark: '🎈', href: 'https://noillirkgame.com/', logo: noillirkLogo, genre: 'trivia' },
   { slug: 'world-warp', name: 'World Warp', mark: '🗺️', href: 'https://geographido.com/world-warp', logo: worldWarpLogo, genre: 'geography' },
+  { slug: 'travle', name: 'Travle', mark: '🌍', href: 'https://travle.earth', genre: 'geography' },
+  { slug: 'globle', name: 'Globle', mark: '🌎', href: 'https://globle-game.com', logo: globleLogo, genre: 'geography' },
+  { slug: 'flagle', name: 'Flagle', mark: '🏳️', href: 'https://www.flagle.io', logo: flagleLogo, genre: 'geography' },
   { slug: 'medrare', name: 'MedRare', mark: '🩹', href: 'https://medrare.io/', logo: medRareLogo, genre: 'medical' },
   { slug: 'blird', name: 'Blird', mark: '🐦', href: 'https://app.academy.allaboutbirds.org/blird', logo: blirdLogo, genre: 'nature' },
   { slug: 'krillion-nyc', name: 'Krillion (NYC)', mark: '🗽', href: 'https://www.newyorkcillion.com/', logo: krillionNycLogo, genre: 'trivia' },

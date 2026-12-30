@@ -333,4 +333,26 @@ describe('pushService', () => {
       })
     );
   });
+
+  test('sends a request reply to Notifications', async () => {
+    query.mockImplementation(async (sql, params) => {
+      if (sql === pushQueries.listTokensForUsers) {
+        return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
+      }
+      throw new Error('unexpected sql');
+    });
+    await pushService.notifyRequestReply({
+      userId: 4,
+      actor: { display_name: 'Will', handle: 'will' },
+      kind: 'bug_report_reply',
+      body: 'Size It Up is fixed.',
+    });
+    expect(deliver).toHaveBeenCalledWith(
+      ['ada-token'],
+      expect.objectContaining({
+        body: 'Will replied to your bug report. Size It Up is fixed.',
+        data: { type: 'bug_report_reply', path: '/notifications' },
+      })
+    );
+  });
 });

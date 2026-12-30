@@ -220,6 +220,57 @@ describe('Post', () => {
     expect(screen.getByText('🦑')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bronze Podium · Krillion' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gold New High · Krillion' })).toBeInTheDocument();
+    expect(screen.getByText('355').parentElement).toHaveClass('justify-between');
+    expect(screen.getByText('400').parentElement).toHaveClass('justify-between');
+  });
+
+  test('aligns Wordle compare scores on the right', async () => {
+    const wordle = {
+      ...post,
+      snippet: '⬛⬛🟨⬛⬛\n⬛🟩⬛⬛🟨\n🟩🟩🟩🟩🟩',
+      score: null,
+      guesses: 3,
+      solved: true,
+      game: { slug: 'wordle', name: 'Wordle', rank_basis: 'guesses', guess_cap: 6 },
+    };
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url) === '/api/feed/3') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            post: wordle,
+            viewer_score: {
+              score_id: 9,
+              score: null,
+              guesses: 4,
+              solved: true,
+              snippet: '⬛⬛⬛⬛⬛\n🟩🟩🟩🟩🟩',
+              game: wordle.game,
+            },
+            day_average: {
+              score: null,
+              guesses: 4.2,
+              solved: true,
+              game: wordle.game,
+            },
+          }),
+        };
+      }
+      if (String(url).endsWith('/comments')) return { ok: true, status: 200, json: async () => ({ comments: [] }) };
+      if (String(url) === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [] }) };
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+    renderPost();
+    expect(await screen.findByText('3/6')).toBeInTheDocument();
+    expect(screen.getByText('4/6')).toBeInTheDocument();
+    expect(screen.getByText('4.2/6')).toBeInTheDocument();
+    expect(screen.getByText('3/6')).toHaveClass('text-right', 'text-headline-md');
+    expect(screen.getByText('4/6')).toHaveClass('text-right', 'text-headline-md');
+    expect(screen.getByText('4.2/6')).toHaveClass('text-right', 'text-headline-md');
+    expect(screen.getByText('3/6').parentElement).toHaveClass('justify-between');
+    expect(screen.getByText('4/6').parentElement).toHaveClass('justify-between');
+    expect(screen.getByText('4.2/6').parentElement).toHaveClass('justify-between');
   });
 
   test('edits your caption from the pencil beside Back', async () => {
