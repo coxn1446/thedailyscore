@@ -508,9 +508,12 @@ const refreshGlobalTopNotice = async () => {
 
 const withAnnouncements = (edition, announcements) => {
   const extras = announcements.filter((story) => story.id !== edition.top?.id);
+  const pinnedIds = new Set(extras.map((story) => story.id));
+  const rest = (edition.stories || []).filter((story) => !pinnedIds.has(story.id));
+  const room = Math.max(0, CAROUSEL_CAP - extras.length);
   return {
     ...edition,
-    stories: [...extras, ...edition.stories].slice(0, CAROUSEL_CAP),
+    stories: extras.length > CAROUSEL_CAP ? extras : [...extras, ...rest.slice(0, room)],
   };
 };
 
@@ -612,6 +615,7 @@ module.exports = {
   list,
   detectForScore,
   pickEdition,
+  withAnnouncements,
   headlineFor,
   maybeNotifyGlobalTop,
   refreshGlobalTopNotice,

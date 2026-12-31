@@ -76,6 +76,7 @@ const entryValue = (row) => {
     if (row.solved === false || row.solved === 'f') return missGuesses(row);
     return null;
   }
+  if (row.solved === false || row.solved === 'f') return null;
   if (row.score == null || Number.isNaN(Number(row.score))) return null;
   return Number(row.score);
 };

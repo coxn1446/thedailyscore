@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import GameLogo from '../Brand/GameLogo';
-import { CommentMark, LikeMark } from '../Brand/Marks';
+import { CommentMark, LikeMark, TikTokMark } from '../Brand/Marks';
 import wordmark from '../../assets/the-daily-score-wordmark.png';
 import { fetchNews, likeNewsStory, newsCommentHref, newsStoryKicker, newsStoryKickerClass, newsStoryPanel, unlikeNewsStory } from '../../helpers/newsHelpers';
 import { likeScore, unlikeScore } from '../../helpers/feedHelpers';
@@ -17,10 +17,19 @@ import YouVsUsual from './YouVsUsual';
 import JustPlayed from './JustPlayed';
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
+const PINNED_KINDS = new Set(['new_game', 'tiktok', 'product_update']);
+
+const homeStories = (edition) => {
+  const listed = Array.isArray(edition?.stories) ? edition.stories : [];
+  const pinned = listed.filter((story) => PINNED_KINDS.has(story.kind));
+  const rest = listed.filter((story) => !PINNED_KINDS.has(story.kind));
+  return [...pinned, ...rest].slice(0, Math.max(8, pinned.length));
+};
 
 const storyHref = (story) => {
   if (typeof story?.href === 'string' && story.href.trim()) return story.href.trim();
   if (story?.score_id) return `/post/${story.score_id}`;
+  if (story?.id) return `/news/${encodeURIComponent(story.id)}`;
   return '/';
 };
 
@@ -57,6 +66,9 @@ const isBreaking = (createdAt) => {
 
 const StoryMark = ({ story, className = 'h-6 w-auto' }) => {
   if (story?.game?.slug) return <GameLogo slug={story.game.slug} className={className} />;
+  if (story?.kind === 'tiktok') {
+    return <TikTokMark className={className.includes('h-8') ? 'h-8 w-8 shrink-0' : 'h-6 w-6 shrink-0'} />;
+  }
   return (
     <span className="wordmark-plate shrink-0 px-space-xs py-space-xs">
       <img src={wordmark} alt="" className={`object-contain ${className}`} />
@@ -278,7 +290,7 @@ const NewsStatus = ({ edition, error, stories }) => (
 
 const NewsDesk = ({ scope = 'global' }) => {
   const { user, edition, error, patchStory } = useNewsEdition(scope);
-  const stories = Array.isArray(edition?.stories) ? edition.stories.slice(0, 8) : [];
+  const stories = homeStories(edition);
 
   return (
     <section aria-label="News" data-testid="news-desk" className="w-full pt-space-lg">
@@ -303,7 +315,7 @@ const NewsDesk = ({ scope = 'global' }) => {
 export const HomeFold = ({ scope = 'global', games = null }) => {
   const desktop = useDesktop();
   const { user, edition, error, patchStory } = useNewsEdition(scope);
-  const stories = Array.isArray(edition?.stories) ? edition.stories.slice(0, 8) : [];
+  const stories = homeStories(edition);
   const viewerId = user?.user_id;
 
   if (!desktop) {
@@ -369,6 +381,12 @@ export const HomeFold = ({ scope = 'global', games = null }) => {
           viewerId={viewerId}
           onChange={patchStory}
           testId="news-below-streaks"
+        />
+        <StoryStack
+          stories={stories.slice(8)}
+          viewerId={viewerId}
+          onChange={patchStory}
+          testId="news-pinned-overflow"
         />
         <JustPlayed scope={scope} />
       </div>

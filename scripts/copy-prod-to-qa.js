@@ -48,6 +48,12 @@ const TABLES = [
   'oauth_authorization_codes',
   'oauth_tokens',
   'tiktok_posts',
+  'product_updates',
+  'news_stories',
+  'news_likes',
+  'news_comments',
+  'news_comment_likes',
+  'news_top_notices',
 ];
 
 const TRUNCATE = [
@@ -72,6 +78,8 @@ const SERIALS = [
   ['developer_support_messages', 'message_id'],
   ['oauth_grants', 'grant_id'],
   ['device_tokens', 'device_token_id'],
+  ['product_updates', 'update_id'],
+  ['news_comments', 'comment_id'],
 ];
 
 const config = {
@@ -97,14 +105,15 @@ const tableExists = async (client, schema, table) => {
   return present.rowCount > 0;
 };
 
-const jsonColumns = async (client, schema, table) => {
-  const types = await client.query(
+const tableColumns = async (client, schema, table) => {
+  const columns = await client.query(
     `SELECT column_name
      FROM information_schema.columns
-     WHERE table_schema = $1 AND table_name = $2 AND data_type IN ('json', 'jsonb')`,
+     WHERE table_schema = $1 AND table_name = $2
+     ORDER BY ordinal_position`,
     [schema, table]
   );
-  return new Set(types.rows.map((row) => row.column_name));
+  return columns.rows.map((row) => row.column_name);
 };
 
 const resetSerial = async (client, table, column) => {
@@ -129,25 +138,18 @@ const copyTable = async (client, table) => {
     console.log(`  ${table}: skipped (not on qa)`);
     return 0;
   }
-  const selected = await client.query(`SELECT * FROM prod.${quoteIdent(table)}`);
-  if (!selected.rows.length) {
-    console.log(`  ${table}: 0`);
+  const qaColumns = new Set(await tableColumns(client, 'qa', table));
+  const columns = (await tableColumns(client, 'prod', table)).filter((column) => qaColumns.has(column));
+  if (!columns.length) {
+    console.log(`  ${table}: skipped (no shared columns)`);
     return 0;
   }
-  const columns = Object.keys(selected.rows[0]);
-  const json = await jsonColumns(client, 'prod', table);
   const colSql = columns.map(quoteIdent).join(', ');
-  const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
-  const insert = `INSERT INTO qa.${quoteIdent(table)} (${colSql}) VALUES (${placeholders})`;
-  for (const row of selected.rows) {
-    await client.query(insert, columns.map((column) => {
-      const value = row[column];
-      if (json.has(column) && value != null && typeof value === 'object') return JSON.stringify(value);
-      return value;
-    }));
-  }
-  console.log(`  ${table}: ${selected.rows.length}`);
-  return selected.rows.length;
+  const inserted = await client.query(
+    `INSERT INTO qa.${quoteIdent(table)} (${colSql}) SELECT ${colSql} FROM prod.${quoteIdent(table)}`
+  );
+  console.log(`  ${table}: ${inserted.rowCount}`);
+  return inserted.rowCount;
 };
 
 const main = async () => {
@@ -159,12 +161,24 @@ const main = async () => {
       if (await tableExists(client, 'qa', table)) truncate.push(`qa.${quoteIdent(table)}`);
     }
     await client.query('BEGIN');
+    await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     if (truncate.length) {
       await client.query(`TRUNCATE TABLE ${truncate.join(', ')} RESTART IDENTITY CASCADE`);
     }
     console.log('Copying prod → qa');
     for (const table of TABLES) {
       await copyTable(client, table);
+    }
+    const qaHasGameCreatedAt = await client.query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'qa' AND table_name = 'games' AND column_name = 'created_at'`
+    );
+    const prodHasGameCreatedAt = await client.query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'prod' AND table_name = 'games' AND column_name = 'created_at'`
+    );
+    if (qaHasGameCreatedAt.rowCount && !prodHasGameCreatedAt.rowCount) {
+      await client.query(`UPDATE qa.games SET created_at = TIMESTAMPTZ '2020-01-01 00:00:00+00'`);
     }
     for (const [table, column] of SERIALS) {
       await resetSerial(client, table, column);

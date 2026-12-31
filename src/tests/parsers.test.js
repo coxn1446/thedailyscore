@@ -392,6 +392,16 @@ describe('score parsers', () => {
     expect(multiline.snippet).toBe('🟩🟧✅');
     expect(parsePaste('#travle #1470 +3 (2 away)\n🟩🟩\nhttps://travle.earth', { now })).toBeNull();
     expect(parsePaste('#travle_challenge #12 +1 🟩✅ https://travle.earth/challenge', { now })).toBeNull();
+    const missed = parsePaste('#travle #1478 (2 away)\n🟥🟧🟧🟧🟩🟧🟧\nhttps://travle.earth', { now });
+    expect(missed).toMatchObject({
+      slug: 'travle',
+      puzzle_number: 1478,
+      score: null,
+      guesses: null,
+      solved: false,
+    });
+    expect(missed.snippet).toBe('🟥🟧🟧🟧🟩🟧🟧');
+    expect(puzzleDate('travle', 1478)).toBe('2026-12-31');
   });
 
   test('reads a Noillirk daily climb and keeps the altitude', () => {

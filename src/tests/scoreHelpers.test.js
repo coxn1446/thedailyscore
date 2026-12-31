@@ -53,6 +53,7 @@ describe('scoreHelpers', () => {
     expect(formatResult({ game: { rank_basis: 'score' }, score: 355, guesses: null, solved: true })).toBe('355');
     expect(formatResult({ game: { slug: 'noillirk', rank_basis: 'score' }, score: 1922, solved: true })).toBe('1922m');
     expect(formatResult({ game: { slug: 'travle', rank_basis: 'score' }, score: 0, solved: true })).toBe('+0');
+    expect(formatResult({ game: { slug: 'travle', rank_basis: 'score' }, score: null, solved: false })).toBe('X');
     expect(formatScore(27.6)).toBe('27.6');
     expect(formatScore(1.94)).toBe('1.94');
     expect(formatScore('1.90')).toBe('1.9');

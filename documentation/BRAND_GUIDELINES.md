@@ -42,7 +42,7 @@ Night mode uses the same tokens. `html.night` swaps the values below. Carmine is
 
 Carmine is for kickers, the active desk, the live dateline, and the hover state of a primary button. It does not fill large surfaces. Metal trophy borders are for New High and Podium seals only.
 
-News Top Story and Regular Story panels sit on paper with a thick border in one documented color per catalog game, taken from that game’s mark:
+News Top Story and Regular Story panels sit on paper with a 1px border, the same thickness as the other component borders, in one documented color per catalog game, taken from that game’s mark:
 
 | Game | Token | Value |
 | --- | --- | --- |

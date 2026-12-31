@@ -2,6 +2,7 @@ const { isDbHealthy, query } = require('../db');
 const newsStoryQueries = require('../queries/newsStoryQueries');
 const newsQueries = require('../queries/newsQueries');
 const feedService = require('./feedService');
+const productUpdateService = require('./productUpdateService');
 const pushService = require('./pushService');
 const notificationService = require('./notificationService');
 
@@ -65,6 +66,8 @@ const presentStory = (row, extras = {}) => ({
   like_count: Number(extras.like_count) || 0,
   comment_count: Number(extras.comment_count) || 0,
   liked: flagged(extras.liked),
+  game: extras.game || null,
+  body: extras.body || '',
 });
 
 const rememberStory = async (story) => {
@@ -123,19 +126,28 @@ const requireNewsStory = async (storyKey) => {
 const get = async (viewerId, rawKey) => {
   requireDb();
   const storyKey = storyKeyOf(rawKey);
-  const row = await requireNewsStory(storyKey);
+  let row = await one(newsStoryQueries.findStory, [storyKey]);
+  const update = storyKey.startsWith('update:') ? await productUpdateService.storyForKey(storyKey) : null;
+  if (!row && update) {
+    await rememberStory(update);
+    row = await one(newsStoryQueries.findStory, [storyKey]);
+  }
+  if (!row) httpError(404, 'Story not found');
   if (row.score_id) {
     const post = await feedService.get(viewerId, Number(row.score_id));
     return { story: presentStory(row, post.post || {}), post: post.post || null };
   }
   const counts = await one(newsStoryQueries.countLikes, [storyKey, viewerId || 0]);
   const comments = await query(newsStoryQueries.listComments, [storyKey, viewerId || 0]);
+  const story = presentStory(row, {
+    like_count: counts?.like_count,
+    comment_count: comments.rows.length,
+    liked: counts?.liked,
+    game: update?.game || null,
+    body: update?.body || '',
+  });
   return {
-    story: presentStory(row, {
-      like_count: counts?.like_count,
-      comment_count: comments.rows.length,
-      liked: counts?.liked,
-    }),
+    story: update ? { ...story, kind: update.kind, headline: update.headline, href: update.href } : story,
     comments: comments.rows.map(presentComment),
   };
 };
@@ -210,6 +222,15 @@ const removeComment = async (userId, commentId) => {
   return { success: true };
 };
 
+const updateNotes = async (user, rawKey, body) => {
+  requireDb();
+  if (user?.is_admin !== true) httpError(403, 'Not an admin');
+  const storyKey = storyKeyOf(rawKey);
+  const update = await productUpdateService.updateNotes(storyKey, body);
+  await rememberStory(update);
+  return get(user.user_id, storyKey);
+};
+
 const notifyAuthor = async () => {
   // Stories without a score have no author to notify.
 };
@@ -223,6 +244,7 @@ module.exports = {
   addComment,
   setCommentLike,
   removeComment,
+  updateNotes,
   notifyAuthor,
   storyKeyOf,
 };

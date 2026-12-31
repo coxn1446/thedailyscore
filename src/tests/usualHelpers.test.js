@@ -53,6 +53,15 @@ describe('usualHelpers', () => {
     ])).toBe('Better than usual in all three.');
     expect(usualDeck([{ outcome: 'better' }])).toBe('Better than usual.');
     expect(usualDeck([{ outcome: 'worse' }])).toBe('Worse than usual.');
+    expect(usualMark({ slug: 'travle', rank_basis: 'score', score: null, solved: false })).toBe('X');
+    expect(usualCaption({
+      slug: 'travle',
+      name: 'Travle',
+      rank_basis: 'score',
+      outcome: 'worse',
+      usual: 1.5,
+      solved: false,
+    })).toBe("Your usual is 1.5. That's a miss.");
   });
 
   test('builds a guest usual from scores on this device', () => {

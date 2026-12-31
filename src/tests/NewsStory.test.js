@@ -141,6 +141,125 @@ describe('NewsStory', () => {
     expect(screen.queryByText('CineNerdle')).not.toBeInTheDocument();
   });
 
+  test('lists release notes on a Daily Score Update', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        story: {
+          id: 'update:1',
+          kind: 'product_update',
+          headline: 'Daily Score Update: December 31, 2026',
+          body: 'Ship CineNerdle\nKeep headlines to three lines',
+          like_count: 0,
+          liked: false,
+          comment_count: 0,
+          game: null,
+        },
+        comments: [],
+      }),
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: {
+        auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/news/update%3A1']}>
+          <Routes>
+            <Route path="/news/:storyKey" element={<NewsStory />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByRole('heading', { name: 'Daily Score Update: December 31, 2026' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Release Notes' })).toBeInTheDocument();
+    expect(screen.getByRole('list')).toHaveTextContent('Ship CineNerdle');
+    expect(screen.getByText('Keep headlines to three lines')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit release notes' })).not.toBeInTheDocument();
+  });
+
+  test('lets an admin edit release notes', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      const path = String(url);
+      if (path === '/api/news/update%3A1' && (!options.method || options.method === 'GET')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            story: {
+              id: 'update:1',
+              kind: 'product_update',
+              headline: 'Daily Score Update: December 31, 2026',
+              body: 'Ship CineNerdle\nKeep headlines to three lines',
+              like_count: 0,
+              liked: false,
+              comment_count: 0,
+              game: null,
+            },
+            comments: [],
+          }),
+        };
+      }
+      if (path === '/api/news/update%3A1/notes' && options.method === 'PATCH') {
+        const body = JSON.parse(options.body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            story: {
+              id: 'update:1',
+              kind: 'product_update',
+              headline: 'Daily Score Update: December 31, 2026',
+              body: body.body,
+              like_count: 0,
+              liked: false,
+              comment_count: 0,
+              game: null,
+            },
+            comments: [],
+          }),
+        };
+      }
+      return { ok: false, status: 500, json: async () => ({ error: 'Request failed' }) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: {
+        auth: { user: { user_id: 1, handle: 'will', is_admin: true }, isAuthenticated: true, isLoading: false },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/news/update%3A1']}>
+          <Routes>
+            <Route path="/news/:storyKey" element={<NewsStory />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByRole('button', { name: 'Edit release notes' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit release notes' }));
+    expect(screen.getByRole('button', { name: 'Header' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bold' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Release Notes' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Ship CineNerdle')).toBeInTheDocument();
+    const patched = global.fetch.mock.calls.find((call) => String(call[0]).endsWith('/notes') && call[1]?.method === 'PATCH');
+    expect(JSON.parse(JSON.parse(patched[1].body).body)).toEqual([
+      {
+        type: 'bulleted-list',
+        children: [
+          { type: 'list-item', children: [{ text: 'Ship CineNerdle' }] },
+          { type: 'list-item', children: [{ text: 'Keep headlines to three lines' }] },
+        ],
+      },
+    ]);
+  });
+
   test('shows a missing story', async () => {
     global.fetch.mockResolvedValue({
       ok: false,

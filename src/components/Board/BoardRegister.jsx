@@ -68,6 +68,7 @@ const shownScore = (value, slug) => (slug === 'fermi' ? (formatScore(value) || '
 
 const scoreLabel = (entry, board) => {
   if (board?.rank_basis === 'guesses') return formatGuesses(entry.guesses, entry.solved, board.guess_cap);
+  if (board?.slug === 'travle' && entry.solved === false) return 'X';
   return shownScore(entry.score, board?.slug);
 };
 

@@ -72,11 +72,14 @@ const enabledScores = () => {
   });
 };
 
+const LOWER_SCORE = new Set(['fermi', 'travle', 'cinenerdle', 'songless']);
+
 const directionOf = (game, row) => {
   const basis = game?.rank_basis || row?.game?.rank_basis;
   if (basis === 'guesses') return 'lower';
   if (game?.sort_direction === 'lower' || row?.game?.sort_direction === 'lower') return 'lower';
-  if (game?.slug === 'fermi' || row?.game?.slug === 'fermi') return 'lower';
+  const slug = game?.slug || row?.game?.slug || row?.slug;
+  if (LOWER_SCORE.has(slug)) return 'lower';
   return 'higher';
 };
 
@@ -90,6 +93,7 @@ const dailyValue = (entry, basis) => {
     if (entry.guesses == null || Number.isNaN(Number(entry.guesses))) return null;
     return Number(entry.guesses);
   }
+  if (entry.solved === false) return Number.POSITIVE_INFINITY;
   if (entry.score == null || Number.isNaN(Number(entry.score))) return null;
   return Number(entry.score);
 };
@@ -357,7 +361,7 @@ export const mergeGuestIntoBoard = (payload, now = new Date(), category = 'all')
       const stub = mergeBoardGame({
         slug: row.slug,
         rank_basis: row.rank_basis,
-        sort_direction: row.sort_direction,
+        sort_direction: row.sort_direction || (LOWER_SCORE.has(row.slug) ? 'lower' : 'higher'),
         daily_entries: [],
         weekly_leaderboard: [],
         all_time_leaderboard: [],
@@ -486,7 +490,7 @@ const mergeGlanceRow = (row, scores, today) => {
     slug: row.slug,
     rank_basis: row.rank_basis,
     guess_cap: row.guess_cap,
-    sort_direction: row.sort_direction,
+    sort_direction: row.sort_direction || (LOWER_SCORE.has(row.slug) ? 'lower' : 'higher'),
   };
   const rowsFor = (category) => (
     row.slug === 'songless' ? projectSongless(matched, category) : matched

@@ -9,6 +9,7 @@ jest.mock('../../server/services/newsStoryService', () => ({
   addComment: jest.fn(),
   setCommentLike: jest.fn(),
   removeComment: jest.fn(),
+  updateNotes: jest.fn(),
 }));
 
 const newsService = require('../../server/services/newsService');
@@ -110,5 +111,28 @@ describe('news routes', () => {
     const removed = await invoke('DELETE', '/comments/9', { authenticated: true });
     expect(removed.status).toBe(200);
     expect(newsStoryService.removeComment).toHaveBeenCalledWith(4, 9);
+  });
+
+  test('lets an admin save release notes and rejects guests', async () => {
+    newsStoryService.updateNotes.mockResolvedValue({
+      story: { id: 'update:1', body: 'CineNerdle is on the desk' },
+      comments: [],
+    });
+
+    const guest = await invoke('PATCH', '/update%3A1/notes', { body: { body: 'CineNerdle is on the desk' } });
+    expect(guest.status).toBe(401);
+    expect(newsStoryService.updateNotes).not.toHaveBeenCalled();
+
+    const saved = await invoke('PATCH', '/update%3A1/notes', {
+      authenticated: true,
+      user: { user_id: 1, is_admin: true },
+      body: { body: 'CineNerdle is on the desk' },
+    });
+    expect(saved.status).toBe(200);
+    expect(newsStoryService.updateNotes).toHaveBeenCalledWith(
+      { user_id: 1, is_admin: true },
+      'update:1',
+      'CineNerdle is on the desk'
+    );
   });
 });

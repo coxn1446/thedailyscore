@@ -4,10 +4,12 @@ import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import BackBar from '../components/Nav/BackBar';
 import { MastheadSlot } from '../components/Layout/MastheadSlot';
-import { LikeMark } from '../components/Brand/Marks';
+import { LikeMark, PencilMark } from '../components/Brand/Marks';
 import { Portrait } from '../components/Home/ScoreFeed';
-import { inkButtonClass } from '../components/Auth/AuthPageLayout';
-import { newsStoryKicker, newsStoryKickerClass, newsStoryPanel } from '../helpers/newsHelpers';
+import { inkButtonClass, ruleButtonClass } from '../components/Auth/AuthPageLayout';
+import { KeyboardClearance } from '../components/Keyboard/KeyboardClearance';
+import { ReleaseNotesEditor, ReleaseNotesView } from '../components/Home/ReleaseNotes';
+import { newsStoryKicker, newsStoryKickerClass, newsStoryPanel, parseReleaseNotes, releaseNotesHaveText, saveNewsReleaseNotes, serializeReleaseNotes } from '../helpers/newsHelpers';
 import {
   deleteNewsComment,
   fetchNewsStory,
@@ -31,12 +33,16 @@ const NewsStory = () => {
   const [comments, setComments] = useState(() => cached?.comments || []);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesValue, setNotesValue] = useState([]);
+  const [savingNotes, setSavingNotes] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const stored = visitRead(user?.user_id, 'news-story', String(storyKey));
     setStory(stored?.story || null);
     setComments(stored?.comments || []);
+    setEditingNotes(false);
     setError('');
     fetchNewsStory(storyKey)
       .then((data) => {
@@ -116,6 +122,32 @@ const NewsStory = () => {
     }
   };
 
+  const startNotesEdit = () => {
+    setNotesValue(parseReleaseNotes(story.body));
+    setEditingNotes(true);
+  };
+
+  const saveNotes = async (event) => {
+    event.preventDefault();
+    const body = serializeReleaseNotes(notesValue);
+    if (!releaseNotesHaveText(notesValue) || savingNotes) return;
+    setSavingNotes(true);
+    try {
+      const saved = await saveNewsReleaseNotes(storyKey, body);
+      const nextStory = saved.story || { ...story, body };
+      setStory(nextStory);
+      visitWrite(user?.user_id, 'news-story', String(storyKey), {
+        story: nextStory,
+        comments: saved.comments || comments,
+      });
+      setEditingNotes(false);
+    } catch (err) {
+      toast.error(err.message || 'Could not save release notes');
+    } finally {
+      setSavingNotes(false);
+    }
+  };
+
   const remove = async (commentId) => {
     const previous = comments;
     setComments(previous.filter((comment) => comment.comment_id !== commentId));
@@ -140,6 +172,41 @@ const NewsStory = () => {
               </p>
               <h1 className="mt-space-sm font-masthead text-headline-md text-balance">{story.headline}</h1>
             </article>
+            {story.kind === 'product_update' ? (
+              <div className="mt-space-lg">
+                <div className="flex items-center justify-between gap-space-md border-b-2 border-primary pb-space-xs">
+                  <h2 className="font-masthead text-headline-md text-primary">Release Notes</h2>
+                  {user?.is_admin && !editingNotes ? (
+                    <button
+                      type="button"
+                      aria-label="Edit release notes"
+                      onClick={startNotesEdit}
+                      className="inline-flex shrink-0 items-center gap-space-xs py-space-sm font-sans text-body-md text-primary hover:text-secondary"
+                    >
+                      <PencilMark />
+                      Edit
+                    </button>
+                  ) : null}
+                </div>
+                {editingNotes ? (
+                  <KeyboardClearance className="mt-space-md">
+                    <form onSubmit={saveNotes}>
+                      <ReleaseNotesEditor
+                        key={story.id}
+                        initialValue={notesValue}
+                        onChange={setNotesValue}
+                      />
+                      <div className="mt-space-sm flex gap-space-sm">
+                        <button type="submit" disabled={savingNotes || !releaseNotesHaveText(notesValue)} className={inkButtonClass}>Save</button>
+                        <button type="button" onClick={() => setEditingNotes(false)} className={ruleButtonClass}>Cancel</button>
+                      </div>
+                    </form>
+                  </KeyboardClearance>
+                ) : (
+                  <ReleaseNotesView body={story.body} />
+                )}
+              </div>
+            ) : null}
             <div className="mt-space-sm flex items-center gap-space-md">
               <button
                 type="button"

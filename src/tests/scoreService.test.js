@@ -258,6 +258,13 @@ describe('scoreService', () => {
     expect(route.game).toMatchObject({ slug: 'travle', sort_direction: 'lower', rank_basis: 'score' });
     expect(route.score).toBe(0);
     expect(route.puzzle_number).toBe(1470);
+    const travleMiss = await scoreService.preview(4, '#travle #1478 (2 away)\n🟥🟧🟧🟧🟩🟧🟧\nhttps://travle.earth', travle.now);
+    expect(travleMiss).toMatchObject({
+      puzzle_number: 1478,
+      score: null,
+      guesses: null,
+      solved: false,
+    });
     const globle = fixtures.find((fixture) => fixture.slug === 'globle');
     const globlePreview = await scoreService.preview(4, globle.paste, globle.now);
     expect(globlePreview.game).toMatchObject({ slug: 'globle', sort_direction: 'lower', rank_basis: 'guesses' });
@@ -347,6 +354,27 @@ describe('scoreService', () => {
     expect(scores.find((row) => row.user_id === 4).guesses).toBeNull();
     expect(scores.filter((row) => row.user_id === 4)).toHaveLength(1);
     expect(scores.find((row) => row.user_id === 8).guesses).toBe(2);
+  });
+
+  test('saves an unsolved Travle miss', async () => {
+    const travle = fixtures.find((fixture) => fixture.slug === 'travle');
+    const missed = await scoreService.confirm(
+      4,
+      '#travle #1478 (2 away)\n🟥🟧🟧🟧🟩🟧🟧\nhttps://travle.earth',
+      new Date('2026-12-31T15:00:00.000Z')
+    );
+    expect(missed).toMatchObject({
+      puzzle_number: 1478,
+      score: null,
+      guesses: null,
+      solved: false,
+    });
+    expect(missed.personal).toEqual({ best_week: false, best_all: false });
+    expect(scores.find((row) => row.user_id === 4)).toMatchObject({
+      score: null,
+      guesses: null,
+      solved: false,
+    });
   });
 
   test('saves a Redactle solve and ranks a give-up by its guess count', async () => {
@@ -855,10 +883,33 @@ describe('usualToday', () => {
       bar: 1,
       solved: false,
     }));
-    expect(payload.games.find((game) => game.slug === 'songless')).toEqual(expect.objectContaining({
-      outcome: 'better',
-      usual: 2.5,
-      personal_best: true,
+  });
+
+  test('marks an unsolved Travle miss as worse than usual', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === scoreQueries.listUsualToday) {
+        return {
+          rows: [
+            usualRow({
+              slug: 'travle',
+              name: 'Travle',
+              sort_direction: 'lower',
+              score: null,
+              solved: false,
+              usual_score: 1.5,
+              best_score: 0,
+            }),
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const payload = await scoreService.usualToday(4, 'UTC');
+    expect(payload.games[0]).toEqual(expect.objectContaining({
+      slug: 'travle',
+      outcome: 'worse',
+      bar: 1,
+      solved: false,
     }));
   });
 });

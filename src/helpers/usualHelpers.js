@@ -86,9 +86,9 @@ export const presentUsualRow = (row) => {
     personalBest = false;
     bar = 0;
     delta = null;
-    if (!first && today != null) {
-      delta = round1(Math.abs(today - usual));
-      if (!solved && basis === 'guesses') {
+    if (!first && (today != null || (!solved && (basis === 'guesses' || slug === 'travle')))) {
+      delta = today == null ? null : round1(Math.abs(today - usual));
+      if (!solved && (basis === 'guesses' || slug === 'travle')) {
         outcome = 'worse';
         bar = 1;
       } else if (today === usual) {
@@ -150,6 +150,7 @@ export const usualCaption = (row) => {
   if (row.outcome === 'first' || row.usual == null) return `First ${row.name}.`;
   const unit = row.rank_basis === 'guesses' ? ' guesses' : '';
   const usualLine = `Your usual is ${place(row.usual)}${unit}.`;
+  if (row.solved === false && row.slug === 'travle') return `${usualLine} That's a miss.`;
   if (row.personal_best) return `${usualLine} Best you've ever done.`;
   if (row.outcome === 'even') return `${usualLine} That's your usual.`;
   const better = row.outcome === 'better';
@@ -193,6 +194,7 @@ const priorValues = (rows, game) => {
       .filter((value) => Number.isFinite(value));
   }
   return rows.flatMap((row) => {
+    if (row.solved === false) return [];
     if (game.slug === 'songless') {
       const values = songlessValues(row);
       if (values.length) return values;

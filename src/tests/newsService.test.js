@@ -330,6 +330,36 @@ describe('newsService', () => {
     ]);
   });
 
+  test('files a dated Daily Score Update that opens the story page', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === newsQueries.findScope) return { rows: [{ feed_scope: 'everyone' }] };
+      if (sql === newsQueries.listFiledToday) return { rows: [] };
+      if (sql === newsQueries.listGamesAddedToday) return { rows: [] };
+      if (sql === tiktokQueries.listPostedToday) return { rows: [] };
+      if (sql === productUpdateQueries.listRecent) {
+        return {
+          rows: [{
+            update_id: 1,
+            headline: 'Ship CineNerdle',
+            body: 'Ship CineNerdle\nKeep headlines to three lines',
+            posted_at: '2026-12-31T17:47:00.000Z',
+          }],
+        };
+      }
+      const extra = extraNewsSql(sql);
+      if (extra) return extra;
+      throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
+    });
+
+    const payload = await newsService.list({ user_id: 4, timezone: 'UTC' }, { scope: 'global' });
+    expect(payload.stories[0]).toEqual(expect.objectContaining({
+      kind: 'product_update',
+      headline: 'Daily Score Update: December 31, 2026',
+      href: '/news/update%3A1',
+      body: 'Ship CineNerdle\nKeep headlines to three lines',
+    }));
+  });
+
   test('keeps site announcements on Friends news', async () => {
     query.mockImplementation(async (sql) => {
       if (sql === newsQueries.listFiledToday) return { rows: [] };
@@ -472,6 +502,33 @@ describe('newsService', () => {
     expect(tiktokQueries.listPostedToday).toMatch(/INTERVAL '24 hours'/);
     expect(newsQueries.listGamesAddedToday).toMatch(/INTERVAL '24 hours'/);
     expect(productUpdateQueries.listRecent).toMatch(/INTERVAL '24 hours'/);
+  });
+
+  test('keeps site announcements on Home when other news fills the carousel', () => {
+    const edition = newsService.withAnnouncements(
+      {
+        top: null,
+        stories: Array.from({ length: 8 }, (_, index) => ({
+          id: `${index}:week_best`,
+          kind: 'week_best',
+        })),
+      },
+      [
+        { id: 'tiktok:1', kind: 'tiktok' },
+        { id: 'game:cinenerdle', kind: 'new_game' },
+        { id: 'update:1', kind: 'product_update' },
+      ]
+    );
+    expect(edition.stories.map((story) => story.id)).toEqual([
+      'tiktok:1',
+      'game:cinenerdle',
+      'update:1',
+      '0:week_best',
+      '1:week_best',
+      '2:week_best',
+      '3:week_best',
+      '4:week_best',
+    ]);
   });
 
   test('requires a session for friends scope', async () => {

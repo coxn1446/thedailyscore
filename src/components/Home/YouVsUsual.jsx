@@ -21,34 +21,6 @@ const applyGames = (games, enabled) => {
     .sort((a, b) => (order.get(a.slug) ?? order.size) - (order.get(b.slug) ?? order.size));
 };
 
-const GAME_FILL = {
-  'map-tap': 'fill-game-map-tap',
-  krillion: 'fill-game-krillion',
-  'size-it-up': 'fill-game-size-it-up',
-  wordle: 'fill-game-wordle',
-  redactle: 'fill-game-redactle',
-  'time-guesser': 'fill-game-time-guesser',
-  semantle: 'fill-game-semantle',
-  farflung: 'fill-game-farflung',
-  eraly: 'fill-game-eraly',
-  fermi: 'fill-game-fermi',
-  noillirk: 'fill-game-noillirk',
-  'world-warp': 'fill-game-world-warp',
-  travle: 'fill-game-travle',
-  medrare: 'fill-game-medrare',
-  blird: 'fill-game-blird',
-  'krillion-nyc': 'fill-game-krillion-nyc',
-  songless: 'fill-game-songless',
-  'closest-to-the-pin': 'fill-game-closest-to-the-pin',
-  scorillion: 'fill-game-scorillion',
-  'deep-sleeper': 'fill-game-deep-sleeper',
-  glyph: 'fill-game-glyph',
-  globle: 'fill-game-globle',
-  flagle: 'fill-game-flagle',
-  'paint-swirl': 'fill-game-paint-swirl',
-  cinenerdle: 'fill-game-cinenerdle',
-};
-
 const UsualBar = ({ row }) => {
   if (row.outcome === 'first') return null;
   const fill = Math.max(0, Math.min(1, Number(row.bar) || 0)) * 50;
@@ -56,7 +28,7 @@ const UsualBar = ({ row }) => {
     <svg viewBox="0 0 100 8" preserveAspectRatio="none" className="mt-space-sm h-2 w-full" aria-hidden="true">
       <rect x="0" y="0" width="100" height="8" className="fill-module" />
       {row.outcome === 'better' ? (
-        <rect x="50" y="0" width={fill} height="8" className={GAME_FILL[row.slug] || 'fill-game-wordle'} />
+        <rect x="50" y="0" width={fill} height="8" className="fill-game-wordle" />
       ) : null}
       {row.outcome === 'worse' ? (
         <rect x={50 - fill} y="0" width={fill} height="8" className="fill-secondary" />

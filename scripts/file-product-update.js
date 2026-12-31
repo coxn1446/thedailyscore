@@ -22,12 +22,6 @@ const request = async (path, options = {}) => {
   return data;
 };
 
-const headlineFor = (subjects) => {
-  if (subjects.length === 1) return subjects[0].slice(0, 280);
-  const joined = subjects.join('; ');
-  return joined.length <= 280 ? joined : `${subjects[0].slice(0, 240)} and more`;
-};
-
 const main = async () => {
   if (!secret && process.env.NODE_ENV !== 'development') {
     throw new Error('CRON_SECRET is required to file a product update');
@@ -45,7 +39,6 @@ const main = async () => {
   const story = await request('/api/internal/product-update', {
     method: 'POST',
     body: JSON.stringify({
-      headline: headlineFor(subjects),
       body: subjects.join('\n'),
       git_from: from || null,
       git_to: head,

@@ -66,7 +66,8 @@ describe('NewsDesk', () => {
   test('shows the top story and a smaller carousel of regular stories', async () => {
     renderNews();
     expect(await screen.findByTestId('news-top')).toHaveTextContent('Ada just broke their all-time Krillion record');
-    expect(screen.getByTestId('news-top').parentElement).toHaveClass('border-game-krillion', 'border-4');
+    expect(screen.getByTestId('news-top').parentElement).toHaveClass('border-game-krillion', 'border');
+    expect(screen.getByTestId('news-top').parentElement).not.toHaveClass('border-4');
     expect(screen.queryByRole('heading', { name: 'News' })).not.toBeInTheDocument();
     expect(screen.getByTestId('news-top').querySelector('img')).toHaveClass('h-16', 'w-16');
     expect(screen.getByTestId('news-carousel').firstElementChild).toHaveClass('h-48');
@@ -80,7 +81,8 @@ describe('NewsDesk', () => {
     expect(screen.getByText('Cam played Map Tap 7 days in a row')).toBeInTheDocument();
     expect(screen.getByText('Dee filed 5 games today')).toBeInTheDocument();
     expect(screen.getByText('The Daily Score')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Dee filed 5 games today/ }).parentElement).toHaveClass('border-primary', 'border-4');
+    expect(screen.getByRole('link', { name: /Dee filed 5 games today/ }).parentElement).toHaveClass('border-primary', 'border');
+    expect(screen.getByRole('link', { name: /Dee filed 5 games today/ }).parentElement).not.toHaveClass('border-4');
     expect(screen.getByTestId('news-carousel').querySelectorAll('img').length).toBe(3);
     expect(screen.getByRole('link', { name: /Ada just broke their all-time Krillion record/ })).toHaveAttribute('href', '/post/11');
     expect(screen.getAllByRole('button', { name: /Like/ }).length).toBeGreaterThan(0);
@@ -164,5 +166,33 @@ describe('NewsDesk', () => {
       'https://www.tiktok.com/@thedailyscore.site/video/1'
     );
     expect(screen.getByRole('link', { name: /Today on the desk/ })).toHaveAttribute('target', '_blank');
+    const tiktokCard = screen.getByRole('link', { name: /Today on the desk/ });
+    expect(tiktokCard.querySelector('svg')).toBeInTheDocument();
+    expect(tiktokCard.querySelector('img')).not.toBeInTheDocument();
+  });
+
+  test('opens a Daily Score Update on its story page', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        scope: 'everyone',
+        top: null,
+        stories: [
+          {
+            id: 'update:1',
+            kind: 'product_update',
+            headline: 'Daily Score Update: December 31, 2026',
+            href: '/news/update%3A1',
+            game: null,
+          },
+        ],
+      }),
+    }));
+    renderNews();
+    expect(await screen.findByRole('link', { name: /Daily Score Update: December 31, 2026/ })).toHaveAttribute(
+      'href',
+      '/news/update%3A1'
+    );
   });
 });

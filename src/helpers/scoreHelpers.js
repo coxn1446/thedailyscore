@@ -253,7 +253,10 @@ export const formatResult = (result) => {
   const slug = result?.game?.slug || result?.slug;
   if (slug === 'noillirk') return mark ? `${mark}m` : '';
   if (slug === 'world-warp') return mark ? `${mark}/5` : '';
-  if (slug === 'travle') return mark !== '' ? `+${mark}` : '';
+  if (slug === 'travle') {
+    if (result?.solved === false) return 'X';
+    return mark !== '' ? `+${mark}` : '';
+  }
   if (slug === 'songless') {
     if (result?.songless_total) return mark;
     return mark ? `${mark}s` : '';

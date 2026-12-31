@@ -109,7 +109,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Scorillion — `higher`, `score`, `daily`, resets `00:00`. The printed points total is the score. Higher wins. The share keeps its puzzle number and files on the upload day.
   - Deep Sleeper — `higher`, `score`, `daily`, resets `00:00`. The challenge token carries the points. Higher wins. #1 is 15 November 2026. The day resets at midnight Eastern. Unlimited runs are not filed.
   - Glyph — `lower`, `guesses`, `daily`, `guess_cap` 4, resets `00:00`. Fewer guesses rank higher. A miss counts as 5 in a longer-range average. #1 is 1 January 2026. The printed UTC date is the puzzle day. Challenge shares are not filed.
-  - Travle — `lower`, `score`, `daily`, resets `00:00`. The extra guesses over the shortest route are the score. +0 is a perfect route. Lower wins. #1 is 15 December 2022. Challenge and other maps are not filed.
+  - Travle — `lower`, `score`, `daily`, resets `00:00`. The extra guesses over the shortest route are the score. +0 is a perfect route. Lower wins. An unsolved share stores no score and `solved` false. #1 is 15 December 2022. Challenge and other maps are not filed.
   - Factoroid — `higher`, `score`, `daily`, resets `00:00`. The printed total out of 1000 is the score. Higher wins. The printed weekday, month, and day is the puzzle day, and the puzzle number is that date as YYYYMMDD. A month and day still ahead of the reader uses the previous year. First listed day for all-time possible days is 16 December 2026. `active` is false. Old scores still open. New pastes are unrecognized.
   - Globle — `lower`, `guesses`, `daily`, no guess cap, resets `00:00`. Fewer guesses rank higher. The printed date is the puzzle day, and the puzzle number is that date as YYYYMMDD. A share may start with Globle Stats, and the heat trail may wrap onto the next line. First listed day for all-time possible days is 26 January 2022. Practice, Unlimited, and unfinished shares are not filed.
   - Flagle — `lower`, `guesses`, `daily`, `guess_cap` 6, resets `00:00`. Fewer guesses rank higher. A miss counts as 7 in a longer-range average. #1 is 22 February 2022. Archive, challenge, and special-game shares are not filed.
@@ -771,7 +771,7 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 ### product_updates
 
-- **Purpose**: One Regular Story filed after a successful production deploy, from the commit subjects since the last recorded SHA.
+- **Purpose**: One Regular Story filed after a successful production deploy. The card reads Daily Score Update: and the posted date. The body is the commit subjects since the last recorded SHA, shown as Release Notes. An admin can replace that body with plain lines or a formatted notes document.
 - **Columns**:
   - update_id (SERIAL PRIMARY KEY)
   - headline (VARCHAR(280) NOT NULL)

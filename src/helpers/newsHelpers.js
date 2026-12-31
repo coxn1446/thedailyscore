@@ -1,5 +1,6 @@
 import { clientTimezone } from './identity';
 import { apiJson as request } from './sessionClient';
+import { releaseNotesPlainLines } from './releaseNotesHelpers';
 
 export const GAME_NEWS_PANEL = {
   'map-tap': 'border-game-map-tap bg-background text-primary',
@@ -30,11 +31,11 @@ export const GAME_NEWS_PANEL = {
 };
 
 export const gameNewsPanel = (slug) => (
-  `border-4 ${GAME_NEWS_PANEL[slug] || 'border-primary bg-background text-primary'}`
+  `border ${GAME_NEWS_PANEL[slug] || 'border-primary bg-background text-primary'}`
 );
 
 export const newsStoryPanel = (story) => (
-  story?.game?.slug ? gameNewsPanel(story.game.slug) : 'border-4 border-primary bg-background text-primary'
+  story?.game?.slug ? gameNewsPanel(story.game.slug) : 'border border-primary bg-background text-primary'
 );
 
 export const newsStoryKicker = (story) => {
@@ -86,3 +87,13 @@ export const newsCommentHref = (story) => {
   if (story?.id) return `/news/${encodeURIComponent(story.id)}`;
   return '/';
 };
+
+export { parseReleaseNotes, releaseNotesHaveText, serializeReleaseNotes } from './releaseNotesHelpers';
+
+export const newsReleaseNotes = (story) => releaseNotesPlainLines(story?.body);
+
+export const saveNewsReleaseNotes = (storyKey, body) =>
+  request(`${storyPath(storyKey)}/notes`, {
+    method: 'PATCH',
+    body: JSON.stringify({ body }),
+  });

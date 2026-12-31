@@ -6,7 +6,7 @@ Shared App Shell rules live in `.cursor/rules/`. Product behavior and IA live in
 
 ## Stack
 
-React 19 (Vite 6) + Redux Toolkit 2 + Tailwind CSS 4 + Ionic React 8 + Capacitor 7, Express 5 + PostgreSQL (`pg` 8) + Passport sessions. Push via `@capacitor/push-notifications` + Firebase Admin. Socket.io/group parlor tables may remain but are unlinked. Pin versions to `package.json`.
+React 19 (Vite 6) + Redux Toolkit 2 + Tailwind CSS 4 + Ionic React 8 + Capacitor 7 + Slate 0.148, Express 5 + PostgreSQL (`pg` 8) + Passport sessions. Push via `@capacitor/push-notifications` + Firebase Admin. Socket.io/group parlor tables may remain but are unlinked. Pin versions to `package.json`.
 
 ## Docs (read when relevant — do not inline unless asked)
 

@@ -114,4 +114,67 @@ describe('guestBoard', () => {
     });
     expect(row.global.players.today).toBe(2);
   });
+
+  test('ranks a guest Travle miss after a solve on the glance even when sort_direction is missing', () => {
+    fileGuestScore(
+      '#travle #1478 (2 away)\n🟥🟧🟧🟧🟩🟧🟧\nhttps://travle.earth',
+      {
+        game: {
+          slug: 'travle',
+          name: 'Travle',
+          rank_basis: 'score',
+          sort_direction: 'lower',
+        },
+        puzzle_number: 1478,
+        score: null,
+        guesses: null,
+        solved: false,
+        played_on: '2026-12-31',
+        snippet: '🟥🟧🟧🟧🟩🟧🟧',
+      },
+      new Date('2026-12-31T15:00:00Z')
+    );
+    const rows = mergeGuestIntoGlance([
+      {
+        slug: 'travle',
+        name: 'Travle',
+        rank_basis: 'score',
+        players: { today: 1, week: 1, all: 1 },
+        global_rank: { today: null, week: null, all: null },
+        global: {
+          ranks: { today: null, week: null, all: null },
+          players: { today: 1, week: 1, all: 1 },
+          leaders: {
+            today: [{
+              user_id: 7,
+              score_id: 2808,
+              handle: 'rangerw',
+              display_name: 'Ranger Wilson',
+              rank: 1,
+              score: 1,
+              solved: true,
+              mine: false,
+              layout: 'score',
+              snippet: '',
+            }],
+            week: [],
+            all: [],
+          },
+          mine: { today: null, week: null, all: null },
+        },
+      },
+    ], new Date('2026-12-31T15:00:00Z'));
+    const row = rows[0];
+    expect(row.global.leaders.today.map((entry) => entry.display_name)).toEqual([
+      'Ranger Wilson',
+      'Guest',
+    ]);
+    expect(row.global.mine.today).toMatchObject({
+      display_name: 'Guest',
+      mine: true,
+      rank: 2,
+      score: null,
+      solved: false,
+    });
+  });
 });

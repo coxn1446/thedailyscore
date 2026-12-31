@@ -118,5 +118,18 @@ module.exports = () => {
     }
   });
 
+  router.patch('/:storyKey/notes', requireAuth, async (req, res, next) => {
+    try {
+      const payload = await newsStoryService.updateNotes(
+        req.user,
+        req.params.storyKey,
+        req.body?.body
+      );
+      return res.json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   return router;
 };
