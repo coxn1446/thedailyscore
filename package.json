@@ -24,7 +24,7 @@
     "s:dev": "CAP_APP_ENV=dev npx cap sync ios && CAP_APP_ENV=dev node scripts/sync-ios-bundle-settings.js && CAP_APP_ENV=dev node scripts/sync-ios-google-service-info.js",
     "s": "npm run s:dev",
     "deploy:qa": "gcloud builds submit --project=thedailyscore-528401 --config=cloudbuild-qa.yaml",
-    "deploy:prod": "gcloud builds submit --project=thedailyscore-528401 --config=cloudbuild-prod.yaml"
+    "deploy:prod": "gcloud builds submit --project=thedailyscore-528401 --config=cloudbuild-prod.yaml && node scripts/file-product-update.js"
   },
   "nodemonConfig": {
     "watch": [

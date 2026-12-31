@@ -30,9 +30,42 @@ const SCOPES = [
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
-const tabClass = (active) =>
-  `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const GAME_TOP_RULE = {
+  'map-tap': 'border-t-game-map-tap',
+  krillion: 'border-t-game-krillion',
+  'size-it-up': 'border-t-game-size-it-up',
+  wordle: 'border-t-game-wordle',
+  redactle: 'border-t-game-redactle',
+  'time-guesser': 'border-t-game-time-guesser',
+  semantle: 'border-t-game-semantle',
+  farflung: 'border-t-game-farflung',
+  eraly: 'border-t-game-eraly',
+  fermi: 'border-t-game-fermi',
+  noillirk: 'border-t-game-noillirk',
+  'world-warp': 'border-t-game-world-warp',
+  travle: 'border-t-game-travle',
+  medrare: 'border-t-game-medrare',
+  blird: 'border-t-game-blird',
+  'krillion-nyc': 'border-t-game-krillion-nyc',
+  songless: 'border-t-game-songless',
+  'closest-to-the-pin': 'border-t-game-closest-to-the-pin',
+  scorillion: 'border-t-game-scorillion',
+  'deep-sleeper': 'border-t-game-deep-sleeper',
+  glyph: 'border-t-game-glyph',
+  globle: 'border-t-game-globle',
+  flagle: 'border-t-game-flagle',
+  'paint-swirl': 'border-t-game-paint-swirl',
+  cinenerdle: 'border-t-game-cinenerdle',
+};
+
+const scopeClass = (active) =>
+  `px-space-md py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
+  }`;
+
+const chipClass = (active) =>
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-inset text-muted hover:text-primary'
   }`;
 
 const periodValue = (bag, period) => {
@@ -269,7 +302,7 @@ export const GlanceCard = ({ row, period, scope }) => {
   };
 
   return (
-    <article className="flex h-full flex-col border border-border-strong bg-background">
+    <article className={`flex h-full flex-col border border-border-strong border-t-2 bg-background ${GAME_TOP_RULE[row.slug] || 'border-t-primary'}`}>
       <div className="flex items-center gap-space-sm border-b border-border px-space-md py-space-sm">
         <Link
           to={boardHref}
@@ -294,7 +327,7 @@ export const GlanceCard = ({ row, period, scope }) => {
         ) : null}
       </div>
       {row.slug === 'songless' ? (
-        <nav aria-label="Songless category" className="flex flex-wrap gap-space-lg border-b border-border px-space-md">
+        <nav aria-label="Songless category" className="flex gap-space-xs overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border px-space-md py-space-sm">
           {SONGLESS_VIEWS.map((item) => (
             <button
               key={item.id}
@@ -302,7 +335,7 @@ export const GlanceCard = ({ row, period, scope }) => {
               aria-pressed={songlessView === item.id}
               data-track={`Songless · ${item.label}`}
               onClick={() => setSonglessView(item.id)}
-              className={tabClass(songlessView === item.id)}
+              className={`${chipClass(songlessView === item.id)} shrink-0`}
             >
               {item.label}
             </button>
@@ -361,6 +394,14 @@ export const GlanceCard = ({ row, period, scope }) => {
       ) : null}
     </article>
   );
+};
+
+const glanceColumns = (rows) => {
+  const columns = [];
+  for (let index = 0; index < rows.length; index += 3) {
+    columns.push(rows.slice(index, index + 3));
+  }
+  return columns;
 };
 
 const pinRows = (rows, pinnedSlug) => {
@@ -444,9 +485,9 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
   }, [desktop, pinnedSlug, ordered]);
 
   return (
-    <section data-testid="board-glance" className="mt-space-lg w-full min-w-0 max-w-full border-t-2 border-primary pt-space-md">
-      <div className="flex justify-center bg-inset px-space-md py-space-sm">
-        <nav aria-label="Board scope" className="flex gap-space-lg">
+    <section data-testid="board-glance" className="mt-space-lg w-full min-w-0 max-w-full pt-space-md">
+      <div className="flex justify-center border-b border-border px-space-md pb-space-sm">
+        <nav aria-label="Board scope" className="inline-flex border border-border-strong">
           {SCOPES.map((item) => (
             <button
               key={item.id}
@@ -454,7 +495,7 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
               aria-pressed={item.id === activeScope}
               data-track={`Scope · ${item.label}`}
               onClick={() => onScopeChange?.(item.id)}
-              className={tabClass(item.id === activeScope)}
+              className={scopeClass(item.id === activeScope)}
             >
               {item.label}
             </button>
@@ -466,7 +507,7 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
       ) : null}
       {!rows && !error ? <Loading label="Setting type…" /> : null}
       {rows && ordered.length === 0 && !error ? (
-        <p className="mt-space-md font-sans text-body-md text-muted">No games on.</p>
+        <p className="mt-space-md font-masthead text-headline-md text-primary">No games on.</p>
       ) : null}
       {ordered.length && !desktop ? (
         <div
@@ -482,9 +523,19 @@ const BoardGlance = ({ scope = 'global', onScopeChange }) => {
         </div>
       ) : null}
       {ordered.length && desktop ? (
-        <div data-testid="board-glance-cards" className="mt-space-md grid grid-cols-3 gap-space-md">
-          {ordered.map((row) => (
-            <GlanceCard key={row.slug} row={row} period={period} scope={activeScope} />
+        <div
+          data-testid="board-glance-cards"
+          className="mt-space-md flex w-full min-w-0 max-w-full snap-x snap-mandatory gap-space-md overflow-x-auto overflow-y-hidden overscroll-x-contain pb-space-sm"
+        >
+          {glanceColumns(ordered).map((column) => (
+            <div
+              key={column.map((row) => row.slug).join('-')}
+              className="flex w-1/3 shrink-0 snap-start flex-col gap-space-md"
+            >
+              {column.map((row) => (
+                <GlanceCard key={row.slug} row={row} period={period} scope={activeScope} />
+              ))}
+            </div>
           ))}
         </div>
       ) : null}

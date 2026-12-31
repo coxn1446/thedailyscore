@@ -14,24 +14,23 @@ import { drawStory, shareStory, storySpec, STORY_STYLES } from '../../helpers/st
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
-  { id: 'week', label: 'This week' },
+  { id: 'week', label: 'Week' },
 ];
 
 const STYLE_CLASS = {
-  paper: 'border story-paper',
-  ink: 'border story-ink',
-  carmine: 'border story-carmine',
+  day: 'border-2 story-day',
+  night: 'border-2 story-night',
 };
 
-const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const segmentClass = (active) =>
+  `px-space-md py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const StoryShare = ({ onClose, embedded = false }) => {
   const signedIn = useSelector(selectIsAuthenticated);
   const [period, setPeriod] = useState('today');
-  const [style, setStyle] = useState('paper');
+  const [style, setStyle] = useState('day');
   const [recap, setRecap] = useState(null);
   const [pending, setPending] = useState(false);
   const spec = storySpec(recap, style);
@@ -89,58 +88,70 @@ const StoryShare = ({ onClose, embedded = false }) => {
           </button>
         </div>
       )}
-      <nav aria-label="Score template" className={`${embedded ? '' : 'mt-space-lg '}flex gap-space-lg`}>
+      <div className={`${embedded ? '' : 'mt-space-lg '}flex items-end justify-between gap-space-md border-b-2 border-primary pb-space-xs`}>
+        <h3 className="font-masthead text-headline-md text-primary">Instagram Story Card</h3>
+        <p className="font-mono text-caption text-muted">1080 × 1920</p>
+      </div>
+      <div className="mt-space-md grid grid-cols-2 gap-space-sm">
+        <nav aria-label="Score template" className="grid grid-cols-2 border border-border-strong">
           {PERIODS.map((item) => (
             <button
               key={item.id}
               type="button"
               aria-pressed={period === item.id}
               onClick={() => setPeriod(item.id)}
-              className={tabClass(period === item.id)}
+              className={segmentClass(period === item.id)}
             >
               {item.label}
             </button>
           ))}
         </nav>
-        <nav aria-label="Story style" className="mt-space-md flex gap-space-lg">
+        <nav aria-label="Story style" className="grid grid-cols-2 border border-border-strong">
           {Object.entries(STORY_STYLES).map(([id, item]) => (
             <button
               key={id}
               type="button"
               aria-pressed={style === id}
               onClick={() => setStyle(id)}
-              className={tabClass(style === id)}
+              className={segmentClass(style === id)}
             >
               {item.label}
             </button>
           ))}
         </nav>
-        <div data-testid="story-card" data-story={style} className={`mt-space-md p-space-lg ${STYLE_CLASS[style]}`}>
-          <p className="story-kicker font-sans text-kicker uppercase tracking-kicker">{spec.kicker}</p>
-          <h3 className="mt-space-sm font-masthead text-headline-md">{spec.title}</h3>
-          {spec.edition ? <p className="mt-space-xs font-mono text-caption">{spec.edition}</p> : null}
-          {spec.lines.length ? (
-            <>
-              {spec.rankHeader ? (
-                <p className="story-kicker mt-space-md text-right font-sans text-kicker tracking-kicker">{spec.rankHeader}</p>
-              ) : null}
-              <ul className={`${spec.rankHeader ? '' : 'mt-space-md '}space-y-space-sm`}>
-                {spec.lines.map((line) => (
-                  <li key={line.slug} className="flex items-center gap-space-sm">
-                    <GameLogo slug={line.slug} />
-                    <span className="min-w-0 flex-1 font-sans text-body-md">{line.name}</span>
-                    <span className="font-mono text-body-md">{line.line}</span>
-                    {line.rank != null ? <span className="font-mono text-body-md">{line.rank}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <h3 className="mt-space-md font-masthead text-headline-md">Nothing filed.</h3>
-          )}
-          <p className="mt-space-lg font-sans text-body-md">{spec.footer}</p>
+      </div>
+      <div
+        data-testid="story-card"
+        data-story={style}
+        className={`story-preview mt-space-md flex w-full flex-col justify-between p-space-lg ${STYLE_CLASS[style]}`}
+      >
+        <div className="border-b-2 border-current pb-space-sm text-center">
+          {spec.edition ? <p className="font-mono text-caption">{spec.edition}</p> : null}
+          <h3 className="mt-space-xs font-masthead text-headline-md">{spec.title}</h3>
+          <p className="story-kicker mt-space-xs font-sans text-kicker uppercase tracking-kicker">{spec.kicker}</p>
         </div>
-      <button type="button" disabled={pending} onClick={share} className={`${inkButtonClass} mt-space-md`}>
+        {spec.lines.length ? (
+          <div className="my-auto">
+            {spec.rankHeader ? (
+              <p className="story-kicker text-right font-sans text-kicker tracking-kicker">{spec.rankHeader}</p>
+            ) : null}
+            <ul className={`${spec.rankHeader ? 'mt-space-sm' : ''} space-y-space-sm`}>
+              {spec.lines.map((line) => (
+                <li key={line.slug} className="flex items-center gap-space-sm border border-current px-space-sm py-space-sm">
+                  <GameLogo slug={line.slug} />
+                  <span className="min-w-0 flex-1 font-sans text-body-md">{line.name}</span>
+                  <span className="font-mono text-body-md">{line.line}</span>
+                  {line.rank != null ? <span className="font-mono text-body-md">{line.rank}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <h3 className="my-auto text-center font-masthead text-headline-md">Nothing filed.</h3>
+        )}
+        <p className="border-t border-current pt-space-sm text-center font-sans text-body-md">{spec.footer}</p>
+      </div>
+      <button type="button" disabled={pending} onClick={share} className={`${inkButtonClass} mt-space-md w-full`}>
         <img src={instagramLogo} alt="" className="mr-space-sm h-4 w-4 object-contain" />
         Share to Instagram
       </button>

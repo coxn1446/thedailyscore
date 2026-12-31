@@ -136,9 +136,9 @@ const OAuthAuthorize = () => {
     <AuthPageLayout title={`Connect ${view.client.name}`}>
       <div className="flex items-center gap-space-md">
         {portrait ? (
-          <img src={portrait} alt="" className="h-12 w-12 border border-primary object-cover" />
+          <img src={portrait} alt="" className="portrait h-12 w-12 border border-primary object-cover" />
         ) : (
-          <span className="flex h-12 w-12 items-center justify-center border border-primary font-masthead text-headline-md text-primary">
+          <span className="portrait flex h-12 w-12 items-center justify-center border border-primary font-masthead text-headline-md text-primary">
             {(name || '?').slice(0, 1)}
           </span>
         )}

@@ -355,6 +355,11 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
   }
   if (options.notify !== false) {
     try {
+      await require('./newsService').refreshGlobalTopNotice();
+    } catch (err) {
+      console.error('Top story notice failed:', err.message);
+    }
+    try {
       const pushService = require('./pushService');
       await pushService.notifyScore({
         userId,
@@ -585,6 +590,11 @@ const confirmSongless = async (userId, recognized, trimmed, now, groupIds, timez
     return true;
   });
   if (!saved.updated && options.notify !== false) {
+    try {
+      await require('./newsService').refreshGlobalTopNotice();
+    } catch (err) {
+      console.error('Top story notice failed:', err.message);
+    }
     try {
       const pushService = require('./pushService');
       await pushService.notifyScore({

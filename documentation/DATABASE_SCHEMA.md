@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-Last Updated: 2026-12-30
+Last Updated: 2026-12-31
 
 Local database name: `thedailyscore`.
 
@@ -26,6 +26,11 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - alert_crown (BOOLEAN NOT NULL DEFAULT TRUE) — push when someone else takes rank 1 on one game’s board
   - alert_new_member (BOOLEAN NOT NULL DEFAULT FALSE) — push when someone else joins a group
   - notifications (BOOLEAN NOT NULL DEFAULT TRUE) — account switch for every push
+  - alert_likes (BOOLEAN NOT NULL DEFAULT TRUE) — likes on a score or a comment
+  - alert_comments (BOOLEAN NOT NULL DEFAULT TRUE) — comments on a score
+  - alert_mentions (BOOLEAN NOT NULL DEFAULT TRUE) — mentions
+  - alert_friends (BOOLEAN NOT NULL DEFAULT TRUE) — friend requests and accepts
+  - alert_top_story (BOOLEAN NOT NULL DEFAULT TRUE) — a new global Top Story
   - night_mode (BOOLEAN NOT NULL DEFAULT FALSE) — account switch for the ink edition
   - feed_scope (VARCHAR(16) NOT NULL DEFAULT 'everyone') — `everyone` or `friends` for the Home feed
   - is_admin (BOOLEAN NOT NULL DEFAULT FALSE) — Admin nav and the game-request desk
@@ -70,7 +75,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - resets_at (TIME NOT NULL DEFAULT '00:00') — day boundary in the group timezone. Midnight for every current game.
   - sort_order (INTEGER NOT NULL) — switcher order
   - active (BOOLEAN NOT NULL DEFAULT TRUE) — false retires the game from the catalog. Old scores still open.
-  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW()) — when the catalog row was added. News announces an active game on the reader’s local day of this timestamp. Existing rows were backfilled to 2020-01-01 so they do not announce on migrate day.
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW()) — when the catalog row was added. News announces an active game for 24 hours after this timestamp. Existing rows were backfilled to 2020-01-01 so they do not announce on migrate day.
 - **Indexes**:
   - games_slug_key — unique slug
   - games_name_key — unique name
@@ -109,7 +114,8 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - Globle — `lower`, `guesses`, `daily`, no guess cap, resets `00:00`. Fewer guesses rank higher. The printed date is the puzzle day, and the puzzle number is that date as YYYYMMDD. A share may start with Globle Stats, and the heat trail may wrap onto the next line. First listed day for all-time possible days is 26 January 2022. Practice, Unlimited, and unfinished shares are not filed.
   - Flagle — `lower`, `guesses`, `daily`, `guess_cap` 6, resets `00:00`. Fewer guesses rank higher. A miss counts as 7 in a longer-range average. #1 is 22 February 2022. Archive, challenge, and special-game shares are not filed.
   - PaintSwirl — `higher`, `score`, `daily`, resets `00:00`. The total out of 300 is the score. Higher wins. #1 is 27 November 2026. Practice and unfinished days are not filed.
-- **Last Modified**: 2026-12-30
+  - CineNerdle — `lower`, `score`, `daily`, resets `00:00`. The swaps used are the score. Lower wins. #1 is 3 November 2022. A loss, Reversal, a community puzzle, and the other modes are not filed.
+- **Last Modified**: 2026-12-31
 
 ### groups
 
@@ -191,7 +197,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - category (TEXT NOT NULL DEFAULT '') — empty. Older Songless rows may still name one genre until `050_songless_genres.sql` folds them.
   - genres (JSONB NOT NULL DEFAULT `[]`) — Songless only. Each item is `{ category, score, snippet, solved }` for `top-hits`, `pop`, `rock`, `hip-hop`, or `edm`. The board still filters with `?category=`. The row’s `score` stays the first genre filed.
   - source (VARCHAR(253) NOT NULL DEFAULT 'daily_score') — `daily_score` when the paste was filed on The Daily Score, including guest import. A partner post stores the requesting site host, such as `factoroid.io` or `localhost:4173`. If that host is missing, the partner `client_id` is stored.
-  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. Closest To The Pin uses the printed month and day. The puzzle number is that date as YYYYMMDD. Dec 14 filed on 14 December 2026 is 20261214. Scorillion keeps the printed puzzle number and files on the upload day. Deep Sleeper #1 is 15 November 2026, so #35 is 19 December 2026, and the day resets at midnight Eastern. Glyph #1 is 1 January 2026, so #270 is 27 September 2026, and the printed UTC date is the puzzle day. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. A Size It Up card that prints `Size It Up #137` on the first line, then `Score:`, uses that puzzle number. #137 is 24 December 2026. Travle #1 is 15 December 2022, so #1470 is 23 December 2026. Globle uses the printed date, and the puzzle number is that date as YYYYMMDD. Flagle #1 is 22 February 2022, so #1772 is 29 December 2026. PaintSwirl #1 is 27 November 2026, so #33 is 29 December 2026. Factoroid uses the printed weekday, month, and day. The puzzle number is that date as YYYYMMDD. Sunday, December 27 filed on 27 December 2026 is 20261227. Not the upload day for numbered puzzles.
+  - played_on (DATE NOT NULL) — the day the puzzle was posted. Krillion #1 is 16 July 2026. Map Tap #0 is 21 June 2024. Wordle’s share number is days since 19 June 2021, so Wordle 1927 is 28 September 2026. Size It Up #1 is 10 August 2026, so #100 is 17 November 2026. A Magnitudle Size It Up card uses the printed date, and that date as YYYYMMDD is the puzzle number. Redactle #1 is 7 April 2022. Time Guesser #1 is 1 June 2023, so #1258 is 9 November 2026. Semantle #1 is 29 January 2022. Farflung #1 is 5 October 2026, so #44 is 17 November 2026. Eraly #1 is 16 October 2026, so #33 is 17 November 2026. Fermi #1 is 27 July 2026, so #115 is 18 November 2026. Hivemind #1 is 27 October 2026, so #24 is 19 November 2026. Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026. Classic and Endless Noillirk climbs are not filed. World Warp and Blird have no shared puzzle number and use the upload date the same way. MedRare #1 is 28 October 2026, so #28 is 24 November 2026. Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026. Songless #1 is 29 August 2025, so #464 is 5 December 2026. Closest To The Pin uses the printed month and day. The puzzle number is that date as YYYYMMDD. Dec 14 filed on 14 December 2026 is 20261214. Scorillion keeps the printed puzzle number and files on the upload day. Deep Sleeper #1 is 15 November 2026, so #35 is 19 December 2026, and the day resets at midnight Eastern. Glyph #1 is 1 January 2026, so #270 is 27 September 2026, and the printed UTC date is the puzzle day. A Size It Up card that is the title, then `#N`, then `Score:` uses that puzzle number. #100 is 17 November 2026. A Size It Up card that prints `Size It Up #137` on the first line, then `Score:`, uses that puzzle number. #137 is 24 December 2026. Travle #1 is 15 December 2022, so #1470 is 23 December 2026. Globle uses the printed date, and the puzzle number is that date as YYYYMMDD. Flagle #1 is 22 February 2022, so #1772 is 29 December 2026. PaintSwirl #1 is 27 November 2026, so #33 is 29 December 2026. CineNerdle #1 is 3 November 2022, so #1520 is 31 December 2026. Factoroid uses the printed weekday, month, and day. The puzzle number is that date as YYYYMMDD. Sunday, December 27 filed on 27 December 2026 is 20261227. Not the upload day for numbered puzzles.
   - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
   - updated_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
@@ -491,7 +497,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - notification_id (SERIAL PRIMARY KEY)
   - user_id (INTEGER NOT NULL) — the reader who receives it
   - actor_id (INTEGER) — the reader who liked, commented, mentioned, requested, or accepted
-  - kind (VARCHAR(32) NOT NULL) — `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, `bug_report`, `developer_support`, `game_request_reply`, `feature_request_reply`, `bug_report_reply`, or `developer_support_reply`
+  - kind (VARCHAR(32) NOT NULL) — `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, `bug_report`, `developer_support`, `game_request_reply`, `feature_request_reply`, `bug_report_reply`, `developer_support_reply`, or `top_story`
   - score_id (INTEGER) — the score for a like, a comment, or a mention
   - friendship_id (INTEGER) — the request
   - comment_id (INTEGER) — the comment for a mention or a comment like
@@ -501,7 +507,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 - **Indexes**:
   - notifications_user_created_idx — a reader’s list, newest first
   - notifications_unread_idx — unread rows for one reader
-- **Checks**: `notifications_kind_check` allows `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, `bug_report`, `developer_support`, `game_request_reply`, `feature_request_reply`, `bug_report_reply`, or `developer_support_reply`
+- **Checks**: `notifications_kind_check` allows `like`, `comment`, `comment_like`, `comment_flag`, `friend_request`, `mention`, `friend_accept`, `game_request`, `feature_request`, `bug_report`, `developer_support`, `game_request_reply`, `feature_request_reply`, `bug_report_reply`, `developer_support_reply`, or `top_story`
 - **Foreign Keys**:
   - user_id → users(user_id) ON DELETE CASCADE
   - actor_id → users(user_id) ON DELETE SET NULL
@@ -662,7 +668,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 ### tiktok_posts
 
-- **Purpose**: Recent `@thedailyscore.site` TikTok videos discovered for News. A post whose `posted_at` falls on the reader’s local day is a Regular Story.
+- **Purpose**: Recent `@thedailyscore.site` TikTok videos discovered for News. A post whose `posted_at` is within the last 24 hours is a Regular Story.
 - **Columns**:
   - video_id (VARCHAR(32) PRIMARY KEY)
   - url (TEXT NOT NULL)
@@ -671,7 +677,7 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
   - fetched_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
 - **Indexes**:
   - PRIMARY KEY (video_id)
-  - tiktok_posts_posted_at_idx — today’s posts
+  - tiktok_posts_posted_at_idx — recent posts
 - **Checks**: None
 - **Foreign Keys**: None
 - **Triggers**: None
@@ -763,6 +769,100 @@ On shared Cloud SQL, set `search_path` to `qa` or `prod` before applying `server
 
 Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`). Stores Express sessions.
 
+### product_updates
+
+- **Purpose**: One Regular Story filed after a successful production deploy, from the commit subjects since the last recorded SHA.
+- **Columns**:
+  - update_id (SERIAL PRIMARY KEY)
+  - headline (VARCHAR(280) NOT NULL)
+  - body (TEXT NOT NULL)
+  - git_from (VARCHAR(64))
+  - git_to (VARCHAR(64) NOT NULL)
+  - posted_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - product_updates_posted_at_idx — recent updates
+- **Checks**: None
+- **Foreign Keys**: None
+- **Triggers**: None
+- **Last Modified**: 2026-12-31
+
+### news_stories
+
+- **Purpose**: A news story that has no score, so likes and comments have a parent row. `story_key` is the computed news id (`tiktok:…`, `game:…`, `update:…`).
+- **Columns**:
+  - story_key (VARCHAR(80) PRIMARY KEY)
+  - kind (VARCHAR(32) NOT NULL)
+  - headline (VARCHAR(280) NOT NULL)
+  - href (TEXT)
+  - score_id (INTEGER) — unused for these rows
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**: PRIMARY KEY (`story_key`)
+- **Checks**: None
+- **Foreign Keys**:
+  - score_id → scores(score_id) ON DELETE SET NULL
+- **Triggers**: None
+- **Last Modified**: 2026-12-31
+
+### news_likes
+
+- **Purpose**: One like per reader per news story that has no score.
+- **Columns**:
+  - story_key (VARCHAR(80) NOT NULL)
+  - user_id (INTEGER NOT NULL)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**: PRIMARY KEY (`story_key`, `user_id`)
+- **Checks**: None
+- **Foreign Keys**:
+  - story_key → news_stories(story_key) ON DELETE CASCADE
+  - user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-31
+
+### news_comments
+
+- **Purpose**: A short note on a news story that has no score.
+- **Columns**:
+  - comment_id (SERIAL PRIMARY KEY)
+  - story_key (VARCHAR(80) NOT NULL)
+  - user_id (INTEGER NOT NULL)
+  - body (TEXT NOT NULL)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**:
+  - news_comments_story_created_idx — comments on one story, oldest first
+- **Checks**: body is 1 to 500 characters after trim
+- **Foreign Keys**:
+  - story_key → news_stories(story_key) ON DELETE CASCADE
+  - user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-31
+
+### news_comment_likes
+
+- **Purpose**: One like per reader per news comment.
+- **Columns**:
+  - comment_id (INTEGER NOT NULL)
+  - user_id (INTEGER NOT NULL)
+  - created_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**: PRIMARY KEY (`comment_id`, `user_id`)
+- **Checks**: None
+- **Foreign Keys**:
+  - comment_id → news_comments(comment_id) ON DELETE CASCADE
+  - user_id → users(user_id) ON DELETE CASCADE
+- **Triggers**: None
+- **Last Modified**: 2026-12-31
+
+### news_top_notices
+
+- **Purpose**: Deduplicates the site-wide notice for a global Top Story id.
+- **Columns**:
+  - story_id (VARCHAR(80) PRIMARY KEY)
+  - notified_at (TIMESTAMPTZ NOT NULL DEFAULT NOW())
+- **Indexes**: PRIMARY KEY (`story_id`)
+- **Checks**: None
+- **Foreign Keys**: None
+- **Triggers**: None
+- **Last Modified**: 2026-12-31
+
 ## Functions
 
 ### set_updated_at()
@@ -772,6 +872,14 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 - **Last Modified**: 2026-09-27
 
 ## Migrations
+
+### 075_news_engagement_alerts_and_updates.sql
+
+- Added per-type notification flags on `users`
+- Created `product_updates`, `news_stories`, `news_likes`, `news_comments`, `news_comment_likes`, and `news_top_notices`
+- Extended `notifications_kind_check` with `top_story`
+- Set `privacy_accepted_version` to null so the next sign-in accepts the Privacy Policy dated December 31, 2026
+- **Last Modified**: 2026-12-31
 
 ### 072_factoroid_inactive.sql
 
@@ -817,6 +925,12 @@ Created by `connect-pg-simple` when the pool is healthy (`createTableIfMissing`)
 
 - Set `tos_accepted_version` and `privacy_accepted_version` to null on every account so the next sign-in accepts the Terms and Privacy Policy dated December 27, 2026
 - **Last Modified**: 2026-12-27
+
+### 076_cinenerdle.sql
+
+- Added CineNerdle to `games` as a daily score board. Swaps used win, and the lower count wins. #1 is 3 November 2022
+- Added a disabled `group_games` row for each existing group
+- **Last Modified**: 2026-12-31
 
 ### 074_news_games_and_tiktok.sql
 

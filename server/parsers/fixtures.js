@@ -345,6 +345,24 @@ const fixtures = [
       'https://paintswirl.com/',
     ].join('\n'),
   },
+  {
+    slug: 'cinenerdle',
+    puzzle_number: 1,
+    score: 9,
+    guesses: null,
+    solved: true,
+    now: new Date('2022-11-03T18:00:00.000Z'),
+    paste: [
+      'CineNerdle #1',
+      '🟪🟪🟪🟪',
+      '🟦🟦🟦🟦',
+      '🟥🟥🟥🟥',
+      '🟧🟧🟩🟩',
+      '',
+      'Swaps Left: 6',
+      'www.cinenerdle.app',
+    ].join('\n'),
+  },
 ];
 
 module.exports = { now, fixtures };

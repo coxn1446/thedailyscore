@@ -73,6 +73,9 @@ const install = () => {
     }
     if (sql === friendQueries.listForUser) return { rows: [] };
     if (sql === friendQueries.listAcceptedIds) return { rows: [] };
+    if (sql === notificationQueries.findPrefs) {
+      return { rows: [{ notifications: true, alert_friends: true }] };
+    }
     if (sql === notificationQueries.insertNotification) return { rows: [{ notification_id: 1 }] };
     throw new Error(`unexpected sql ${String(sql).slice(0, 40)}`);
   });

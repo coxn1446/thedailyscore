@@ -1,7 +1,7 @@
 // Redactle share. Fewer guesses is better. A give-up still reports its guess count.
 // Hints are the sum of every hint type on the line. Time is stored in seconds.
 
-const HEADER = /^(?:I cracked Redactle #(\d+) in (\d+) guesses!|I gave up on Redactle #(\d+) after (\d+) guesses\.)$/;
+const HEADER = /^(?:I cracked Redactle #(\d+) in (\d+) guess(?:es)?!|I gave up on Redactle #(\d+) after (\d+) guess(?:es)?\.)$/;
 
 const parseDuration = (part) => {
   const tokens = part.match(/\d+h|\d+m|\d+s/g);
@@ -12,6 +12,10 @@ const parseDuration = (part) => {
     if (token.endsWith('h')) seconds += count * 3600;
     else if (token.endsWith('m')) seconds += count * 60;
     else seconds += count;
+  }
+  if (!/\d+s/.test(part)) {
+    const leftover = part.replace(/\d+h|\d+m|\d+s/g, '').match(/(\d+)\s*$/);
+    if (leftover && /\d+m/.test(part)) seconds += Number.parseInt(leftover[1], 10);
   }
   return seconds;
 };

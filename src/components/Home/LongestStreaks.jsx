@@ -100,7 +100,7 @@ const LongestStreaks = ({ scope = 'global', games = null, embedded = false }) =>
         <p className="mt-space-sm font-masthead text-headline-md text-primary">No streaks today.</p>
       ) : null}
       {streaks.length ? (
-        <ol className="mt-space-sm">
+        <ol className="mt-space-md">
           {streaks.map((row) => {
             const boardHref = `/board?game=${encodeURIComponent(row.game.slug)}&period=today${
               activeScope === 'friends' ? '&scope=friends' : ''

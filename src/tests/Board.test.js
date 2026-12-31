@@ -162,6 +162,8 @@ describe('Board', () => {
     expect(await screen.findByRole('heading', { name: 'Krillion' })).toBeInTheDocument();
     const games = screen.getByRole('navigation', { name: 'Games' });
     expect(games).toHaveClass('overflow-x-auto', 'touch-pan-x');
+    expect(screen.getByRole('navigation', { name: 'Time period' })).toHaveClass('flex-nowrap', 'overflow-x-auto');
+    expect(screen.getByRole('navigation', { name: 'Time period' })).not.toHaveClass('grid-cols-2');
     expect(screen.getByRole('heading', { name: 'Krillion' }).closest('.overflow-y-auto')).toHaveClass('touch-pan-y', 'overflow-x-hidden');
     expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
     expect(games).not.toHaveClass('flex');
@@ -173,8 +175,10 @@ describe('Board', () => {
     expect(screen.getAllByRole('link', { name: /Bea/ })[0]).toHaveAttribute('href', '/post/2');
     expect(screen.getByRole('link', { name: /400/ })).toHaveAttribute('href', '/post/2');
     expect(screen.getByRole('button', { name: 'Paste Score' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paste Score' })).toHaveClass('bg-primary');
     expect(screen.getByRole('link', { name: 'Play Game' })).toHaveAttribute('href', 'https://krillion.io');
     expect(screen.getByRole('link', { name: 'Play Game' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'Play Game' })).toHaveClass('border-primary');
     expect(screen.queryByRole('button', { name: 'Graphs' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Friends' }));
     expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
@@ -426,6 +430,47 @@ describe('Board', () => {
     expect(await screen.findByText(/Cam/)).toBeInTheDocument();
     expect(fetchBoard).toHaveBeenLastCalledWith(expect.objectContaining({ game: 'krillion' }));
     expect(fetchBoard.mock.calls.at(-1)[0].offset).toBeUndefined();
+  });
+
+  test('shows the empty register for today', async () => {
+    fetchBoard.mockResolvedValue({
+      ...payload,
+      board: {
+        ...payload.board,
+        daily_entries: [],
+      },
+    });
+    renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=krillion');
+    expect(await screen.findByRole('heading', { name: 'Nothing filed today.' })).toBeInTheDocument();
+  });
+
+  test('keeps hint, songless, and custom filters on the route', async () => {
+    const user = userEvent.setup();
+    fetchBoard.mockResolvedValue({
+      ...payload,
+      games: [
+        { game_id: 4, slug: 'redactle', name: 'Redactle', rank_basis: 'guesses', board: 'daily' },
+        { game_id: 19, slug: 'songless', name: 'Songless', rank_basis: 'score', board: 'daily' },
+      ],
+      standings: [{ slug: 'redactle', daily_rank: 1, weekly_rank: null, all_time_rank: null }],
+      board: {
+        slug: 'redactle',
+        name: 'Redactle',
+        enabled: true,
+        rank_basis: 'guesses',
+        guess_cap: null,
+        daily_entries: [],
+      },
+    });
+    renderBoard({ user_id: 4, handle: 'ada' }, '/board?game=redactle&hints=none');
+    expect(await screen.findByRole('heading', { name: 'Redactle' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Hints' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'With hints' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('hints=used');
+    await user.click(screen.getByRole('button', { name: 'Custom' }));
+    expect(screen.getByLabelText(/From/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/To/)).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('period=custom');
   });
 
   test('opens Play Game in the in-app browser on iOS', async () => {

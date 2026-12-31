@@ -3,6 +3,7 @@ jest.mock('../../server/services/profileService', () => ({
   update: jest.fn(),
   updateAlerts: jest.fn(),
   updateNotifications: jest.fn(),
+  updateNotificationPrefs: jest.fn(),
   updateNightMode: jest.fn(),
   exportScores: jest.fn(),
   removeAccount: jest.fn(),
@@ -131,7 +132,18 @@ describe('profile routes', () => {
     expect(patched.body).toEqual({ user: { user_id: 4, night_mode: true } });
     expect(profileService.updateNightMode).toHaveBeenCalledWith(4, { night_mode: true });
     expect(profileService.update).not.toHaveBeenCalled();
-    expect(profileService.updateNotifications).not.toHaveBeenCalled();
+    expect(profileService.updateNotificationPrefs).not.toHaveBeenCalled();
+  });
+
+  test('saves one notification preference without wiping the others', async () => {
+    profileService.updateNotificationPrefs.mockResolvedValue({ user_id: 4, alert_likes: false });
+    const patched = await invoke('PATCH', '/', {
+      authenticated: true,
+      body: { alert_likes: false },
+    });
+    expect(patched.status).toBe(200);
+    expect(profileService.updateNotificationPrefs).toHaveBeenCalledWith(4, { alert_likes: false });
+    expect(profileService.update).not.toHaveBeenCalled();
   });
 
   test('exports the caller’s csv and deletes the account', async () => {

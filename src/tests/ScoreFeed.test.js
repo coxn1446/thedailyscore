@@ -194,8 +194,9 @@ describe('ScoreFeed', () => {
     expect(screen.getByRole('button', { name: 'Liked 2' }).parentElement).not.toHaveClass('border-t');
     expect(screen.queryByText('#74')).not.toBeInTheDocument();
     expect(screen.getByText('🐟').closest('.feed-snippet-box')).toBeTruthy();
-    expect(screen.getByText('🐟').closest('.feed-snippet-box')).toHaveClass('p-space-xs', 'items-center', 'justify-center', 'min-h-32');
+    expect(screen.getByText('🐟').closest('.feed-snippet-box')).toHaveClass('p-space-xs', 'items-center', 'justify-center', 'min-h-32', 'bg-inset', 'border');
     expect(screen.getByText('355').closest('.grid-cols-3')).toBeTruthy();
+    expect(screen.getByText('355').closest('article')).toHaveClass('border-t-2', 'border-t-game-krillion');
   });
 
   test('scales a short paste to 75% of the previous fill', async () => {
@@ -670,7 +671,7 @@ describe('ScoreFeed', () => {
     expect(await screen.findByRole('button', { name: 'Liked 1' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Flag' }));
     const dialog = await screen.findByRole('dialog', { name: 'Flag comment' });
-    expect(dialog).toHaveClass('max-h-[70dvh]');
+    expect(dialog).toHaveClass('max-h-full');
     expect(within(dialog).getByRole('radiogroup')).toHaveClass('overflow-y-auto');
     expect(within(dialog).getByRole('button', { name: 'Submit' })).toBeDisabled();
     await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));

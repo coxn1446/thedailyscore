@@ -84,6 +84,8 @@ describe('YouVsUsual', () => {
     expect(screen.getByTestId('you-vs-usual-map-tap')).toHaveTextContent("Your usual is 802. That's 72 better.");
     expect(screen.getByTestId('you-vs-usual-map-tap').querySelector('svg')).toHaveAttribute('preserveAspectRatio', 'none');
     expect(screen.getByTestId('you-vs-usual-map-tap').querySelector('svg')).toHaveClass('w-full');
+    expect(screen.getByTestId('you-vs-usual-map-tap').querySelector('.fill-game-map-tap')).toBeTruthy();
+    expect(screen.getByTestId('you-vs-usual-wordle').querySelector('.fill-game-wordle')).toBeTruthy();
     expect(screen.getByTestId('you-vs-usual-wordle')).toHaveTextContent('4/6');
     expect(screen.getByTestId('you-vs-usual-wordle')).toHaveTextContent('Half a guess better.');
     expect(screen.getByTestId('you-vs-usual-redactle')).toHaveTextContent("Best you've ever done.");

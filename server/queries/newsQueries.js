@@ -100,8 +100,19 @@ const listGamesAddedToday = `
   SELECT slug, name, created_at
   FROM games
   WHERE active = TRUE
-    AND (created_at AT TIME ZONE $1)::date = (NOW() AT TIME ZONE $1)::date
+    AND created_at >= NOW() - INTERVAL '24 hours'
   ORDER BY created_at DESC, slug ASC
+`;
+
+const listScoreEngagement = `
+  SELECT
+    s.score_id,
+    (SELECT COUNT(*)::int FROM score_likes l WHERE l.score_id = s.score_id) AS like_count,
+    (SELECT COUNT(*)::int FROM score_comments c WHERE c.score_id = s.score_id) AS comment_count,
+    EXISTS (
+      SELECT 1 FROM score_likes l WHERE l.score_id = s.score_id AND l.user_id = $2
+    ) AS liked
+  FROM unnest($1::int[]) AS s(score_id)
 `;
 
 module.exports = {
@@ -111,4 +122,5 @@ module.exports = {
   listGameFiledDays,
   findScope,
   listGamesAddedToday,
+  listScoreEngagement,
 };

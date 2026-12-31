@@ -279,6 +279,8 @@ describe('BoardGlance', () => {
     const user = userEvent.setup();
     renderGlance();
     const cards = await screen.findByTestId('board-glance-cards');
+    expect(cards).toHaveClass('overflow-x-auto', 'snap-x', 'snap-mandatory');
+    expect(cards.firstElementChild).toHaveClass('w-1/3', 'flex-col');
     expect(screen.queryByRole('navigation', { name: 'Time period' })).not.toBeInTheDocument();
     const scope = screen.getByRole('navigation', { name: 'Board scope' });
     expect(scope.parentElement).toHaveClass('justify-center');
@@ -397,6 +399,7 @@ describe('BoardGlance', () => {
     renderGlance();
     const cards = await screen.findByTestId('board-glance-cards');
     const card = within(cards).getByRole('article');
+    expect(within(card).getByRole('navigation', { name: 'Songless category' })).toHaveClass('overflow-x-auto');
     expect(within(card).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(card).getByRole('link', { name: 'Songless' })).toHaveAttribute(
       'href',

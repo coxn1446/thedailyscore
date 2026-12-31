@@ -20,9 +20,9 @@ const PERIODS = [
   { id: 'all', label: 'All time' },
 ];
 
-const tabClass = (active) =>
-  `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const chipClass = (active) =>
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-inset text-muted hover:text-primary'
   }`;
 
 const periodValue = (bag, period) => {
@@ -98,7 +98,7 @@ const BoardOverview = ({ period, onPeriod }) => {
   return (
     <section data-testid="board-overview" className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-space-sm bg-inset px-space-md py-space-sm">
-        <nav aria-label="Time period" className="flex min-w-0 flex-1 flex-wrap gap-space-lg">
+        <nav aria-label="Time period" className="inline-flex min-w-0 max-w-full flex-nowrap overflow-x-auto border border-border-strong">
           {PERIODS.map((item) => (
             <button
               key={item.id}
@@ -106,7 +106,7 @@ const BoardOverview = ({ period, onPeriod }) => {
               aria-pressed={item.id === period}
               data-track={`Board · ${item.label}`}
               onClick={() => onPeriod(item.id)}
-              className={tabClass(item.id === period)}
+              className={`${chipClass(item.id === period)} shrink-0`}
             >
               {item.label}
             </button>
@@ -120,12 +120,12 @@ const BoardOverview = ({ period, onPeriod }) => {
         ) : null}
         {!rows && !error ? <Loading label="Setting type…" /> : null}
         {rows && rows.length === 0 && !error ? (
-          <p className="mt-space-md px-space-md font-sans text-body-md text-muted">No games on.</p>
+          <p className="mt-space-md px-space-md font-masthead text-headline-md text-primary">No games on.</p>
         ) : null}
         {rows && rows.length ? (
-          <table data-testid="board-overview-table" className="mt-space-sm w-full border-collapse px-space-md">
+          <table data-testid="board-overview-table" className="mt-space-sm w-full border-collapse">
             <thead>
-              <tr className="border-b border-border">
+              <tr className="border-b-2 border-primary">
                 <th className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">Game</th>
                 <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Global</th>
                 <th className="px-space-md py-space-sm text-right font-sans text-kicker uppercase tracking-kicker text-muted">Friends</th>
@@ -135,7 +135,7 @@ const BoardOverview = ({ period, onPeriod }) => {
               {gamesByGenre(rows, popularity).map((genre) => (
                 <React.Fragment key={genre.id}>
                   <tr className="border-b border-border bg-inset">
-                    <th colSpan={3} className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-muted">
+                    <th colSpan={3} className="px-space-md py-space-sm text-left font-sans text-kicker uppercase tracking-kicker text-secondary">
                       {genre.name}
                     </th>
                   </tr>
@@ -151,7 +151,7 @@ const BoardOverview = ({ period, onPeriod }) => {
                       )
                       : '—';
                     return (
-                      <tr key={row.slug} className="border-b border-border">
+                      <tr key={row.slug} className="border-b border-border hover:bg-inset">
                         <td className="px-space-md py-space-sm">
                           <Link
                             to={`/board?game=${encodeURIComponent(row.slug)}&period=${period}${

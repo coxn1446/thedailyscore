@@ -31,6 +31,7 @@ const TABLES = [
   'comment_likes',
   'comment_reports',
   'comment_mentions',
+  'score_mentions',
   'parlor_messages',
   'parlor_reactions',
   'parlor_reads',
@@ -41,35 +42,20 @@ const TABLES = [
   'game_requests',
   'feature_requests',
   'bug_reports',
+  'developer_support_requests',
+  'developer_support_messages',
+  'oauth_clients',
+  'oauth_grants',
+  'oauth_authorization_codes',
+  'oauth_tokens',
+  'tiktok_posts',
 ];
 
 const TRUNCATE = [
-  'bug_reports',
-  'comment_mentions',
+  ...TABLES,
   'device_tokens',
-  'friendships',
-  'feature_requests',
-  'game_requests',
-  'games',
-  'group_games',
-  'group_members',
-  'groups',
-  'notifications',
-  'parlor_messages',
-  'parlor_reactions',
-  'parlor_reads',
-  'parlors',
-  'comment_likes',
-  'comment_reports',
-  'score_comments',
-  'score_likes',
-  'score_publications',
-  'scores',
   'session',
-  'user_blocks',
-  'user_games',
   'user_trophies',
-  'users',
 ];
 
 const remoteConfig = {
@@ -105,6 +91,14 @@ const resetSerial = async (client, table, column) => {
   );
 };
 
+const tableExists = async (client, schema, table) => {
+  const present = await client.query(
+    `SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = $2`,
+    [schema, table]
+  );
+  return present.rowCount > 0;
+};
+
 const jsonColumns = async (remote, table) => {
   const types = await remote.query(
     `SELECT column_name
@@ -116,12 +110,12 @@ const jsonColumns = async (remote, table) => {
 };
 
 const copyTable = async (remote, local, table) => {
-  const present = await remote.query(
-    `SELECT 1 FROM information_schema.tables WHERE table_schema = 'prod' AND table_name = $1`,
-    [table]
-  );
-  if (!present.rowCount) {
+  if (!(await tableExists(remote, 'prod', table))) {
     console.log(`  ${table}: skipped (not on prod)`);
+    return 0;
+  }
+  if (!(await tableExists(local, 'public', table))) {
+    console.log(`  ${table}: skipped (not on local)`);
     return 0;
   }
   const selected = await remote.query(`SELECT * FROM prod.${quoteIdent(table)}`);
@@ -153,11 +147,32 @@ const main = async () => {
   try {
     await remote.query('SET search_path TO prod, public');
     await local.query('SET search_path TO public');
+    const truncate = [];
+    for (const table of TRUNCATE) {
+      if (!(await tableExists(local, 'public', table))) continue;
+      const alwaysClear = table === 'device_tokens' || table === 'session' || table === 'user_trophies';
+      if (alwaysClear || (await tableExists(remote, 'prod', table))) {
+        truncate.push(`public.${quoteIdent(table)}`);
+      }
+    }
     await local.query('BEGIN');
-    await local.query(`TRUNCATE TABLE ${TRUNCATE.map((table) => `public.${quoteIdent(table)}`).join(', ')} RESTART IDENTITY CASCADE`);
+    if (truncate.length) {
+      await local.query(`TRUNCATE TABLE ${truncate.join(', ')} RESTART IDENTITY CASCADE`);
+    }
     console.log('Copying prod → local public');
     for (const table of TABLES) {
       await copyTable(remote, local, table);
+    }
+    const localHasGameCreatedAt = await local.query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'games' AND column_name = 'created_at'`
+    );
+    const prodHasGameCreatedAt = await remote.query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'prod' AND table_name = 'games' AND column_name = 'created_at'`
+    );
+    if (localHasGameCreatedAt.rowCount && !prodHasGameCreatedAt.rowCount) {
+      await local.query(`UPDATE games SET created_at = TIMESTAMPTZ '2020-01-01 00:00:00+00'`);
     }
     await resetSerial(local, 'users', 'user_id');
     await resetSerial(local, 'scores', 'score_id');
@@ -168,6 +183,9 @@ const main = async () => {
     await resetSerial(local, 'bug_reports', 'bug_report_id');
     await resetSerial(local, 'game_requests', 'request_id');
     await resetSerial(local, 'feature_requests', 'feature_request_id');
+    await resetSerial(local, 'developer_support_requests', 'support_request_id');
+    await resetSerial(local, 'developer_support_messages', 'message_id');
+    await resetSerial(local, 'oauth_grants', 'grant_id');
     await local.query('COMMIT');
     const counts = await local.query(`
       SELECT

@@ -26,43 +26,44 @@ const RequestGame = () => {
   };
 
   return (
-    <section className="max-w-measure border-t-2 border-primary pt-space-md">
+    <section className="mx-auto w-full max-w-md">
       <BackBar fallback="/" className="mb-space-md" />
-      <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">The Daily Score</p>
-      <h1 className="mt-space-sm font-masthead text-headline-lg text-primary text-balance">Request a game</h1>
-      {filed ? (
-        <p className="mt-space-lg font-sans text-body-md text-primary">Request filed.</p>
-      ) : (
-        <form onSubmit={submit} className="mt-space-lg space-y-space-md">
-          <div>
-            <label htmlFor="game-name" className={labelClass}>
-              Game
-            </label>
-            <input
-              id="game-name"
-              value={gameName}
-              onChange={(event) => setGameName(event.target.value)}
-              className={fieldClass}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="game-note" className={labelClass}>
-              Note
-            </label>
-            <textarea
-              id="game-note"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              rows={6}
-              className={`${fieldClass} font-mono`}
-            />
-          </div>
-          <button type="submit" disabled={pending} className={inkButtonClass}>
-            Submit
-          </button>
-        </form>
-      )}
+      <div data-testid="auth-panel" className="border border-primary bg-background p-space-lg py-space-xl">
+        <h1 className="font-masthead text-headline-lg-mobile text-primary text-balance md:text-headline-lg">Request a game</h1>
+        {filed ? (
+          <p className="mt-space-lg font-sans text-body-md text-primary">Request filed.</p>
+        ) : (
+          <form onSubmit={submit} className="mt-space-lg space-y-space-md">
+            <div>
+              <label htmlFor="game-name" className={labelClass}>
+                Game
+              </label>
+              <input
+                id="game-name"
+                value={gameName}
+                onChange={(event) => setGameName(event.target.value)}
+                className={fieldClass}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="game-note" className={labelClass}>
+                Note
+              </label>
+              <textarea
+                id="game-note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                rows={6}
+                className={`${fieldClass} font-mono`}
+              />
+            </div>
+            <button type="submit" disabled={pending} className={`${inkButtonClass} w-full`}>
+              Submit
+            </button>
+          </form>
+        )}
+      </div>
     </section>
   );
 };

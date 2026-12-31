@@ -38,7 +38,7 @@ const reader = {
   timezone: 'UTC',
   suspended: false,
   tos_accepted_version: '2026-12-27',
-  privacy_accepted_version: '2026-12-27',
+  privacy_accepted_version: '2026-12-31',
   password: 'hash',
 };
 

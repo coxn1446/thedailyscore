@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogOverlayClass,
+  dialogShellClass,
+  inkButtonClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import GameLogo from '../Brand/GameLogo';
 import { GAME_LINKS } from '../../helpers/gameCatalog';
 import { deleteGuestScore, guestArchiveRows, guestHomeGames } from '../../helpers/guestCache';
@@ -11,8 +16,8 @@ import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const ARCHIVE_PAGE = 20;
@@ -68,12 +73,12 @@ const DeleteScoreDialog = ({ pending, onCancel, onConfirm }) => {
   }, [onCancel]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onCancel}>
+    <div className={dialogOverlayClass} onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-score-title"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
+        className={`${dialogShellClass} max-w-md p-space-lg`}
         onClick={(event) => event.stopPropagation()}
       >
         <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">The Daily Score</p>
@@ -243,7 +248,7 @@ const GameArchive = ({ timeZone }) => {
           );
         })}
       </nav>
-      <nav aria-label="Archive sort" className="mt-space-sm flex gap-space-md">
+      <nav aria-label="Archive sort" className="mt-space-sm inline-flex max-w-full flex-nowrap overflow-x-auto border border-border-strong">
         {[
           { id: 'newest', label: 'Newest' },
           { id: 'oldest', label: 'Oldest' },
@@ -255,16 +260,16 @@ const GameArchive = ({ timeZone }) => {
             type="button"
             aria-pressed={sort === item.id}
             onClick={() => setSort(item.id)}
-            className={tabClass(sort === item.id)}
+            className={`${tabClass(sort === item.id)} shrink-0`}
           >
             {item.label}
           </button>
         ))}
       </nav>
       {visible.length ? (
-        <ul className="mt-space-lg space-y-space-md">
+        <ul className="mt-space-md border border-border">
           {visible.map((row) => (
-            <li key={row.score_id} className="border border-border bg-inset p-space-sm">
+            <li key={row.score_id} className="border-b border-border px-space-sm py-space-sm last:border-b-0">
               <div className="flex items-baseline justify-between gap-space-md">
                 <p className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
                   <GameLogo slug={row.game.slug} />

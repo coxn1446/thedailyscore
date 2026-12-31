@@ -30,6 +30,7 @@ describe('score parsers', () => {
       'globle',
       'flagle',
       'paint-swirl',
+      'cinenerdle',
     ]);
   });
 
@@ -235,6 +236,19 @@ describe('score parsers', () => {
       hints: 4,
     });
     expect(parsePaste('I cracked Redactle #10 in 4 guesses!\n🎲 9 | 🔥 1 | Avg 10 | Hints: none | ⏱️ 1m', { now })).toBeNull();
+
+    const oneGuess = parsePaste(
+      ['I cracked Redactle #1729 in 1 guess!', '🎯 Snipe', '🎲 1 | 🔥 2 | Avg 38.00 | Hints: none | ⏱️ 2m10'].join('\n'),
+      { now }
+    );
+    expect(oneGuess).toMatchObject({
+      slug: 'redactle',
+      puzzle_number: 1729,
+      guesses: 1,
+      solved: true,
+      duration_seconds: 130,
+      hints: 0,
+    });
   });
 
   test('reads a Time Guesser share and drops the site link', () => {
@@ -796,6 +810,54 @@ describe('score parsers', () => {
     expect(puzzleDate('paint-swirl', 33)).toBe('2026-12-29');
     expect(parsePaste('PaintSwirl #33 — 52/300\n🟨 52', { now: globleNow })).toBeNull();
     expect(parsePaste('PaintSwirl Practice — 80/100\n🟩 80', { now: globleNow })).toBeNull();
+  });
+
+  test('reads a solved CineNerdle Original share', () => {
+    const cineNow = new Date('2026-12-31T18:00:00.000Z');
+    expect(parsePaste([
+      'CineNerdle #1520',
+      '🟪🟪🟪🟪',
+      '🟦🟦🟦🟦',
+      '🟥🟥🟥🟥',
+      '🟧🟧🟩🟩',
+      '',
+      'Swaps Left: 6',
+      'www.cinenerdle.app',
+    ].join('\n'), { now: cineNow })).toMatchObject({
+      slug: 'cinenerdle',
+      puzzle_number: 1520,
+      score: 9,
+      solved: true,
+    });
+    expect(puzzleDate('cinenerdle', 1)).toBe('2022-11-03');
+    expect(puzzleDate('cinenerdle', 1520)).toBe('2026-12-31');
+    expect(parsePaste([
+      'CineNerdle #1520',
+      '🟪🟪🟪🟪',
+      '🟦🟦🟦⬜',
+      '🟥🟥🟥🟥',
+      '🟧🟧🟩🟩',
+      'Swaps Left: 0',
+      'www.cinenerdle.app',
+    ].join('\n'), { now: cineNow })).toBeNull();
+    expect(parsePaste([
+      'CineNerdle #R1292',
+      '🟪🟪🟪🟪',
+      '🟦🟦🟦🟦',
+      '🟥🟥🟥🟥',
+      '🟧🟧🟩🟩',
+      'Swaps Left: 6',
+      'www.cinenerdle.app',
+    ].join('\n'), { now: cineNow })).toBeNull();
+    expect(parsePaste([
+      'CineNerdle #1520',
+      '🟪🟪🟪🟪',
+      '🟦🟦🟦🟦',
+      '🟥🟥🟥🟥',
+      '🟧🟧🟩🟩',
+      'Swaps Left: 6',
+      'www.cinenerdle.app/puzzles/original/1520/abc123',
+    ].join('\n'), { now: cineNow })).toBeNull();
   });
 
   test('leaves a Factoroid share unrecognized', () => {

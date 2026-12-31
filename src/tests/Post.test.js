@@ -86,6 +86,7 @@ describe('Post', () => {
     renderPost();
     expect(screen.getByRole('button', { name: '← Back' })).toBeInTheDocument();
     expect(await screen.findByText('355')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Comments' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit caption' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Bea/ })).toHaveAttribute('href', '/profile/bea');
     expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();

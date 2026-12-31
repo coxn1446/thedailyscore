@@ -21,7 +21,12 @@ describe('notification service', () => {
   });
 
   test('stores a like for the author and skips a self notice', async () => {
-    query.mockResolvedValue({ rows: [{ notification_id: 3 }] });
+    query.mockImplementation(async (sql) => {
+      if (sql === notificationQueries.findPrefs) {
+        return { rows: [{ notifications: true, alert_likes: true }] };
+      }
+      return { rows: [{ notification_id: 3 }] };
+    });
     const saved = await notificationService.record({
       userId: 4,
       actorId: 8,
@@ -156,6 +161,7 @@ describe('notification service', () => {
     query
       .mockResolvedValueOnce({ rows: [{ user_id: 4, handle: 'ada', display_name: 'Ada' }] })
       .mockResolvedValueOnce({ rows: [{ user_id: 4 }, { user_id: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ notifications: true }] })
       .mockResolvedValueOnce({ rows: [{ notification_id: 9 }] });
     const saved = await notificationService.notifyStaff({ actorId: 4, kind: 'game_request' });
     expect(saved).toEqual({ notified: 1 });
@@ -174,6 +180,7 @@ describe('notification service', () => {
 
   test('notifies the filer about an admin reply', async () => {
     query
+      .mockResolvedValueOnce({ rows: [{ notifications: true }] })
       .mockResolvedValueOnce({ rows: [{ notification_id: 11 }] })
       .mockResolvedValueOnce({ rows: [{ user_id: 1, handle: 'will', display_name: 'Will' }] });
     const saved = await notificationService.notifyReply({

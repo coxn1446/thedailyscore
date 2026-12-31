@@ -99,6 +99,7 @@ describe('BoardOverview', () => {
     );
     expect(within(table).getByText('3rd/12')).toBeInTheDocument();
     expect(within(table).getByText('1st/2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveClass('bg-primary');
 
     await user.click(screen.getByRole('button', { name: 'Week' }));
     expect(onPeriod).toHaveBeenCalledWith('week');

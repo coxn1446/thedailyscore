@@ -20,7 +20,7 @@ const quietButton =
   'inline-flex items-center justify-center gap-space-xs bg-module px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-muted';
 
 const HowToPlay = () => (
-  <figure className="mt-space-lg">
+  <figure>
     <p className={`${calloutClass} text-center`}>Paste your daily game score here</p>
     <div aria-hidden="true" className="flex flex-col items-center">
       <div className="h-3 w-px bg-secondary" />

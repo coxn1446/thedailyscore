@@ -16,7 +16,7 @@ const upsertPost = `
 const listPostedToday = `
   SELECT video_id, url, title, posted_at
   FROM tiktok_posts
-  WHERE (posted_at AT TIME ZONE $1)::date = (NOW() AT TIME ZONE $1)::date
+  WHERE posted_at >= NOW() - INTERVAL '24 hours'
   ORDER BY posted_at DESC, video_id DESC
 `;
 

@@ -1,6 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogBodyClass,
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogListClass,
+  dialogOverlayClass,
+  dialogRowClass,
+  dialogShellClass,
+  dialogTitleClass,
+  fieldClass,
+  inkButtonClass,
+  labelClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import { KeyboardClearance } from '../Keyboard/KeyboardClearance';
 import { fileFeatureRequest } from '../../helpers/featureRequestHelpers';
@@ -62,21 +75,23 @@ const RequestForm = ({
 );
 
 const HowToPlayDialog = ({ onClose }) => (
-  <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-inset px-margin py-space-xl" onClick={onClose}>
+  <div className={dialogOverlayClass} onClick={onClose}>
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="how-to-play-title"
-      className="my-auto w-full max-w-md border border-primary bg-background p-space-lg"
+      className={`${dialogShellClass} max-w-md`}
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="flex items-start justify-between gap-space-md">
-        <h2 id="how-to-play-title" className="font-masthead text-headline-md text-primary">How to Play</h2>
-        <button type="button" aria-label="Close" data-track="How to Play · Close" onClick={onClose} className="text-primary">
+      <div className={dialogHeaderClass}>
+        <h2 id="how-to-play-title" className={dialogTitleClass}>How to Play</h2>
+        <button type="button" aria-label="Close" data-track="How to Play · Close" onClick={onClose} className={dialogCloseClass}>
           <CloseMark />
         </button>
       </div>
-      <HowToPlay />
+      <div className={dialogBodyClass}>
+        <HowToPlay />
+      </div>
     </div>
   </div>
 );
@@ -152,32 +167,33 @@ const SupportDialog = ({ signedIn, onClose, panel = 'home' }) => {
 
   return (
     <>
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-inset px-margin py-space-xl" onClick={onClose}>
+    <div className={dialogOverlayClass} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="support-title"
-        className="my-auto w-full max-w-md border border-primary bg-background p-space-lg"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-space-md">
-          <h2 id="support-title" className="font-masthead text-headline-md text-primary">Support</h2>
-          <button type="button" aria-label="Close" data-track="Support · Close" onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="support-title" className={dialogTitleClass}>Support</h2>
+          <button type="button" aria-label="Close" data-track="Support · Close" onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
+        <div className={dialogBodyClass}>
         {filed ? (
-          <p className="mt-space-lg font-sans text-body-md text-primary">Request filed.</p>
+          <p className="font-sans text-body-md text-primary">Request filed.</p>
         ) : null}
         {!filed && view === 'home' ? (
-          <div className="mt-space-lg flex flex-col items-center gap-space-sm">
-            <button type="button" data-track="Support · How to Play" onClick={() => setHowTo(true)} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+          <div className={dialogListClass}>
+            <button type="button" data-track="Support · How to Play" onClick={() => setHowTo(true)} className={dialogRowClass}>
               How to Play
             </button>
-            <button type="button" data-track="Support · Request a Feature" onClick={openFeature} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+            <button type="button" data-track="Support · Request a Feature" onClick={openFeature} className={dialogRowClass}>
               Request A Feature
             </button>
-            <button type="button" data-track="Support · Request a Game" onClick={openGame} className={`${ruleButtonClass} w-56 justify-center text-center`}>
+            <button type="button" data-track="Support · Request a Game" onClick={openGame} className={dialogRowClass}>
               Request A Game
             </button>
           </div>
@@ -211,6 +227,7 @@ const SupportDialog = ({ signedIn, onClose, panel = 'home' }) => {
             onBack={() => (panel === 'home' ? setView('home') : onClose())}
           />
         ) : null}
+        </div>
       </div>
     </div>
     {howTo ? (

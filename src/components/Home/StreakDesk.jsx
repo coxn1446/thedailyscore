@@ -8,16 +8,16 @@ const TABS = [
 ];
 
 const tabClass = (active) =>
-  `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+  `px-space-md py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const StreakDesk = ({ scope = 'global', games = null }) => {
   const [tab, setTab] = useState('hill');
 
   return (
-    <section aria-label="Streaks" data-testid="streak-desk" className="mt-space-md w-full border border-border-strong bg-background px-space-sm py-space-sm">
-      <nav aria-label="Streak lists" className="flex flex-wrap gap-space-lg">
+    <section aria-label="Streaks" data-testid="streak-desk" className="mt-space-lg w-full border border-border-strong bg-background px-space-md py-space-md">
+      <nav aria-label="Streak lists" className="inline-flex border border-border-strong">
         {TABS.map((item) => (
           <button
             key={item.id}

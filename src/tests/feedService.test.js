@@ -68,6 +68,9 @@ const install = () => {
       const average = same.length ? same.reduce((sum, row) => sum + Number(row.score), 0) / same.length : null;
       return { rows: [{ average_score: average, average_guesses: null }] };
     }
+    if (sql === notificationQueries.findPrefs) {
+      return { rows: [{ notifications: true, alert_likes: true, alert_comments: true, alert_mentions: true }] };
+    }
     if (sql === notificationQueries.insertNotification) return { rows: [{ notification_id: 1 }] };
     if (sql === feedQueries.listFeed || sql === feedQueries.listFriendsFeed || sql === feedQueries.findPost) {
       const readerId = Number(params[0]);

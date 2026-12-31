@@ -27,6 +27,7 @@ describe('gameCatalog', () => {
       ['scorillion', '🏟️', 'https://scorillion.io'],
       ['deep-sleeper', '🏈', 'https://sticktothemodel.com/games/deep-sleeper'],
       ['glyph', '🜁', 'https://glyph.today/'],
+      ['cinenerdle', '🎬', 'https://www.cinenerdle.app/'],
     ]);
     expect(gameMark('krillion')).toBe('🦐');
     expect(gameMark('missing')).toBe('');
@@ -43,6 +44,7 @@ describe('gameCatalog', () => {
       ['Medical', ['medrare']],
       ['Nature', ['blird']],
       ['Music', ['songless']],
+      ['Film / TV', ['cinenerdle']],
     ]);
   });
 
@@ -61,6 +63,7 @@ describe('gameCatalog', () => {
       'Medical',
       'Nature',
       'Music',
+      'Film / TV',
     ]);
   });
 });

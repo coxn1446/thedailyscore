@@ -13,7 +13,7 @@ import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { fetchPlayer } from '../../helpers/profileHelpers';
 import { portraitInitial } from '../../helpers/portrait';
 import { selectUser } from '../../store/auth.reducer';
-import { ruleButtonClass } from '../Auth/AuthPageLayout';
+import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import GameLogo from '../Brand/GameLogo';
 import TrophyCase from './TrophyCase';
 import { visitRead, visitWrite } from '../../utils/visitCache';
@@ -25,9 +25,9 @@ const PERIODS = [
   { id: 'all', label: 'All time' },
 ];
 
-const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const periodChipClass = (active) =>
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const formatStat = (game) => {
@@ -154,63 +154,68 @@ const PublicProfile = ({ handle }) => {
 
   return (
     <section>
-      <div className="flex items-center gap-space-md">
-        {player.user.portrait_url ? (
-          <img src={player.user.portrait_url} alt="" className="portrait h-16 w-16 border border-primary object-cover" />
-        ) : (
-          <span className="portrait flex h-16 w-16 items-center justify-center border border-primary font-masthead text-headline-md text-primary">
-            {portraitInitial(name)}
-          </span>
-        )}
-        <div>
-          <h1 className="font-masthead text-headline-lg text-primary">{name}</h1>
-          <p className="font-mono text-caption text-muted">@{player.user.handle}</p>
+      <div className="flex flex-col gap-space-md border-b-2 border-primary pb-space-lg">
+        <div className="flex items-center gap-space-md">
+          {player.user.portrait_url ? (
+            <img src={player.user.portrait_url} alt="" className="portrait h-20 w-20 border border-primary object-cover" />
+          ) : (
+            <span className="portrait flex h-20 w-20 items-center justify-center border border-primary font-masthead text-headline-md text-primary">
+              {portraitInitial(name)}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="font-masthead text-headline-lg text-primary text-balance">{name}</h1>
+            <p className="font-mono text-caption text-muted">@{player.user.handle}</p>
+          </div>
         </div>
+        {status !== 'self' ? (
+          <div className="grid grid-cols-2 gap-space-sm">
+            <button
+              type="button"
+              onClick={follow}
+              className={`${inkButtonClass} w-full justify-center`}
+            >
+              {label}
+            </button>
+            <button
+              type="button"
+              data-track={player.blocked ? 'Unblock' : 'Block'}
+              onClick={toggleBlock}
+              className={`${ruleButtonClass} w-full justify-center`}
+            >
+              {player.blocked ? 'Unblock' : 'Block'}
+            </button>
+          </div>
+        ) : null}
       </div>
-      {status !== 'self' ? (
-        <div className="mt-space-lg flex flex-wrap gap-space-sm">
-          <button
-            type="button"
-            onClick={follow}
-            className={ruleButtonClass}
-          >
-            {label}
-          </button>
-          <button
-            type="button"
-            data-track={player.blocked ? 'Unblock' : 'Block'}
-            onClick={toggleBlock}
-            className={ruleButtonClass}
-          >
-            {player.blocked ? 'Unblock' : 'Block'}
-          </button>
-        </div>
-      ) : null}
       <TrophyCase trophies={player.trophies || []} />
       {error ? <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p> : null}
-      <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
-        {PERIODS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={span === item.id}
-            onClick={() => setSpan(item.id)}
-            className={tabClass(span === item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      <div className="mt-space-lg flex flex-wrap items-center justify-between gap-space-sm">
+        <h2 className="font-masthead text-headline-md text-primary">Stats</h2>
+        <nav aria-label="Stats period" className="inline-flex max-w-full flex-nowrap overflow-x-auto border border-border-strong">
+          {PERIODS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={span === item.id}
+              onClick={() => setSpan(item.id)}
+              className={`${periodChipClass(span === item.id)} shrink-0`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </div>
       {rows.length ? (
-        <div className="mt-space-md">
-          <div className={`grid gap-space-md border-b border-border py-space-sm ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className="mt-space-md overflow-x-auto border border-border">
+          <div className={`grid gap-space-md border-b-2 border-primary px-space-sm py-space-sm ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Game</span>
             <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Best Score</span>
             {yours ? <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">You</span> : null}
           </div>
           <ul>
             {rows.map((row) => (
-              <li key={row.slug} className={`grid items-center gap-space-md border-b border-border py-space-sm ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <li key={row.slug} className={`grid items-center gap-space-md border-b border-border px-space-sm py-space-sm last:border-b-0 ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 <span className="flex items-center gap-space-sm font-sans text-body-md text-primary">
                   <GameLogo slug={row.slug} />
                   {row.name}

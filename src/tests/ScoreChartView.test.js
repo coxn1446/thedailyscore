@@ -106,6 +106,8 @@ describe('ScoreChart view', () => {
     expect(within(chart).getByRole('list')).toHaveClass('flex-wrap');
     expect(within(chart).getByRole('list')).not.toHaveClass('overflow-x-auto');
     expect(within(chart).getByLabelText('Wordle 2026-12-01 3/6')).toBeInTheDocument();
+    expect(within(chart).getByLabelText('Wordle 2026-12-01 3/6')).toHaveClass('fill-game-wordle');
+    expect(chart.querySelector('polyline')).toHaveClass('stroke-game-wordle');
     expect(within(chart).queryByLabelText('Krillion 2026-12-01 210')).not.toBeInTheDocument();
 
     await user.click(krillion);

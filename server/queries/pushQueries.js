@@ -28,6 +28,22 @@ const listTokensForUsers = `
 `;
 
 // remind_daily is on, and no score was posted on the current local date.
+const listAlertPrefs = `
+  SELECT
+    user_id,
+    notifications,
+    remind_daily,
+    alert_crown,
+    alert_likes,
+    alert_comments,
+    alert_mentions,
+    alert_friends,
+    alert_top_story
+  FROM users
+  WHERE user_id = ANY($1::int[])
+    AND suspended = FALSE
+`;
+
 const listReminderCandidates = `
   SELECT u.user_id, u.display_name, u.handle, u.timezone
   FROM users u
@@ -47,5 +63,6 @@ const listReminderCandidates = `
 module.exports = {
   listMemberAlerts,
   listTokensForUsers,
+  listAlertPrefs,
   listReminderCandidates,
 };

@@ -2,13 +2,16 @@ const { isDbHealthy, query } = require('../db');
 const newsQueries = require('../queries/newsQueries');
 const tiktokQueries = require('../queries/tiktokQueries');
 const trophyQueries = require('../queries/trophyQueries');
+const newsTopQueries = require('../queries/newsTopQueries');
 const friendService = require('./friendService');
 const hillService = require('./hillService');
 const tiktokService = require('./tiktokService');
+const productUpdateService = require('./productUpdateService');
+const newsStoryService = require('./newsStoryService');
 const { songless } = require('../parsers');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
-const CAROUSEL_CAP = 12;
+const CAROUSEL_CAP = 8;
 
 const TOP_KINDS = ['site_record', 'perfect', 'personal_best', 'hill_snap_10', 'crown', 'streak_long'];
 const REGULAR_KINDS = [
@@ -454,16 +457,53 @@ const presentTiktokStory = (row) => ({
   game: null,
 });
 
-const listAnnouncements = async (timezone) => {
+const listAnnouncements = async () => {
   await tiktokService.refreshIfStale();
-  const [games, tiktoks] = await Promise.all([
-    query(newsQueries.listGamesAddedToday, [timezone]),
-    query(tiktokQueries.listPostedToday, [timezone]),
+  const [games, tiktoks, updates] = await Promise.all([
+    query(newsQueries.listGamesAddedToday),
+    query(tiktokQueries.listPostedToday),
+    productUpdateService.listRecent(),
   ]);
   return [
+    ...updates,
     ...games.rows.map(presentGameStory),
     ...tiktoks.rows.map(presentTiktokStory),
   ];
+};
+
+const maybeNotifyGlobalTop = async (top) => {
+  if (!top?.id || !top.headline) return { notified: 0 };
+  const claimed = await query(newsTopQueries.claimNotice, [top.id]);
+  if (!claimed.rows[0]) return { notified: 0 };
+  const authorId = top.user?.user_id ? Number(top.user.user_id) : null;
+  const listed = await query(newsTopQueries.listRecipients, [authorId]);
+  const ids = listed.rows.map((row) => Number(row.user_id)).filter((id) => Number.isInteger(id) && id > 0);
+  if (!ids.length) return { notified: 0 };
+  const notificationService = require('./notificationService');
+  const pushService = require('./pushService');
+  await Promise.all(ids.map((userId) => notificationService.record({
+    userId,
+    actorId: authorId,
+    kind: 'top_story',
+    scoreId: top.score_id || null,
+    body: top.headline,
+  }).catch(() => null)));
+  try {
+    await pushService.notifyTopStory({ userIds: ids, headline: top.headline });
+  } catch (err) {
+    console.error('Top story push failed:', err.message);
+  }
+  return { notified: ids.length };
+};
+
+const refreshGlobalTopNotice = async () => {
+  try {
+    const edition = await list(null, { scope: 'global', tz: 'UTC', skipNotice: true });
+    return maybeNotifyGlobalTop(edition.top);
+  } catch (err) {
+    console.error('Top story notice failed:', err.message);
+    return { notified: 0 };
+  }
 };
 
 const withAnnouncements = (edition, announcements) => {
@@ -497,11 +537,20 @@ const list = async (viewer, queryParams = {}) => {
   }
 
   const viewerToday = isoInZone(new Date(), timezone);
-  const announcements = await listAnnouncements(timezone);
+  const announcements = await listAnnouncements();
   const todayRows = await query(newsQueries.listFiledToday, [timezone, viewerId, userIds]);
   const filed = todayRows.rows;
+  const finish = async (edition) => {
+    const stamped = await newsStoryService.attachEngagement(edition, viewerId);
+    if (scope === 'everyone' && queryParams.skipNotice !== true) {
+      maybeNotifyGlobalTop(stamped.top).catch((err) => {
+        console.error('Top story notice failed:', err.message);
+      });
+    }
+    return stamped;
+  };
   if (!filed.length) {
-    return withAnnouncements({ scope, today: viewerToday, top: null, stories: [] }, announcements);
+    return finish(withAnnouncements({ scope, today: viewerToday, top: null, stories: [] }, announcements));
   }
 
   const gameIds = [...new Set(filed.map((row) => Number(row.game_id)))];
@@ -556,7 +605,7 @@ const list = async (viewer, queryParams = {}) => {
     if (story) stories.push(story);
   }
 
-  return withAnnouncements({ scope, today: viewerToday, ...pickEdition(stories) }, announcements);
+  return finish(withAnnouncements({ scope, today: viewerToday, ...pickEdition(stories) }, announcements));
 };
 
 module.exports = {
@@ -564,6 +613,8 @@ module.exports = {
   detectForScore,
   pickEdition,
   headlineFor,
+  maybeNotifyGlobalTop,
+  refreshGlobalTopNotice,
   TOP_KINDS,
   REGULAR_KINDS,
 };

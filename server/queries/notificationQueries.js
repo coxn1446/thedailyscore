@@ -39,6 +39,18 @@ const countUnread = `
     AND read_at IS NULL
 `;
 
+const findPrefs = `
+  SELECT
+    notifications,
+    alert_likes,
+    alert_comments,
+    alert_mentions,
+    alert_friends,
+    alert_top_story
+  FROM users
+  WHERE user_id = $1
+`;
+
 const markRead = `
   UPDATE notifications
   SET read_at = NOW()
@@ -50,5 +62,6 @@ module.exports = {
   insertNotification,
   listNotifications,
   countUnread,
+  findPrefs,
   markRead,
 };

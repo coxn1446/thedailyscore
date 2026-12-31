@@ -1,13 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import toast from 'react-hot-toast';
 import GameLogo from '../Brand/GameLogo';
+import { CommentMark, LikeMark } from '../Brand/Marks';
 import wordmark from '../../assets/the-daily-score-wordmark.png';
-import { fetchNews, newsStoryPanel } from '../../helpers/newsHelpers';
+import { fetchNews, likeNewsStory, newsCommentHref, newsStoryKicker, newsStoryKickerClass, newsStoryPanel, unlikeNewsStory } from '../../helpers/newsHelpers';
+import { likeScore, unlikeScore } from '../../helpers/feedHelpers';
 import { FRIENDS_EVENT } from '../../helpers/friendHelpers';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
+import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import StreakDesk from './StreakDesk';
+import YouVsUsual from './YouVsUsual';
+import JustPlayed from './JustPlayed';
+
+const DESKTOP_QUERY = '(min-width: 1024px)';
 
 const storyHref = (story) => {
   if (typeof story?.href === 'string' && story.href.trim()) return story.href.trim();
@@ -55,45 +64,143 @@ const StoryMark = ({ story, className = 'h-6 w-auto' }) => {
   );
 };
 
-const TopStory = ({ story }) => {
-  if (!story) return null;
+const StoryActions = ({ story, viewerId, onChange }) => {
+  const liked = Boolean(story?.liked);
+  const likeCount = Number(story?.like_count) || 0;
+  const commentCount = Number(story?.comment_count) || 0;
+  const likeLabel = `${liked ? 'Liked' : 'Like'} ${likeCount}`;
+  const commentLabel = `Comment ${commentCount}`;
+
+  const toggleLike = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!viewerId) {
+      notifyLoginRequired('like');
+      return;
+    }
+    const previous = story;
+    const nextLiked = !liked;
+    onChange({
+      ...story,
+      liked: nextLiked,
+      like_count: Math.max(0, likeCount + (nextLiked ? 1 : -1)),
+    });
+    try {
+      const next = story.score_id
+        ? (nextLiked ? await likeScore(story.score_id) : await unlikeScore(story.score_id))
+        : (nextLiked ? await likeNewsStory(story.id) : await unlikeNewsStory(story.id));
+      onChange({ ...previous, liked: next.liked, like_count: next.like_count });
+    } catch (err) {
+      onChange(previous);
+      toast.error(err.message || 'Could not like');
+    }
+  };
+
   return (
-    <StoryLink
-      story={story}
-      testId="news-top"
-      className={`mt-space-md block px-space-sm pb-space-xl pt-space-sm ${newsStoryPanel(story)}`}
-    >
-      <div className="flex items-center justify-between gap-space-md">
-        <p className="font-sans text-kicker uppercase tracking-kicker">Top Story</p>
-        {story.game?.slug ? (
-          <GameLogo slug={story.game.slug} className="h-16 w-16 shrink-0 text-headline-lg" />
-        ) : (
-          <StoryMark story={story} className="h-8 w-auto" />
-        )}
-      </div>
-      <h2 className="mt-space-md font-masthead text-headline-lg-mobile text-balance md:text-headline-lg">
-        {story.headline}
-      </h2>
-    </StoryLink>
+    <div className="mt-auto flex items-center justify-end gap-space-md px-space-md pb-space-sm pt-space-xs text-primary">
+      <button
+        type="button"
+        aria-label={likeLabel}
+        aria-pressed={liked}
+        data-track="Like news"
+        onClick={toggleLike}
+        className="inline-flex items-center gap-space-xs font-mono text-body-md text-primary"
+      >
+        <LikeMark filled={liked} className="h-6 w-6" />
+        {likeCount}
+      </button>
+      <Link
+        to={newsCommentHref(story)}
+        aria-label={commentLabel}
+        data-track="Comment news"
+        onClick={(event) => {
+          if (!viewerId) {
+            event.preventDefault();
+            notifyLoginRequired('comment');
+          }
+        }}
+        className="inline-flex items-center gap-space-xs font-mono text-body-md text-primary"
+      >
+        <CommentMark className="h-6 w-6" />
+        {commentCount}
+      </Link>
+    </div>
   );
 };
 
-const RegularStory = ({ story }) => (
-  <StoryLink
-    story={story}
-    className={`relative flex h-full min-w-0 shrink-0 basis-4/5 flex-col justify-between px-space-md py-space-md sm:basis-1/2 ${newsStoryPanel(story)}`}
-  >
-    <div className="flex items-center justify-between gap-space-sm">
-      <p className="min-w-0 font-sans text-kicker uppercase tracking-kicker">
-        {story.game?.name || 'The Daily Score'}
-      </p>
-      <StoryMark story={story} className={story.game?.slug ? 'h-6 w-6' : 'h-6 w-auto'} />
+const TopStory = ({ story, viewerId, onChange }) => {
+  if (!story) return null;
+  return (
+    <div className={`mt-space-md ${newsStoryPanel(story)}`}>
+      <StoryLink
+        story={story}
+        testId="news-top"
+        className="block px-space-md pb-space-md pt-space-md"
+      >
+        <div className="flex items-center justify-between gap-space-md">
+          <p className="font-sans text-kicker uppercase tracking-kicker">Top Story</p>
+          {story.game?.slug ? (
+            <GameLogo slug={story.game.slug} className="h-16 w-16 shrink-0 text-headline-lg" />
+          ) : (
+            <StoryMark story={story} className="h-8 w-auto" />
+          )}
+        </div>
+        <h2 className="mt-space-md font-masthead text-headline-lg-mobile text-balance md:text-headline-lg">
+          {story.headline}
+        </h2>
+      </StoryLink>
+      <StoryActions story={story} viewerId={viewerId} onChange={onChange} />
     </div>
-    <p className="mt-space-sm font-masthead text-headline-md text-balance">{story.headline}</p>
-  </StoryLink>
+  );
+};
+
+const RegularStory = ({ story, viewerId, onChange, stacked = false }) => (
+  <div className={`relative flex h-full min-w-0 flex-col justify-between ${stacked ? 'w-full' : 'shrink-0 basis-4/5 sm:basis-1/2'} ${newsStoryPanel(story)}`}>
+    <StoryLink
+      story={story}
+      className="flex min-h-0 flex-1 flex-col justify-between px-space-md py-space-md"
+    >
+      <div className="flex items-center justify-between gap-space-sm">
+        <p className={`min-w-0 ${newsStoryKickerClass(story)}`}>
+          {newsStoryKicker(story)}
+        </p>
+        <StoryMark story={story} className={story.game?.slug ? 'h-6 w-6' : 'h-6 w-auto'} />
+      </div>
+      <p className="mt-space-sm font-masthead text-headline-md text-balance">{story.headline}</p>
+    </StoryLink>
+    <StoryActions story={story} viewerId={viewerId} onChange={onChange} />
+  </div>
 );
 
-const NewsDesk = ({ scope = 'global' }) => {
+const StoryStack = ({ stories, viewerId, onChange, testId }) => {
+  if (!stories.length) return null;
+  return (
+    <div data-testid={testId} className="mt-space-md grid grid-cols-2 gap-space-sm">
+      {stories.map((story) => (
+        <div key={story.id} className="h-48 min-w-0">
+          <RegularStory story={story} viewerId={viewerId} onChange={onChange} stacked />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const useDesktop = () => {
+  const [desktop, setDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const media = window.matchMedia(DESKTOP_QUERY);
+    const sync = () => setDesktop(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  return desktop;
+};
+
+const useNewsEdition = (scope) => {
   const user = useSelector(selectUser);
   const activeScope = scope === 'friends' ? 'friends' : 'global';
   const [edition, setEdition] = useState(() => {
@@ -137,35 +244,135 @@ const NewsDesk = ({ scope = 'global' }) => {
     };
   }, [activeScope, user?.user_id]);
 
-  const stories = Array.isArray(edition?.stories) ? edition.stories : [];
+  const patchStory = (next) => {
+    setEdition((current) => {
+      if (!current) return current;
+      const updated = {
+        ...current,
+        top: current.top?.id === next.id ? next : current.top,
+        stories: (current.stories || []).map((story) => (story.id === next.id ? next : story)),
+      };
+      visitWrite(user?.user_id, 'news', '', updated);
+      return updated;
+    });
+  };
+
+  return { user, edition, error, patchStory };
+};
+
+const NewsStatus = ({ edition, error, stories }) => (
+  <>
+    {error ? (
+      <p role="alert" className="font-sans text-body-md text-error">{error}</p>
+    ) : null}
+    {edition && !edition.top && !stories.length && !error ? (
+      <p className="font-masthead text-headline-md text-primary">No news today.</p>
+    ) : null}
+    {isBreaking(edition?.top?.created_at) ? (
+      <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">
+        <span>BREAKING NEWS!</span>
+      </p>
+    ) : null}
+  </>
+);
+
+const NewsDesk = ({ scope = 'global' }) => {
+  const { user, edition, error, patchStory } = useNewsEdition(scope);
+  const stories = Array.isArray(edition?.stories) ? edition.stories.slice(0, 8) : [];
 
   return (
-    <section aria-label="News" data-testid="news-desk" className="w-full border-t border-border pt-space-md">
-      {error ? (
-        <p role="alert" className="font-sans text-body-md text-error">{error}</p>
-      ) : null}
-      {edition && !edition.top && !stories.length && !error ? (
-        <p className="font-masthead text-headline-md text-primary">No news today.</p>
-      ) : null}
-      {isBreaking(edition?.top?.created_at) ? (
-        <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">
-          <span>BREAKING NEWS!</span>
-        </p>
-      ) : null}
-      <TopStory story={edition?.top} />
+    <section aria-label="News" data-testid="news-desk" className="w-full pt-space-lg">
+      <NewsStatus edition={edition} error={error} stories={stories} />
+      <TopStory story={edition?.top} viewerId={user?.user_id} onChange={patchStory} />
       {stories.length ? (
         <div
           data-testid="news-carousel"
-          className="mt-space-md flex gap-space-sm touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain"
+          className="mt-space-md flex gap-space-sm overflow-x-auto overflow-y-hidden overscroll-x-contain"
         >
           {stories.map((story) => (
-            <div key={story.id} className="h-40 min-w-0 shrink-0 basis-4/5 sm:basis-1/2">
-              <RegularStory story={story} />
+            <div key={story.id} className="h-48 min-w-0 shrink-0 basis-4/5 sm:basis-1/2">
+              <RegularStory story={story} viewerId={user?.user_id} onChange={patchStory} />
             </div>
           ))}
         </div>
       ) : null}
     </section>
+  );
+};
+
+export const HomeFold = ({ scope = 'global', games = null }) => {
+  const desktop = useDesktop();
+  const { user, edition, error, patchStory } = useNewsEdition(scope);
+  const stories = Array.isArray(edition?.stories) ? edition.stories.slice(0, 8) : [];
+  const viewerId = user?.user_id;
+
+  if (!desktop) {
+    return (
+      <div className="mx-auto flex w-full min-w-0 max-w-full flex-col">
+        <section aria-label="News" data-testid="news-desk" className="w-full pt-space-lg">
+          <NewsStatus edition={edition} error={error} stories={stories} />
+          <TopStory story={edition?.top} viewerId={viewerId} onChange={patchStory} />
+          {stories.length ? (
+            <div
+              data-testid="news-carousel"
+              className="mt-space-md flex gap-space-sm overflow-x-auto overflow-y-hidden overscroll-x-contain"
+            >
+              {stories.map((story) => (
+                <div key={story.id} className="h-48 min-w-0 shrink-0 basis-4/5 sm:basis-1/2">
+                  <RegularStory story={story} viewerId={viewerId} onChange={patchStory} />
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </section>
+        <StreakDesk scope={scope} games={games} />
+        <YouVsUsual games={games} />
+        <JustPlayed scope={scope} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-testid="home-fold"
+      className="mx-auto grid w-full min-w-0 max-w-full grid-cols-2 gap-space-lg"
+    >
+      <div className="flex min-w-0 flex-col">
+        <section aria-label="News" data-testid="news-desk" className="w-full pt-space-lg">
+          <NewsStatus edition={edition} error={error} stories={stories} />
+          <TopStory story={edition?.top} viewerId={viewerId} onChange={patchStory} />
+          <StoryStack
+            stories={stories.slice(0, 2)}
+            viewerId={viewerId}
+            onChange={patchStory}
+            testId="news-lead"
+          />
+        </section>
+        <YouVsUsual games={games} />
+        <StoryStack
+          stories={stories.slice(4, 6)}
+          viewerId={viewerId}
+          onChange={patchStory}
+          testId="news-below-usual"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col pt-space-lg">
+        <StoryStack
+          stories={stories.slice(2, 4)}
+          viewerId={viewerId}
+          onChange={patchStory}
+          testId="news-above-streaks"
+        />
+        <StreakDesk scope={scope} games={games} />
+        <StoryStack
+          stories={stories.slice(6, 8)}
+          viewerId={viewerId}
+          onChange={patchStory}
+          testId="news-below-streaks"
+        />
+        <JustPlayed scope={scope} />
+      </div>
+    </div>
   );
 };
 

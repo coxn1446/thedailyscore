@@ -11,7 +11,7 @@ import { selectUser } from '../../store/auth.reducer';
 const CLOSE_OVERLAYS = 'ds:close-overlays';
 
 const linkClass =
-  'inline-flex items-center gap-space-sm whitespace-nowrap font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
+  'flex items-center justify-between gap-space-sm border border-border bg-background px-space-sm py-space-sm font-sans text-body-md text-primary hover:border-primary hover:text-secondary';
 
 const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
   const user = useSelector(selectUser);
@@ -105,7 +105,7 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
         <nav
           ref={menuRef}
           aria-label="Games"
-          className="fixed z-40 flex min-h-0 w-max max-w-full flex-col overflow-hidden border border-primary bg-background"
+          className="fixed z-40 flex min-h-0 w-max max-w-full flex-col overflow-hidden border border-border-strong bg-inset"
         >
           <div data-game-list className="flex min-h-0 flex-col gap-space-md overflow-y-auto overscroll-contain p-space-md">
           {gamesByGenre(games, popularity).map((genre) => (
@@ -124,8 +124,10 @@ const GameMenu = ({ games, filedSlugs = [], onOpen, buttonClassName }) => {
                   }}
                   className={linkClass}
                 >
-                  <GameLogo slug={game.slug} />
-                  {game.name}
+                  <span className="flex min-w-0 items-center gap-space-sm">
+                    <GameLogo slug={game.slug} />
+                    {game.name}
+                  </span>
                   {filed.has(game.slug) ? (
                     <span aria-label="Filed today" className="text-secondary">
                       <CheckMark />

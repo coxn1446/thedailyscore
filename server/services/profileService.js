@@ -297,11 +297,37 @@ const updateAlerts = async (actorId, body = {}) => {
   return user;
 };
 
+const optionalFlag = (value, name) => {
+  if (value == null) return null;
+  return flag(value, name);
+};
+
 const updateNotifications = async (actorId, body = {}) => {
   requireDb();
   assertSelf(actorId, body.user_id);
   const enabled = flag(body.notifications, 'Notifications');
   const { rows } = await query(profileQueries.updateNotifications, [actorId, enabled]);
+  const user = presentUser(rows[0] || null);
+  if (!user) httpError(404, 'Account not found');
+  return user;
+};
+
+const updateNotificationPrefs = async (actorId, body = {}) => {
+  requireDb();
+  assertSelf(actorId, body.user_id);
+  const next = [
+    actorId,
+    optionalFlag(body.notifications, 'Notifications'),
+    optionalFlag(body.remind_daily, 'Daily reminder'),
+    optionalFlag(body.alert_crown, 'Crown'),
+    optionalFlag(body.alert_likes, 'Likes'),
+    optionalFlag(body.alert_comments, 'Comments'),
+    optionalFlag(body.alert_mentions, 'Mentions'),
+    optionalFlag(body.alert_friends, 'Friends'),
+    optionalFlag(body.alert_top_story, 'Top stories'),
+  ];
+  if (next.slice(1).every((value) => value == null)) httpError(400, 'Notifications is invalid');
+  const { rows } = await query(profileQueries.updateNotificationPrefs, next);
   const user = presentUser(rows[0] || null);
   if (!user) httpError(404, 'Account not found');
   return user;
@@ -427,6 +453,7 @@ module.exports = {
   update,
   updateAlerts,
   updateNotifications,
+  updateNotificationPrefs,
   updateFeedScope,
   updateNightMode,
   exportScores,

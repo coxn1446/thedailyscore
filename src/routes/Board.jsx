@@ -62,9 +62,14 @@ const keepLoadedAllTime = (fresh, current) => {
   };
 };
 
-const tabClass = (active) =>
-  `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const chipClass = (active, idle = 'bg-background text-muted hover:text-primary') =>
+  `inline-flex items-center gap-space-sm px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : idle
+  }`;
+
+const gameChipClass = (active) =>
+  `inline-flex shrink-0 items-center gap-space-sm whitespace-nowrap px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'text-muted hover:text-primary'
   }`;
 
 const Board = () => {
@@ -249,8 +254,8 @@ const Board = () => {
             <div className="flex w-max items-end gap-space-lg px-space-md py-space-sm">
               {gamesByGenre(games, payload?.popularity).map((genre) => (
                 <div key={genre.id} className="flex shrink-0 flex-col gap-space-xs">
-                  <span className="font-sans text-kicker uppercase tracking-kicker text-muted">{genre.name}</span>
-                  <div className="flex gap-space-lg">
+                  <span className="font-sans text-kicker uppercase tracking-kicker text-secondary">{genre.name}</span>
+                  <div className="flex gap-space-xs">
                     {genre.games.map((game) => (
                       <button
                         key={game.slug}
@@ -259,7 +264,7 @@ const Board = () => {
                         data-track="Board game"
                         data-track-game={game.slug}
                         onClick={() => choose('game', game.slug)}
-                        className={`${tabClass(game.slug === selectedGame)} shrink-0 whitespace-nowrap`}
+                        className={gameChipClass(game.slug === selectedGame)}
                       >
                         <GameLogo slug={game.slug} />
                         {game.name}
@@ -272,8 +277,8 @@ const Board = () => {
           </nav>
         ) : null}
         <div className="flex flex-col gap-space-md bg-inset px-space-md py-space-sm">
-          <div className="flex items-center justify-between gap-space-sm">
-            <nav aria-label="Time period" className="flex min-w-0 flex-1 flex-wrap gap-space-lg">
+          <div className="flex flex-wrap items-center justify-between gap-space-sm lg:flex-nowrap">
+            <nav aria-label="Time period" className="inline-flex min-w-0 max-w-full flex-nowrap overflow-x-auto border border-border-strong">
               {PERIODS.map((item) => (
                 <button
                   key={item.id}
@@ -281,16 +286,18 @@ const Board = () => {
                   aria-pressed={item.id === period}
                   data-track={`Board · ${item.label}`}
                   onClick={() => choose('period', item.id)}
-                  className={tabClass(item.id === period)}
+                  className={`${chipClass(item.id === period, 'bg-inset text-muted hover:text-primary')} shrink-0`}
                 >
                   {item.label}
                 </button>
               ))}
             </nav>
-            <MastheadSlot />
+            <div className="ml-auto lg:ml-0">
+              <MastheadSlot />
+            </div>
           </div>
           {period === 'custom' ? (
-            <div className="flex gap-space-sm">
+            <div className="flex flex-wrap gap-space-sm">
               <label className="font-sans text-kicker uppercase tracking-kicker text-muted">
                 <span className="flex items-center gap-space-xs">
                   <CalendarMark className="h-4 w-4" />
@@ -318,7 +325,7 @@ const Board = () => {
             </div>
           ) : null}
         </div>
-        <nav aria-label="Board scope" className="flex gap-space-lg">
+        <nav aria-label="Board scope" className="inline-flex w-fit border border-border-strong">
           {SCOPES.map((item) => (
             <button
               key={item.id}
@@ -326,14 +333,14 @@ const Board = () => {
               aria-pressed={scope === item.id}
               data-track={`Scope · ${item.label}`}
               onClick={() => choose('scope', item.id === 'global' ? '' : item.id)}
-              className={tabClass(scope === item.id)}
+              className={chipClass(scope === item.id)}
             >
               {item.label}
             </button>
           ))}
         </nav>
         {HINT_GAMES.has(selectedGame) ? (
-          <nav aria-label="Hints" className="flex gap-space-lg">
+          <nav aria-label="Hints" className="inline-flex w-fit max-w-full flex-wrap border border-border-strong">
             {HINTS.map((item) => (
               <button
                 key={item.id}
@@ -341,7 +348,7 @@ const Board = () => {
                 aria-pressed={hints === item.id}
                 data-track={`Hints · ${item.label}`}
                 onClick={() => choose('hints', item.id)}
-                className={tabClass(hints === item.id)}
+                className={chipClass(hints === item.id)}
               >
                 {item.label}
               </button>
@@ -349,7 +356,7 @@ const Board = () => {
           </nav>
         ) : null}
         {selectedGame === 'songless' ? (
-          <nav aria-label="Songless category" className="flex flex-wrap gap-space-lg">
+          <nav aria-label="Songless category" className="inline-flex w-fit max-w-full flex-wrap border border-border-strong">
             {SONGLESS_VIEWS.map((item) => (
               <button
                 key={item.id}
@@ -357,7 +364,7 @@ const Board = () => {
                 aria-pressed={category === item.id}
                 data-track={`Songless · ${item.label}`}
                 onClick={() => choose('category', item.id)}
-                className={tabClass(category === item.id)}
+                className={chipClass(category === item.id)}
               >
                 {item.label}
               </button>

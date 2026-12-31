@@ -40,11 +40,10 @@ const TrophySealsDev = () => {
         ← Back
       </Link>
       <h1 className="mt-space-lg font-masthead text-headline-lg text-primary">Trophy Seals</h1>
-      <p className="mt-space-sm font-sans text-body-md text-muted">Usage strip for acceptance gates.</p>
       <button
         type="button"
         onClick={() => setNight((value) => !value)}
-        className="mt-space-md border border-primary px-space-md py-space-sm font-sans text-kicker uppercase tracking-kicker text-primary"
+        className="mt-space-md border border-primary px-space-md py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-primary hover:bg-primary hover:text-on-primary"
       >
         {night ? 'Day' : 'Night'}
       </button>

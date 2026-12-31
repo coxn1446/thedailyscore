@@ -55,12 +55,12 @@ const nameOf = (user) => user?.display_name || user?.handle || 'Reader';
 export const Portrait = ({ user, className = 'h-8 w-8' }) => {
   const initial = portraitInitial(nameOf(user));
   if (user?.portrait_url) {
-    return <img src={user.portrait_url} alt="" className={`portrait ${className} border border-primary object-cover`} />;
+    return <img src={user.portrait_url} alt="" className={`portrait ${className} shrink-0 border border-primary object-cover`} />;
   }
   return (
     <span
       aria-hidden="true"
-      className={`portrait flex ${className} items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary`}
+      className={`portrait flex ${className} shrink-0 items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary`}
     >
       {initial}
     </span>
@@ -515,8 +515,12 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
 
   return (
     <>
-      <div className={pinned ? 'mt-space-sm' : 'mt-space-sm'}>
-        {error ? <p role="alert" className="font-sans text-body-md text-error">{error}</p> : null}
+      <div className="mt-space-lg">
+        <div className="flex items-baseline justify-between border-b-2 border-primary pb-space-xs">
+          <h2 className="font-masthead text-headline-md text-primary">Comments</h2>
+          <span className="font-mono text-caption tabular-nums text-muted">{(comments || []).length}</span>
+        </div>
+        {error ? <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p> : null}
         {(comments || []).map((comment) => {
           const mine = Number(comment.user?.user_id) === Number(viewerId);
           const liked = Boolean(comment.liked);
@@ -524,7 +528,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
           const likeLabel = `${liked ? 'Liked' : 'Like'} ${likeCount}`;
           const profile = comment.user?.handle ? `/profile/${comment.user.handle}` : '';
           return (
-            <div key={comment.comment_id} className="flex gap-space-sm border-t border-border py-space-sm">
+            <div key={comment.comment_id} className="flex gap-space-sm border-b border-border py-space-sm">
               <Portrait user={comment.user} className="h-8 w-8 shrink-0" />
               <div className="min-w-0 flex-1">
                 {profile ? (
@@ -602,6 +606,36 @@ const scoreOf = (result) => {
 };
 
 const LEFT_SNIPPET_SLUGS = new Set(['songless', 'time-guesser', 'closest-to-the-pin']);
+
+const GAME_TOP_RULE = {
+  'map-tap': 'border-t-game-map-tap',
+  krillion: 'border-t-game-krillion',
+  'size-it-up': 'border-t-game-size-it-up',
+  wordle: 'border-t-game-wordle',
+  redactle: 'border-t-game-redactle',
+  'time-guesser': 'border-t-game-time-guesser',
+  semantle: 'border-t-game-semantle',
+  farflung: 'border-t-game-farflung',
+  eraly: 'border-t-game-eraly',
+  fermi: 'border-t-game-fermi',
+  noillirk: 'border-t-game-noillirk',
+  'world-warp': 'border-t-game-world-warp',
+  travle: 'border-t-game-travle',
+  medrare: 'border-t-game-medrare',
+  blird: 'border-t-game-blird',
+  'krillion-nyc': 'border-t-game-krillion-nyc',
+  songless: 'border-t-game-songless',
+  'closest-to-the-pin': 'border-t-game-closest-to-the-pin',
+  scorillion: 'border-t-game-scorillion',
+  'deep-sleeper': 'border-t-game-deep-sleeper',
+  glyph: 'border-t-game-glyph',
+  globle: 'border-t-game-globle',
+  flagle: 'border-t-game-flagle',
+  'paint-swirl': 'border-t-game-paint-swirl',
+  cinenerdle: 'border-t-game-cinenerdle',
+};
+
+const gameTopRule = (slug) => GAME_TOP_RULE[slug] || 'border-t-primary';
 
 const FeedSnippet = ({ text, href, className, slug }) => {
   const boxRef = useRef(null);
@@ -1016,7 +1050,7 @@ export const ScoreCard = ({
   const feedScore = (
     <p className="font-mono text-headline-xl text-primary">{formatResult(post)}</p>
   );
-  const snippetClass = 'feed-snippet-box flex min-h-32 min-w-0 items-center justify-center p-space-xs';
+  const snippetClass = 'feed-snippet-box flex min-h-32 min-w-0 items-center justify-center border border-border bg-inset p-space-xs';
   const feedResult = (
     <div className="mt-space-md">
       {post.snippet ? (
@@ -1125,17 +1159,17 @@ export const ScoreCard = ({
 
   if (detail) {
     return (
-      <article className="flex min-h-0 flex-1 flex-col border-t border-border" onClick={openPost}>
+      <article className={`flex min-h-0 flex-1 flex-col border-t-2 ${gameTopRule(slug)}`} onClick={openPost}>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto py-space-md">
           {body}
         </div>
-        <div ref={setComposerHost} className="shrink-0" />
+        <div ref={setComposerHost} className="shrink-0 border-t-2 border-primary pt-space-sm" />
       </article>
     );
   }
 
   return (
-    <article className="border-b border-border py-space-lg" onClick={openPost}>
+    <article className={`border-b border-border border-t-2 py-space-lg ${gameTopRule(slug)}`} onClick={openPost}>
       {body}
     </article>
   );
@@ -1210,7 +1244,7 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
   };
 
   return (
-    <section aria-label="Feed" className="w-full border-t border-border">
+    <section aria-label="Feed" className="w-full">
       {error ? (
         <p role="alert" className="mt-space-lg font-sans text-body-md text-error">{error}</p>
       ) : null}

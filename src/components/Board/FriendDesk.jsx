@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
-import { fieldClass, inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import {
   acceptFriend,
   declineFriend,
@@ -104,8 +104,8 @@ const FriendDesk = ({ onChange }) => {
   };
 
   return (
-    <section aria-label="Friends" className="mt-space-lg max-w-measure">
-      <label className="font-sans text-kicker uppercase tracking-kicker text-muted">
+    <section aria-label="Friends" className="mt-space-lg max-w-measure border border-border-strong bg-background px-space-md py-space-md">
+      <label className={labelClass}>
         Handle
         <input
           value={handle}

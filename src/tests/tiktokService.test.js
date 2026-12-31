@@ -3,6 +3,10 @@ jest.mock('../../server/db', () => ({
   query: jest.fn(),
 }));
 
+jest.mock('../../server/services/newsService', () => ({
+  refreshGlobalTopNotice: jest.fn(async () => ({ notified: 0 })),
+}));
+
 const { query } = require('../../server/db');
 const tiktokQueries = require('../../server/queries/tiktokQueries');
 const tiktokService = require('../../server/services/tiktokService');

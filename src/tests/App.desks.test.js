@@ -191,6 +191,7 @@ describe('App desks and sign-in', () => {
     const tabs = screen.getByTestId('mobile-tab-bar');
     expect(within(tabs).getByRole('link', { name: 'Home' })).toBeInTheDocument();
     expect(within(tabs).getByRole('link', { name: 'Board' })).toBeInTheDocument();
+    expect(within(tabs).queryByRole('link', { name: 'Feed' })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole('link', { name: 'Groups' })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole('link', { name: 'Messages' })).not.toBeInTheDocument();
     expect(within(tabs).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
@@ -226,7 +227,7 @@ describe('App desks and sign-in', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Terms and Privacy' });
     expect(dialog).toHaveClass('max-w-sm');
     expect(dialog.parentElement).toHaveClass('items-center', 'justify-center');
-    expect(screen.getByText(/changed on December 27, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/changed on December 31, 2026/)).toBeInTheDocument();
     expect(screen.getByTestId('masthead')).toBeInTheDocument();
     expect(screen.getByTestId('desk-home')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox'));

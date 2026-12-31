@@ -105,7 +105,7 @@ const shareLine = (row) => {
     const extra = formatResult(row);
     return extra ? `${snippet}\n${extra}` : snippet;
   }
-  if ((row?.slug === 'krillion' || row?.slug === 'krillion-nyc' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind' || row?.slug === 'world-warp' || row?.slug === 'medrare' || row?.slug === 'songless' || row?.slug === 'closest-to-the-pin' || row?.slug === 'scorillion' || row?.slug === 'deep-sleeper' || row?.slug === 'factoroid' || row?.slug === 'paint-swirl') && snippet) {
+  if ((row?.slug === 'krillion' || row?.slug === 'krillion-nyc' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind' || row?.slug === 'world-warp' || row?.slug === 'medrare' || row?.slug === 'songless' || row?.slug === 'closest-to-the-pin' || row?.slug === 'scorillion' || row?.slug === 'deep-sleeper' || row?.slug === 'factoroid' || row?.slug === 'paint-swirl' || row?.slug === 'cinenerdle') && snippet) {
     return `${snippet}\n${mark}`;
   }
   return mark;

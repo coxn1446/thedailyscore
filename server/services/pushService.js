@@ -91,9 +91,30 @@ const trace = (step, detail) => {
   console.log('[push]', step, detail);
 };
 
+const KIND_FLAG = {
+  like: 'alert_likes',
+  comment: 'alert_comments',
+  comment_like: 'alert_likes',
+  mention: 'alert_mentions',
+  friend: 'alert_friends',
+  reminder: 'remind_daily',
+  crown: 'alert_crown',
+  top_story: 'alert_top_story',
+};
+
+const filterByPref = async (userIds, type) => {
+  const flag = KIND_FLAG[type];
+  if (!flag || !userIds.length) return userIds;
+  const listed = await query(pushQueries.listAlertPrefs, [userIds]);
+  return listed.rows
+    .filter((row) => isFlag(row.notifications) && isFlag(row[flag]))
+    .map((row) => Number(row.user_id));
+};
+
 const sendTo = async (userIds, message) => {
   const type = message?.data?.type || 'push';
-  const ids = [...new Set(userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+  const requested = [...new Set(userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+  const ids = await filterByPref(requested, type);
   if (!ids.length) {
     trace('stop', { type, reason: 'no recipients' });
     return { sent: 0, users: 0 };
@@ -350,6 +371,15 @@ const notifyMention = async ({ userId, scoreId, actor, gameName, puzzleNumber })
   );
 };
 
+const notifyTopStory = async ({ userIds, headline }) => sendTo(
+  userIds || [],
+  {
+    title: 'The Daily Score',
+    body: headline || 'A new Top Story is up.',
+    data: { type: 'top_story', path: '/' },
+  }
+);
+
 const notifyFriendRequest = async ({ addresseeId, actor }) => sendTo(
   [addresseeId],
   {
@@ -416,6 +446,7 @@ module.exports = {
   notifyCommentLike,
   notifyComment,
   notifyMention,
+  notifyTopStory,
   notifyFriendRequest,
   notifyFriendAccept,
   notifyAdminRequest,

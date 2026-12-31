@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogBodyClass,
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import { disconnectGrant, fetchGrants } from '../../helpers/oauthHelpers';
 
@@ -50,21 +58,21 @@ const ConnectedGames = ({ open, onClose }) => {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin py-space-lg" onClick={onClose}>
+    <div className={dialogOverlayClass} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="connected-games-title"
-        className="flex max-h-full min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-space-md p-space-lg">
-          <h2 id="connected-games-title" className="font-masthead text-headline-md text-primary">Connected games</h2>
-          <button type="button" aria-label="Close" data-track="Connected games · Close" onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="connected-games-title" className={dialogTitleClass}>Connected games</h2>
+          <button type="button" aria-label="Close" data-track="Connected games · Close" onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-space-lg pb-space-lg">
+        <div className={dialogBodyClass}>
           {error ? <p role="alert" className="font-sans text-body-md text-error">{error}</p> : null}
           {grants && grants.length === 0 ? (
             <h3 className="font-masthead text-headline-md text-primary">No connected games.</h3>

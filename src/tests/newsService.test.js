@@ -15,6 +15,18 @@ const { query } = require('../../server/db');
 const newsQueries = require('../../server/queries/newsQueries');
 const tiktokQueries = require('../../server/queries/tiktokQueries');
 const trophyQueries = require('../../server/queries/trophyQueries');
+const newsStoryQueries = require('../../server/queries/newsStoryQueries');
+const productUpdateQueries = require('../../server/queries/productUpdateQueries');
+const newsTopQueries = require('../../server/queries/newsTopQueries');
+
+const extraNewsSql = (sql) => {
+  if (sql === productUpdateQueries.listRecent) return { rows: [] };
+  if (sql === newsQueries.listScoreEngagement) return { rows: [] };
+  if (sql === newsStoryQueries.upsertStory) return { rows: [{}] };
+  if (sql === newsStoryQueries.listEngagement) return { rows: [] };
+  if (sql === newsTopQueries.claimNotice) return { rows: [] };
+  return null;
+};
 const newsService = require('../../server/services/newsService');
 const hillService = require('../../server/services/hillService');
 const tiktokService = require('../../server/services/tiktokService');
@@ -243,6 +255,8 @@ describe('newsService', () => {
       if (sql === trophyQueries.listForScores) return { rows: [] };
       if (sql === newsQueries.listGamesAddedToday) return { rows: [] };
       if (sql === tiktokQueries.listPostedToday) return { rows: [] };
+      const extra = extraNewsSql(sql);
+      if (extra) return extra;
       throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
     });
 
@@ -267,6 +281,8 @@ describe('newsService', () => {
       if (sql === trophyQueries.listForScores) return { rows: [] };
       if (sql === newsQueries.listGamesAddedToday) return { rows: [] };
       if (sql === tiktokQueries.listPostedToday) return { rows: [] };
+      const extra = extraNewsSql(sql);
+      if (extra) return extra;
       throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
     });
 
@@ -291,6 +307,8 @@ describe('newsService', () => {
           }],
         };
       }
+      const extra = extraNewsSql(sql);
+      if (extra) return extra;
       throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
     });
 
@@ -319,6 +337,8 @@ describe('newsService', () => {
         return { rows: [{ slug: 'paint-swirl', name: 'PaintSwirl', created_at: '2026-12-30T12:00:00.000Z' }] };
       }
       if (sql === tiktokQueries.listPostedToday) return { rows: [] };
+      const extra = extraNewsSql(sql);
+      if (extra) return extra;
       throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
     });
 
@@ -446,6 +466,12 @@ describe('newsService', () => {
     });
     expect(crown.kind).toBe('crown');
     expect(crown.headline).toBe('Ada took first in Songless today');
+  });
+
+  test('keeps TikToks and new games for 24 hours', () => {
+    expect(tiktokQueries.listPostedToday).toMatch(/INTERVAL '24 hours'/);
+    expect(newsQueries.listGamesAddedToday).toMatch(/INTERVAL '24 hours'/);
+    expect(productUpdateQueries.listRecent).toMatch(/INTERVAL '24 hours'/);
   });
 
   test('requires a session for friends scope', async () => {

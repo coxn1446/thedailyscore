@@ -19,7 +19,18 @@ const KINDS = new Set([
   'feature_request_reply',
   'bug_report_reply',
   'developer_support_reply',
+  'top_story',
 ]);
+
+const KIND_PREF = {
+  like: 'alert_likes',
+  comment: 'alert_comments',
+  comment_like: 'alert_likes',
+  mention: 'alert_mentions',
+  friend_request: 'alert_friends',
+  friend_accept: 'alert_friends',
+  top_story: 'alert_top_story',
+};
 const STAFF_KINDS = new Set(['game_request', 'feature_request', 'bug_report', 'comment_flag', 'developer_support']);
 const LIST_LIMIT = 50;
 const NAMED_ACTORS = 2;
@@ -32,6 +43,11 @@ const httpError = (status, message) => {
 
 const requireDb = () => {
   if (!isDbHealthy()) httpError(503, DB_REQUIRED);
+};
+
+const onePref = async (userId) => {
+  const result = await query(notificationQueries.findPrefs, [userId]);
+  return result.rows[0] || null;
 };
 
 const loggedAt = (value) => {
@@ -88,6 +104,10 @@ const record = async ({
   requireDb();
   if (!KINDS.has(kind)) return null;
   if (!userId || Number(userId) === Number(actorId)) return null;
+  const prefs = await onePref(userId);
+  if (!prefs || prefs.notifications === false || prefs.notifications === 'f') return null;
+  const flag = KIND_PREF[kind];
+  if (flag && (prefs[flag] === false || prefs[flag] === 'f')) return null;
   const note = typeof body === 'string' && body.trim() ? body.trim() : null;
   const saved = await query(notificationQueries.insertNotification, [
     userId,

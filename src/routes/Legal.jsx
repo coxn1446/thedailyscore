@@ -43,8 +43,8 @@ const LegalPage = ({ title, children }) => {
       <BackBar sticky fallback={fallback} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-margin pb-safe-bottom">
         <div className="py-space-lg">
-          <h1 className="font-masthead text-headline-lg text-primary text-balance">{title}</h1>
-          <p className="mt-space-sm font-sans text-caption text-muted">Effective {POLICY_EFFECTIVE}</p>
+          <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">Effective {POLICY_EFFECTIVE}</p>
+          <h1 className="mt-space-sm font-masthead text-headline-lg-mobile text-primary text-balance md:text-headline-lg">{title}</h1>
           <div className="mt-space-lg space-y-space-lg font-sans text-body-md text-primary">{children}</div>
           <p className="mt-space-lg font-sans text-body-md text-primary">
             {PAGES.filter((page) => page.title !== title).map((page, index) => (
@@ -246,10 +246,10 @@ export const Privacy = () => (
           Scores: the raw paste, the parsed score or guess count, the puzzle number and date, and duration or hints
           when the share includes them.
         </li>
-        <li>The catalog games you turn on or off, and night mode and notification preferences.</li>
+        <li>The catalog games you turn on or off, night mode, and notification choices, including which kinds of notices you leave on.</li>
         <li>Friend requests, acceptances, declines, and removals.</li>
         <li>Comments and captions you write, and pictures attached to a comment.</li>
-        <li>Likes on a score or a comment.</li>
+        <li>Likes on a score, a comment, or a news story, and comments on a news story.</li>
         <li>
           A partner-game grant: the partner name, the scopes you allowed, and hashed authorization codes and tokens.
           A paste the partner submits is stored like a Home paste.
@@ -279,7 +279,9 @@ export const Privacy = () => (
         <li>
           A first-party measurement of how the site and the iOS app are used. We store a random client id on the
           device, not in a cookie, and your account number after you sign in. We store a session id, the screen
-          route, and the game slug when a screen or an action is about one game.
+          route, and the game slug when a screen or an action is about one game. From the IP address of the request
+          we store an approximate country and city on that measurement session. We do not keep the IP address on
+          those rows.
         </li>
         <li>
           How you arrived, when the browser or the app can tell: a direct open, the referring site’s host, a campaign
@@ -318,7 +320,7 @@ export const Privacy = () => (
         <li>Show your name, handle, portrait, scores, captions, and comments to other readers.</li>
         <li>Review a flag, remove content that breaks the Terms, and suspend an account that does.</li>
         <li>Tell you when someone likes your comment, and tell an administrator when a comment is flagged.</li>
-        <li>Send a friend request, a friend acceptance, a rank-1 notice, or the 8pm reminder when those notices are on.</li>
+        <li>Send a friend request, a friend acceptance, a rank-1 notice, a Top Story notice, or the 8pm reminder when those notices are on.</li>
         <li>Remember the games you play, your night mode, and your notification choices.</li>
         <li>Respond to support mail and to game requests.</li>
         <li>Detect abuse, keep the service reliable, and comply with law.</li>

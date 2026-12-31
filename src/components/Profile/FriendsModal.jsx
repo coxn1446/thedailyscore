@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fieldClass, inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+  fieldClass,
+  inkButtonClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import {
   acceptFriend,
@@ -159,21 +168,22 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
     ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onClose}>
+    <div className={dialogOverlayClass} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="friends-title"
-        className="flex h-[70dvh] w-full max-w-md flex-col border border-primary bg-background p-space-lg"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-space-md">
-          <h2 id="friends-title" className="font-masthead text-headline-md text-primary">Friends</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="friends-title" className={dialogTitleClass}>Friends</h2>
+          <button type="button" aria-label="Close" onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
-        <label className="mt-space-lg block shrink-0">
+        <div className="flex min-h-0 flex-1 flex-col p-space-lg">
+        <label className="block shrink-0">
           <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Search</span>
           <input
             value={query}
@@ -190,7 +200,7 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
             {error}
           </p>
         ) : null}
-        <div className="mt-space-md min-h-0 flex-1 overflow-y-auto">
+        <div className="mt-space-md min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {rows.length ? (
             <ul>
               {rows.map((person) => {
@@ -240,10 +250,11 @@ const FriendsModal = ({ open, onClose, onChanged }) => {
               })}
             </ul>
           ) : (
-            <p className="font-sans text-body-md text-primary">
+            <h3 className="font-masthead text-headline-md text-primary">
               {searching ? 'No matches.' : 'No friends yet.'}
-            </p>
+            </h3>
           )}
+        </div>
         </div>
       </div>
     </div>

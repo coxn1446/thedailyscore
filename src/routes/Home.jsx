@@ -3,10 +3,7 @@ import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import PasteDesk from '../components/Home/PasteDesk';
 import BoardGlance from '../components/Home/BoardGlance';
-import NewsDesk from '../components/Home/NewsDesk';
-import StreakDesk from '../components/Home/StreakDesk';
-import YouVsUsual from '../components/Home/YouVsUsual';
-import JustPlayed from '../components/Home/JustPlayed';
+import { HomeFold } from '../components/Home/NewsDesk';
 import { GAME_LINKS } from '../helpers/gameCatalog';
 import openGame from '../helpers/openGame';
 import {
@@ -205,19 +202,14 @@ const Home = () => {
     <div className="relative h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden">
       <div ref={scrollerRef} data-testid="home-scroller" className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain">
         <div className="mx-auto w-full min-w-0 max-w-full">
-          <div className="mx-auto w-full min-w-0 max-w-full lg:max-w-measure">
+          <div className="mx-auto flex w-full min-w-0 max-w-full flex-col gap-space-lg lg:max-w-measure">
             <PasteDesk
               games={games || []}
               onOpenGame={openGame}
             />
           </div>
           <BoardGlance scope={scope} onScopeChange={chooseScope} />
-          <div className="mx-auto w-full min-w-0 max-w-full lg:max-w-measure">
-            <NewsDesk scope={scope} />
-            <StreakDesk scope={scope} games={games} />
-            <YouVsUsual games={games} />
-            <JustPlayed scope={scope} />
-          </div>
+          <HomeFold scope={scope} games={games} />
         </div>
       </div>
     </div>

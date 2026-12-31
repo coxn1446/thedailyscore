@@ -62,7 +62,7 @@ const CaptionField = React.forwardRef(({ id, value, onChange, rows = 2 }, ref) =
         }}
         maxLength={CAPTION_LIMIT}
         rows={rows}
-        className={`${fieldClass} font-sans`}
+        className={`${fieldClass} mt-space-xs resize-none bg-background font-sans`}
       />
       <p className="mt-space-xs text-right font-mono text-caption text-muted">{value.length}/{CAPTION_LIMIT}</p>
       {suggestions.length ? (

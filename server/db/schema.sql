@@ -20,6 +20,11 @@ CREATE TABLE IF NOT EXISTS users (
   alert_crown BOOLEAN NOT NULL DEFAULT TRUE,
   alert_new_member BOOLEAN NOT NULL DEFAULT FALSE,
   notifications BOOLEAN NOT NULL DEFAULT TRUE,
+  alert_likes BOOLEAN NOT NULL DEFAULT TRUE,
+  alert_comments BOOLEAN NOT NULL DEFAULT TRUE,
+  alert_mentions BOOLEAN NOT NULL DEFAULT TRUE,
+  alert_friends BOOLEAN NOT NULL DEFAULT TRUE,
+  alert_top_story BOOLEAN NOT NULL DEFAULT TRUE,
   night_mode BOOLEAN NOT NULL DEFAULT FALSE,
   feed_scope VARCHAR(16) NOT NULL DEFAULT 'everyone',
   is_admin BOOLEAN NOT NULL DEFAULT FALSE,
@@ -125,7 +130,8 @@ VALUES
   ('factoroid', 'Factoroid', 'higher', 'score', 'daily', NULL, NULL, '00:00', 23),
   ('globle', 'Globle', 'lower', 'guesses', 'daily', NULL, NULL, '00:00', 24),
   ('flagle', 'Flagle', 'lower', 'guesses', 'daily', NULL, 6, '00:00', 25),
-  ('paint-swirl', 'PaintSwirl', 'higher', 'score', 'daily', NULL, NULL, '00:00', 26)
+  ('paint-swirl', 'PaintSwirl', 'higher', 'score', 'daily', NULL, NULL, '00:00', 26),
+  ('cinenerdle', 'CineNerdle', 'lower', 'score', 'daily', NULL, NULL, '00:00', 27)
 ON CONFLICT (slug) DO NOTHING;
 
 UPDATE games SET active = FALSE WHERE slug IN ('hivemind', 'factoroid');
@@ -511,7 +517,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     'game_request_reply',
     'feature_request_reply',
     'bug_report_reply',
-    'developer_support_reply'
+    'developer_support_reply',
+    'top_story'
   ))
 );
 
@@ -825,3 +832,58 @@ CREATE TABLE IF NOT EXISTS tiktok_posts (
 
 CREATE INDEX IF NOT EXISTS tiktok_posts_posted_at_idx
   ON tiktok_posts (posted_at DESC);
+
+CREATE TABLE IF NOT EXISTS product_updates (
+  update_id SERIAL PRIMARY KEY,
+  headline VARCHAR(280) NOT NULL,
+  body TEXT NOT NULL,
+  git_from VARCHAR(64),
+  git_to VARCHAR(64) NOT NULL,
+  posted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS product_updates_posted_at_idx
+  ON product_updates (posted_at DESC);
+
+CREATE TABLE IF NOT EXISTS news_stories (
+  story_key VARCHAR(80) PRIMARY KEY,
+  kind VARCHAR(32) NOT NULL,
+  headline VARCHAR(280) NOT NULL,
+  href TEXT,
+  score_id INTEGER REFERENCES scores (score_id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS news_likes (
+  story_key VARCHAR(80) NOT NULL REFERENCES news_stories (story_key) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (story_key, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS news_comments (
+  comment_id SERIAL PRIMARY KEY,
+  story_key VARCHAR(80) NOT NULL REFERENCES news_stories (story_key) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT news_comments_body_check CHECK (
+    char_length(btrim(body)) >= 1
+    AND char_length(btrim(body)) <= 500
+  )
+);
+
+CREATE INDEX IF NOT EXISTS news_comments_story_created_idx
+  ON news_comments (story_key, created_at, comment_id);
+
+CREATE TABLE IF NOT EXISTS news_comment_likes (
+  comment_id INTEGER NOT NULL REFERENCES news_comments (comment_id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (comment_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS news_top_notices (
+  story_id VARCHAR(80) PRIMARY KEY,
+  notified_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

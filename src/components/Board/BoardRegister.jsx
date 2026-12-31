@@ -8,7 +8,7 @@ import { groupByRank } from '../../helpers/boardHelpers';
 import openGame from '../../helpers/openGame';
 import { portraitInitial } from '../../helpers/portrait';
 import { formatBestGuesses, formatGuesses, formatScore, weightExplanation } from '../../helpers/scoreHelpers';
-import { ruleButtonClass } from '../Auth/AuthPageLayout';
+import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import WeightTip from '../Groups/WeightTip';
 import { formatPuzzleDay } from '../../utils/relativeTime';
 import { ordinal } from '../../utils/ordinal';
@@ -179,7 +179,7 @@ const BoardEntries = ({ entries, board }) => (
       const openPost = group.players.length === 1 && postId && !entry.local;
       return (
         <li key={`${group.rank}-${group.players.map((player) => `${player.score_id ?? player.user_id}-${player.puzzle_number ?? 'mark'}`).join('-')}`}>
-          <div className={`flex items-center gap-space-sm border-b border-border py-space-sm ${groupMine(group.players) ? 'bg-inset' : ''}`}>
+          <div className={`flex items-center gap-space-sm border-b border-border py-space-sm hover:bg-inset ${groupMine(group.players) ? 'bg-inset' : ''}`}>
             <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(group.rank)}</span>
             {openPost ? (
               <Link
@@ -341,12 +341,41 @@ const AllTimeBoard = ({ entries, game, mark = 'All time' }) => {
   );
 };
 
-const playClass =
-  'inline-flex shrink-0 items-center justify-center gap-space-xs bg-primary px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-on-primary hover:bg-secondary';
+const GAME_TOP_RULE = {
+  'map-tap': 'border-t-game-map-tap',
+  krillion: 'border-t-game-krillion',
+  'size-it-up': 'border-t-game-size-it-up',
+  wordle: 'border-t-game-wordle',
+  redactle: 'border-t-game-redactle',
+  'time-guesser': 'border-t-game-time-guesser',
+  semantle: 'border-t-game-semantle',
+  farflung: 'border-t-game-farflung',
+  eraly: 'border-t-game-eraly',
+  fermi: 'border-t-game-fermi',
+  noillirk: 'border-t-game-noillirk',
+  'world-warp': 'border-t-game-world-warp',
+  travle: 'border-t-game-travle',
+  medrare: 'border-t-game-medrare',
+  blird: 'border-t-game-blird',
+  'krillion-nyc': 'border-t-game-krillion-nyc',
+  songless: 'border-t-game-songless',
+  'closest-to-the-pin': 'border-t-game-closest-to-the-pin',
+  scorillion: 'border-t-game-scorillion',
+  'deep-sleeper': 'border-t-game-deep-sleeper',
+  glyph: 'border-t-game-glyph',
+  globle: 'border-t-game-globle',
+  flagle: 'border-t-game-flagle',
+  'paint-swirl': 'border-t-game-paint-swirl',
+  cinenerdle: 'border-t-game-cinenerdle',
+};
+
+const pasteClass = `${inkButtonClass} shrink-0 items-center justify-center gap-space-xs`;
+
+const playClass = `${ruleButtonClass} shrink-0 items-center justify-center gap-space-xs`;
 
 const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const BoardRegister = ({
@@ -373,7 +402,10 @@ const BoardRegister = ({
   const [pasteOpen, setPasteOpen] = useState(false);
 
   return (
-    <section data-testid="board-register" className="mt-space-lg max-w-measure">
+    <section
+      data-testid="board-register"
+      className={`mt-space-lg max-w-measure border-t-2 pt-space-md ${GAME_TOP_RULE[board?.slug] || 'border-t-primary'}`}
+    >
       <div className="flex flex-wrap items-center gap-space-sm">
         <GameLogo slug={board?.slug} className="h-8 w-8" />
         <h1 className="min-w-0 font-masthead text-headline-lg text-primary text-balance">{board?.name || 'Board'}</h1>
@@ -382,7 +414,7 @@ const BoardRegister = ({
             type="button"
             data-track="Paste Score"
             onClick={() => setPasteOpen(true)}
-            className={playClass}
+            className={pasteClass}
           >
             Paste Score
           </button>
@@ -403,7 +435,7 @@ const BoardRegister = ({
         {periodKicker(period)}
       </p>
       {leaderboardPeriod ? (
-        <nav aria-label="Board" className="mt-space-md flex gap-space-lg">
+        <nav aria-label="Board" className="mt-space-md inline-flex border border-border-strong">
           {[{ id: 'scores', label: 'Scores' }, { id: 'board', label: 'Leaderboard' }].map((item) => (
             <button
               key={item.id}

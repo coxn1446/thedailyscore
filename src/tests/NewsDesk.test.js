@@ -66,11 +66,12 @@ describe('NewsDesk', () => {
   test('shows the top story and a smaller carousel of regular stories', async () => {
     renderNews();
     expect(await screen.findByTestId('news-top')).toHaveTextContent('Ada just broke their all-time Krillion record');
-    expect(screen.getByTestId('news-top')).toHaveClass('bg-game-krillion');
+    expect(screen.getByTestId('news-top').parentElement).toHaveClass('border-game-krillion', 'border-4');
     expect(screen.queryByRole('heading', { name: 'News' })).not.toBeInTheDocument();
     expect(screen.getByTestId('news-top').querySelector('img')).toHaveClass('h-16', 'w-16');
-    expect(screen.getByTestId('news-carousel').firstElementChild).toHaveClass('h-40');
-    expect(screen.getByTestId('news-carousel')).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'touch-pan-x');
+    expect(screen.getByTestId('news-carousel').firstElementChild).toHaveClass('h-48');
+    expect(screen.getByTestId('news-carousel')).toHaveClass('overflow-x-auto', 'overflow-y-hidden');
+    expect(screen.getByTestId('news-carousel')).not.toHaveClass('touch-pan-x');
     expect(screen.queryByText('Krillion')).not.toBeInTheDocument();
     expect(screen.getByTestId('news-carousel')).toBeInTheDocument();
     expect(screen.getByTestId('news-top')).toHaveAttribute('data-track', 'News story');
@@ -79,9 +80,14 @@ describe('NewsDesk', () => {
     expect(screen.getByText('Cam played Map Tap 7 days in a row')).toBeInTheDocument();
     expect(screen.getByText('Dee filed 5 games today')).toBeInTheDocument();
     expect(screen.getByText('The Daily Score')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Dee filed 5 games today/ })).toHaveClass('bg-primary');
+    expect(screen.getByRole('link', { name: /Dee filed 5 games today/ }).parentElement).toHaveClass('border-primary', 'border-4');
     expect(screen.getByTestId('news-carousel').querySelectorAll('img').length).toBe(3);
     expect(screen.getByRole('link', { name: /Ada just broke their all-time Krillion record/ })).toHaveAttribute('href', '/post/11');
+    expect(screen.getAllByRole('button', { name: /Like/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Comment/ }).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('news-top').parentElement.querySelector('button[aria-label^="Like"]')).toHaveClass('text-primary');
+    expect(screen.getByTestId('news-top').parentElement.querySelector('svg')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Like/ })[0].querySelector('svg')).toHaveClass('h-6', 'w-6');
   });
 
   test('marks a top story filed in the last hour as breaking news', async () => {
@@ -151,6 +157,8 @@ describe('NewsDesk', () => {
       'href',
       '/board?game=closest-to-the-pin'
     );
+    expect(screen.getByText('New Game Added!')).toHaveClass('text-secondary');
+    expect(screen.queryByText('Closest To The Pin')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Today on the desk/ })).toHaveAttribute(
       'href',
       'https://www.tiktok.com/@thedailyscore.site/video/1'

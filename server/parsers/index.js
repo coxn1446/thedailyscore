@@ -22,6 +22,7 @@ const travle = require('./travle');
 const globle = require('./globle');
 const flagle = require('./flagle');
 const paintSwirl = require('./paintSwirl');
+const cinenerdle = require('./cinenerdle');
 
 // A later game is a catalog row plus one module added here.
 const parsers = new Map([
@@ -49,6 +50,7 @@ const parsers = new Map([
   [globle.slug, globle],
   [flagle.slug, flagle],
   [paintSwirl.slug, paintSwirl],
+  [cinenerdle.slug, cinenerdle],
 ]);
 
 const otherGameMatch = (text, options = {}) => {

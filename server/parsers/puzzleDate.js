@@ -22,6 +22,7 @@
 // First listed day for all-time possible days is 26 January 2022.
 // Flagle #1 is 22 February 2022, so #1772 is 29 December 2026.
 // PaintSwirl #1 is 27 November 2026, so #33 is 29 December 2026.
+// CineNerdle #1 is 3 November 2022, so #1520 is 31 December 2026.
 // World Warp and Blird have no shared puzzle number and file on the upload day.
 // Scorillion keeps the printed puzzle number and files on the upload day.
 
@@ -58,6 +59,7 @@ const puzzleDate = (slug, puzzleNumber) => {
   if (slug === 'travle') return addDays('2022-12-15', number - 1);
   if (slug === 'flagle') return addDays('2022-02-22', number - 1);
   if (slug === 'paint-swirl') return addDays('2026-11-27', number - 1);
+  if (slug === 'cinenerdle') return addDays('2022-11-03', number - 1);
   if (slug === 'globle' || slug === 'factoroid') {
     const text = String(number);
     if (!/^\d{8}$/.test(text)) return null;

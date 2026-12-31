@@ -12,9 +12,9 @@ const SCOPES = [
   { id: 'friends', label: 'Friends' },
 ];
 
-const tabClass = (active) =>
-  `inline-flex items-center gap-space-sm border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const scopeClass = (active) =>
+  `px-space-md py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const Feed = () => {
@@ -49,8 +49,8 @@ const Feed = () => {
         <h1 className="min-w-0 font-masthead text-headline-lg text-primary">Feed</h1>
         <MastheadSlot />
       </div>
-      <div className="mt-space-md flex justify-center bg-inset px-space-md py-space-sm">
-        <nav aria-label="Feed scope" className="flex gap-space-lg">
+      <div className="mt-space-md flex justify-center border-b border-border pb-space-sm">
+        <nav aria-label="Feed scope" className="inline-flex border border-border-strong">
           {SCOPES.map((item) => (
             <button
               key={item.id}
@@ -58,7 +58,7 @@ const Feed = () => {
               aria-pressed={item.id === scope}
               data-track={`Scope · ${item.label}`}
               onClick={() => chooseScope(item.id)}
-              className={tabClass(item.id === scope)}
+              className={scopeClass(item.id === scope)}
             >
               {item.label}
             </button>

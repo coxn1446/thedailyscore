@@ -19,6 +19,7 @@ import glyphLogo from '../assets/gamelogos/glyph.png';
 import globleLogo from '../assets/gamelogos/globle.png';
 import flagleLogo from '../assets/gamelogos/flagle.png';
 import paintSwirlLogo from '../assets/gamelogos/paint-swirl.png';
+import cinenerdleLogo from '../assets/gamelogos/cinenerdle.png';
 
 export const GAME_GENRES = [
   { id: 'geography', name: 'Geography' },
@@ -30,6 +31,7 @@ export const GAME_GENRES = [
   { id: 'medical', name: 'Medical' },
   { id: 'nature', name: 'Nature' },
   { id: 'music', name: 'Music' },
+  { id: 'film-tv', name: 'Film / TV' },
 ];
 
 export const GAME_LINKS = [
@@ -57,6 +59,7 @@ export const GAME_LINKS = [
   { slug: 'scorillion', name: 'Scorillion', mark: '🏟️', href: 'https://scorillion.io', genre: 'sports' },
   { slug: 'deep-sleeper', name: 'Deep Sleeper', mark: '🏈', href: 'https://sticktothemodel.com/games/deep-sleeper', logo: deepSleeperLogo, genre: 'sports' },
   { slug: 'glyph', name: 'Glyph', mark: '🜁', href: 'https://glyph.today/', logo: glyphLogo, genre: 'words' },
+  { slug: 'cinenerdle', name: 'CineNerdle', mark: '🎬', href: 'https://www.cinenerdle.app/', logo: cinenerdleLogo, genre: 'film-tv' },
 ];
 
 export const gameMark = (slug) => GAME_LINKS.find((game) => game.slug === slug)?.mark || '';

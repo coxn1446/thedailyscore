@@ -51,6 +51,8 @@ describe('Login', () => {
 
     const forgot = await screen.findByRole('button', { name: 'Forgot password?' });
     const google = await screen.findByRole('link', { name: 'Continue with Google' });
+    expect(google).toHaveClass('gsi-material-button');
+    expect(screen.getByTestId('oauth-buttons')).toHaveClass('items-center');
     const account = screen.getByText(/No account/i);
     expect(screen.queryByRole('link', { name: 'Forgot password?' })).not.toBeInTheDocument();
     expect(follows(forgot, google)).toBe(true);

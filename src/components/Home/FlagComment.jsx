@@ -2,7 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { CloseMark } from '../Brand/Marks';
-import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+  fieldClass,
+  inkButtonClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import {
   COMMENT_REPORT_OTHER,
   COMMENT_REPORT_OTHER_MIN,
@@ -24,22 +33,22 @@ const FlagComment = ({ sending = false, onClose, onSubmit }) => {
   }, [onClose, sending]);
 
   const dialog = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-inset px-margin py-space-lg" onClick={() => !sending && onClose()}>
+    <div className={dialogOverlayClass} onClick={() => !sending && onClose()}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="flag-comment-title"
-        className="flex max-h-[70dvh] min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background p-space-lg"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-space-md">
-          <h2 id="flag-comment-title" className="font-masthead text-headline-md text-primary">Flag comment</h2>
-          <button type="button" aria-label="Close" data-track="Flag comment · Close" disabled={sending} onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="flag-comment-title" className={dialogTitleClass}>Flag comment</h2>
+          <button type="button" aria-label="Close" data-track="Flag comment · Close" disabled={sending} onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
         <form
-          className="mt-space-lg flex min-h-0 flex-1 flex-col overflow-hidden"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden p-space-lg"
           onSubmit={(event) => {
             event.preventDefault();
             if (sending || !reason) return;
@@ -79,7 +88,7 @@ const FlagComment = ({ sending = false, onClose, onSubmit }) => {
             rows={3}
             disabled={sending}
             placeholder={other ? 'What happened?' : 'Add a detail'}
-            className="mt-space-xs w-full shrink-0 resize-none border border-border bg-background px-space-sm py-space-sm text-base text-primary outline-none focus:border-primary"
+            className={`${fieldClass} mt-space-xs shrink-0 resize-none`}
           />
           <div className="mt-space-md flex shrink-0 justify-end gap-space-sm">
             <button type="button" disabled={sending} onClick={onClose} className={ruleButtonClass}>Cancel</button>

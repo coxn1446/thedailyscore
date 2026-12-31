@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { fieldClass, inkButtonClass, ruleButtonClass } from '../components/Auth/AuthPageLayout';
+import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../components/Auth/AuthPageLayout';
 import {
   fetchBugReports,
   approveOauthClient,
@@ -61,7 +61,7 @@ const SupportThreads = ({ rows, empty, pendingId, hiddenLabel, onHide, onReply }
   }
   if (!rows?.length) return null;
   return (
-    <ul className="mt-space-lg min-w-0">
+    <ul className="mt-space-md min-w-0 border border-border divide-y divide-border">
       {rows.map((row) => {
         const id = row.support_request_id;
         const draft = drafts[id] ?? '';
@@ -72,8 +72,9 @@ const SupportThreads = ({ rows, empty, pendingId, hiddenLabel, onHide, onReply }
             ...(row.reply ? [{ message_id: `${id}-reply`, body: row.reply, from_admin: true }] : []),
           ];
         return (
-          <li key={id} className="min-w-0 border-b border-border py-space-md">
-            <p className="font-sans text-caption text-muted">{row.display_name || row.handle}</p>
+          <li key={id} className="min-w-0 bg-background p-space-sm lg:p-space-md">
+            <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">Developer support</p>
+            <p className="mt-space-xs font-sans text-caption text-muted">{row.display_name || row.handle}</p>
             {row.subject ? (
               <h3 className="mt-space-xs font-masthead text-headline-md text-primary text-balance">{row.subject}</h3>
             ) : null}
@@ -91,7 +92,7 @@ const SupportThreads = ({ rows, empty, pendingId, hiddenLabel, onHide, onReply }
               ))}
             </ol>
             <div className="mt-space-sm min-w-0">
-              <label htmlFor={`reply-${id}`} className="font-sans text-caption text-muted">Reply</label>
+              <label htmlFor={`reply-${id}`} className={labelClass}>Reply</label>
               <textarea
                 id={`reply-${id}`}
                 value={draft}
@@ -127,7 +128,7 @@ const SupportThreads = ({ rows, empty, pendingId, hiddenLabel, onHide, onReply }
   );
 };
 
-const RequestRows = ({ rows, empty, pendingId, onHide, onReply, hiddenLabel, textOf, fromOf, idOf }) => {
+const RequestRows = ({ rows, empty, pendingId, onHide, onReply, hiddenLabel, textOf, fromOf, idOf, kicker, inset = false }) => {
   const [drafts, setDrafts] = useState({});
   const send = async (row, draft) => {
     const id = idOf(row);
@@ -139,13 +140,16 @@ const RequestRows = ({ rows, empty, pendingId, onHide, onReply, hiddenLabel, tex
   }
   if (!rows?.length) return null;
   return (
-    <ul className="mt-space-lg min-w-0">
+    <ul className="mt-space-md min-w-0 border border-border divide-y divide-border">
       {rows.map((row) => {
         const id = idOf(row);
         const draft = drafts[id] ?? '';
         return (
-          <li key={id} className="min-w-0 border-b border-border py-space-sm">
-            <p className="min-w-0 break-words font-sans text-body-md text-primary">{textOf(row)}</p>
+          <li key={id} className={`min-w-0 p-space-sm lg:p-space-md ${inset ? 'bg-inset' : 'bg-background'}`}>
+            {kicker ? (
+              <p className={`font-sans text-kicker uppercase tracking-kicker ${inset ? 'text-error' : 'text-secondary'}`}>{kicker}</p>
+            ) : null}
+            <p className="mt-space-xs min-w-0 break-words font-sans text-body-md text-primary">{textOf(row)}</p>
             <div className="mt-space-xs flex min-w-0 items-center justify-between gap-space-md">
               <p className="min-w-0 truncate font-sans text-body-md text-primary">{fromOf(row)}</p>
               <p className="shrink-0 font-mono text-caption text-muted">{formatWhen(row.created_at)}</p>
@@ -155,7 +159,7 @@ const RequestRows = ({ rows, empty, pendingId, onHide, onReply, hiddenLabel, tex
             ) : null}
             {onReply ? (
               <div className="mt-space-sm min-w-0">
-                <label htmlFor={`reply-${id}`} className="font-sans text-caption text-muted">Reply</label>
+                <label htmlFor={`reply-${id}`} className={labelClass}>Reply</label>
                 <textarea
                   id={`reply-${id}`}
                   value={draft}
@@ -333,9 +337,9 @@ const Admin = () => {
   const action = showHidden ? 'Unhide' : 'Hide';
 
   return (
-    <section data-testid="desk-admin" className="w-full min-w-0 max-w-measure overflow-x-hidden border-t-2 border-primary pt-space-md">
-      <div className="flex items-baseline justify-between gap-space-md">
-        <h1 className="font-masthead text-headline-lg text-primary">Game requests</h1>
+    <section data-testid="desk-admin" className="mx-auto w-full min-w-0 max-w-measure overflow-x-hidden pt-space-md">
+      <div className="flex items-baseline justify-between gap-space-md border-b-2 border-primary pb-space-sm">
+        <h1 className="font-masthead text-headline-lg-mobile text-primary text-balance md:text-headline-lg">Game requests</h1>
         <button
           type="button"
           aria-pressed={showHidden}
@@ -351,6 +355,7 @@ const Admin = () => {
         empty="No requests."
         pendingId={pendingId}
         hiddenLabel={action}
+        kicker="Game request"
         onHide={(row) => hide('game', row.request_id)}
         onReply={(row, body) => reply('game', row.request_id, body)}
         idOf={(row) => row.request_id}
@@ -362,24 +367,27 @@ const Admin = () => {
           </>
         )}
       />
-      <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Feature requests</h2>
+      <h2 className="mt-space-xl border-b-2 border-primary pb-space-xs font-masthead text-headline-md text-primary">Feature requests</h2>
       <RequestRows
         rows={features}
         empty="No requests."
         pendingId={pendingId}
         hiddenLabel={action}
+        kicker="Feature request"
         onHide={(row) => hide('feature', row.feature_request_id)}
         onReply={(row, body) => reply('feature', row.feature_request_id, body)}
         idOf={(row) => row.feature_request_id}
         fromOf={(row) => row.display_name || row.handle}
         textOf={(row) => <span className="block whitespace-pre-wrap break-words">{row.body}</span>}
       />
-      <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Flagged comments</h2>
+      <h2 className="mt-space-xl border-b-2 border-primary pb-space-xs font-masthead text-headline-md text-primary">Flagged comments</h2>
       <RequestRows
         rows={flags}
         empty="No flags."
         pendingId={pendingId}
         hiddenLabel={action}
+        kicker="Flagged comment"
+        inset
         onHide={(row) => hide('comment', row.report_id)}
         idOf={(row) => row.report_id}
         fromOf={(row) => row.display_name || row.handle}
@@ -392,7 +400,7 @@ const Admin = () => {
           </>
         )}
       />
-      <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Developer support</h2>
+      <h2 className="mt-space-xl border-b-2 border-primary pb-space-xs font-masthead text-headline-md text-primary">Developer support</h2>
       <SupportThreads
         rows={support}
         empty="No requests."
@@ -401,19 +409,20 @@ const Admin = () => {
         onHide={(row) => hide('support', row.support_request_id)}
         onReply={(row, body) => reply('support', row.support_request_id, body)}
       />
-      <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Partner apps</h2>
+      <h2 className="mt-space-xl border-b-2 border-primary pb-space-xs font-masthead text-headline-md text-primary">Partner apps</h2>
       {clients && !clients.filter((row) => row.review_status === 'pending').length ? (
         <p className="mt-space-lg font-masthead text-headline-md text-primary">No apps.</p>
       ) : null}
       {clients?.some((row) => row.review_status === 'pending') ? (
-        <ul className="mt-space-lg min-w-0">
+        <ul className="mt-space-md min-w-0 border border-border divide-y divide-border">
           {clients.filter((row) => row.review_status === 'pending').map((row) => (
-            <li key={row.client_id} className="min-w-0 border-b border-border py-space-sm">
-              <p className="font-sans text-body-md text-primary">{row.name}</p>
+            <li key={row.client_id} className="min-w-0 bg-background p-space-sm lg:p-space-md">
+              <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">Partner app review</p>
+              <p className="mt-space-xs font-sans text-body-md text-primary">{row.name}</p>
               <p className="mt-space-xs font-mono text-caption text-muted">{row.client_id}</p>
               <p className="mt-space-xs font-sans text-caption text-muted">{row.requested_game_name}</p>
               <p className="mt-space-xs font-sans text-caption text-muted">{row.display_name || row.handle}</p>
-              <label htmlFor={`slug-${row.client_id}`} className="mt-space-sm block font-sans text-caption text-muted">Game slug</label>
+              <label htmlFor={`slug-${row.client_id}`} className={`mt-space-sm block ${labelClass}`}>Game slug</label>
               <select
                 id={`slug-${row.client_id}`}
                 className={fieldClass}
@@ -448,7 +457,7 @@ const Admin = () => {
               >
                 Approve
               </button>
-              <label htmlFor={`note-${row.client_id}`} className="mt-space-sm block font-sans text-caption text-muted">Message</label>
+              <label htmlFor={`note-${row.client_id}`} className={`mt-space-sm block ${labelClass}`}>Message</label>
               <textarea
                 id={`note-${row.client_id}`}
                 value={notes[row.client_id] || ''}
@@ -484,12 +493,13 @@ const Admin = () => {
           ))}
         </ul>
       ) : null}
-      <h2 className="mt-space-xl font-masthead text-headline-md text-primary">Bug reports</h2>
+      <h2 className="mt-space-xl border-b-2 border-primary pb-space-xs font-masthead text-headline-md text-primary">Bug reports</h2>
       <RequestRows
         rows={reports}
         empty="No reports."
         pendingId={pendingId}
         hiddenLabel={action}
+        kicker="Bug report"
         onHide={(row) => hide('bug', row.bug_report_id)}
         onReply={(row, body) => reply('bug', row.bug_report_id, body)}
         idOf={(row) => row.bug_report_id}

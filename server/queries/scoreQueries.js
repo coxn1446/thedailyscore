@@ -678,6 +678,7 @@ const listGlobalRows = `
       WHEN 'globle' THEN '2022-01-26'
       WHEN 'flagle' THEN '2022-02-22'
       WHEN 'paint-swirl' THEN '2026-11-27'
+      WHEN 'cinenerdle' THEN '2022-11-03'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS game_on,
     CASE ga.slug
@@ -703,6 +704,7 @@ const listGlobalRows = `
       WHEN 'globle' THEN '2022-01-26'
       WHEN 'flagle' THEN '2022-02-22'
       WHEN 'paint-swirl' THEN '2026-11-27'
+      WHEN 'cinenerdle' THEN '2022-11-03'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS group_on,
     (s.played_on = (NOW() AT TIME ZONE $1)::date) AS logged_today,

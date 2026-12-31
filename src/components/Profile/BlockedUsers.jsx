@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogBodyClass,
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import { fetchBlocks, unblockUser } from '../../helpers/blockHelpers';
 import { notifyFriendsChanged } from '../../helpers/friendHelpers';
@@ -55,21 +63,21 @@ const BlockedUsers = ({ open, onClose }) => {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin py-space-lg" onClick={onClose}>
+    <div className={dialogOverlayClass} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="blocked-users-title"
-        className="flex max-h-full min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-space-md p-space-lg">
-          <h2 id="blocked-users-title" className="font-masthead text-headline-md text-primary">Blocked users</h2>
-          <button type="button" aria-label="Close" data-track="Blocked users · Close" onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="blocked-users-title" className={dialogTitleClass}>Blocked users</h2>
+          <button type="button" aria-label="Close" data-track="Blocked users · Close" onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-space-lg pb-space-lg">
+        <div className={dialogBodyClass}>
           {error ? <p role="alert" className="font-sans text-body-md text-error">{error}</p> : null}
           {people && people.length === 0 ? (
             <h3 className="font-masthead text-headline-md text-primary">No one blocked.</h3>

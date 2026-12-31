@@ -72,6 +72,7 @@ describe('Masthead support and settings', () => {
     expect(within(row).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
     expect(within(row).queryByRole('link', { name: 'TikTok' })).not.toBeInTheDocument();
     expect(within(row).getByRole('link', { name: 'Home' })).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Feed' })).toHaveAttribute('href', '/feed');
   });
 
   test('sits the gear on the page line on a phone', () => {

@@ -448,7 +448,7 @@ describe('Profile bests', () => {
     renderSettings();
     expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
     const settings = screen.getByRole('dialog', { name: 'Settings' });
-    expect(settings).toHaveClass('max-h-[70dvh]', 'overflow-hidden');
+    expect(settings).toHaveClass('max-h-full', 'overflow-hidden');
     expect(settings.querySelector('.overflow-y-auto')).toHaveClass('flex-1', 'overflow-y-auto');
     await user.click(screen.getByRole('button', { name: 'Delete Profile' }));
     expect(screen.getByRole('dialog', { name: 'Delete account' })).toHaveTextContent('permanent and cannot be reversed');
@@ -593,6 +593,14 @@ describe('Profile bests', () => {
     expect(screen.queryByRole('button', { name: 'New member' })).not.toBeInTheDocument();
   });
 
+  test('opens Friends with an empty list', async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await user.click(await screen.findByRole('button', { name: 'Friends (0)' }));
+    expect(screen.getByRole('dialog', { name: 'Friends' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No friends yet.' })).toBeInTheDocument();
+  });
+
   test('exports the caller csv', async () => {
     const user = userEvent.setup();
     global.fetch = jest.fn(async (url) => {
@@ -639,7 +647,8 @@ describe('Profile bests', () => {
         isLoading: false,
       },
     });
-    const toggle = await screen.findByRole('switch', { name: 'Notifications' });
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }));
+    const toggle = await screen.findByRole('switch', { name: 'All Notifications' });
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
     await user.click(toggle);
     await waitFor(() => {
@@ -648,6 +657,74 @@ describe('Profile bests', () => {
       expect(JSON.parse(patch[1].body)).toEqual({ notifications: true });
     });
     Capacitor.isNativePlatform.mockReturnValue(false);
+  });
+
+  test('opens notification types and saves Likes without changing the master switch', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (options.method === 'PATCH') {
+        return { ok: true, json: async () => ({ user: { user_id: 4, notifications: true, alert_likes: false } }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+          stats: [],
+        }),
+      };
+    });
+    renderSettings({
+      auth: {
+        user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+        isAuthenticated: true,
+        isLoading: false,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }));
+    expect(await screen.findByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'All Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Likes' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: 'Top stories' })).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Likes' }));
+    await waitFor(() => {
+      const patch = global.fetch.mock.calls.find((entry) => entry[1]?.method === 'PATCH');
+      expect(JSON.parse(patch[1].body)).toEqual({ alert_likes: false });
+    });
+  });
+
+  test('flips the type switches off when All Notifications turns off', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (options.method === 'PATCH') {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: false, alert_likes: true },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+          stats: [],
+        }),
+      };
+    });
+    renderSettings({
+      auth: {
+        user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+        isAuthenticated: true,
+        isLoading: false,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }));
+    await user.click(await screen.findByRole('switch', { name: 'All Notifications' }));
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'All Notifications' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('switch', { name: 'Likes' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('switch', { name: 'Likes' })).toBeDisabled();
+    });
   });
 
   test('saves night mode from Settings', async () => {
@@ -720,6 +797,7 @@ describe('Profile bests', () => {
     const guestState = { auth: { user: null, isAuthenticated: false, isLoading: false } };
     renderProfile(guestState);
     expect(await screen.findByRole('heading', { name: 'Guest' })).toBeInTheDocument();
+    expect(document.querySelector('.portrait')).toHaveTextContent('G');
     expect(screen.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register');
     expect(screen.queryByRole('button', { name: 'Sign Out' })).not.toBeInTheDocument();

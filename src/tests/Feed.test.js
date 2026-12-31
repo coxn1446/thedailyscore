@@ -63,6 +63,8 @@ describe('Feed', () => {
     expect(await screen.findByText('Bea')).toBeInTheDocument();
     expect(screen.getByTestId('desk-feed')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Feed scope' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Feed scope' })).toHaveClass('inline-flex', 'border', 'border-border-strong');
+    expect(screen.getByRole('button', { name: 'Global' })).toHaveClass('bg-primary', 'text-on-primary');
   });
 
   test('saves Friends and asks for the friends feed', async () => {

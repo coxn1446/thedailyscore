@@ -61,13 +61,13 @@ const JustPlayed = ({ scope = 'global' }) => {
   };
 
   return (
-    <section aria-label="Just Played" data-testid="just-played" className="mt-space-md w-full border border-border-strong bg-background px-space-sm py-space-sm">
-      <div className="flex items-baseline justify-between gap-space-sm">
-        <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">Just Played</p>
+    <section aria-label="Just Played" data-testid="just-played" className="mt-space-lg w-full border border-border-strong bg-background px-space-md py-space-md">
+      <div className="flex items-baseline justify-between gap-space-sm border-b-2 border-primary pb-space-xs">
+        <h2 className="font-masthead text-headline-md text-primary">Just Played</h2>
         <Link
           to="/feed"
           data-track="View All"
-          className="font-sans text-kicker uppercase tracking-kicker text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+          className="font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
         >
           View All
         </Link>

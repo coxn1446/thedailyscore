@@ -43,6 +43,7 @@ describe('score sql', () => {
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'globle' THEN '2022-01-26'/);
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'flagle' THEN '2022-02-22'/);
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'paint-swirl' THEN '2026-11-27'/);
+    expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'cinenerdle' THEN '2022-11-03'/);
     expect(scoreQueries.listPersonalBests).toMatch(/ga\.active = TRUE/);
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'medrare' THEN '2026-10-28'/);
     expect(scoreQueries.listGlobalRows).toMatch(/WHEN 'noillirk' THEN '2026-09-27'/);

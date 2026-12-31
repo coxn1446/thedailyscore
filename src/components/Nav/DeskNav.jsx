@@ -31,15 +31,16 @@ const guardSignedIn = (event, signedIn) => {
 export const DESK_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/board', label: 'Board', end: false },
+  { to: '/feed', label: 'Feed', end: false },
   { to: '/notifications', label: 'Notifications', end: false },
   { to: '/profile', label: 'Profile', end: false },
 ];
 
 const MOBILE_LINKS = [
-  { ...DESK_LINKS[0], Icon: HomeMark },
-  { ...DESK_LINKS[1], Icon: BoardMark },
-  { ...DESK_LINKS[2], Icon: AlertMark },
-  { ...DESK_LINKS[3], Icon: null },
+  { to: '/', label: 'Home', end: true, Icon: HomeMark },
+  { to: '/board', label: 'Board', end: false, Icon: BoardMark },
+  { to: '/notifications', label: 'Notifications', end: false, Icon: AlertMark },
+  { to: '/profile', label: 'Profile', end: false, Icon: null },
 ];
 
 const NavPortrait = ({ user }) => {

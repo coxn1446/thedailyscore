@@ -73,13 +73,24 @@ module.exports = () => {
     try {
       const body = req.body || {};
       const identity = body.display_name != null || body.handle != null || body.email != null;
+      const prefKeys = [
+        'notifications',
+        'remind_daily',
+        'alert_crown',
+        'alert_likes',
+        'alert_comments',
+        'alert_mentions',
+        'alert_friends',
+        'alert_top_story',
+      ];
+      const hasPrefs = prefKeys.some((key) => body[key] != null);
       const user = !identity && body.feed_scope != null
         ? await profileService.updateFeedScope(req.user.user_id, body)
-        : !identity && body.notifications != null
-        ? await profileService.updateNotifications(req.user.user_id, body)
+        : !identity && hasPrefs
+        ? await profileService.updateNotificationPrefs(req.user.user_id, body)
         : !identity && body.night_mode != null
           ? await profileService.updateNightMode(req.user.user_id, body)
-          : !identity && (body.remind_daily != null || body.alert_crown != null || body.alert_new_member != null)
+          : !identity && body.alert_new_member != null
             ? await profileService.updateAlerts(req.user.user_id, body)
             : await profileService.update(req.user.user_id, body);
       return res.json({ user });

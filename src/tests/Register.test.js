@@ -68,6 +68,7 @@ describe('Register', () => {
     renderRegister();
     const create = await screen.findByRole('button', { name: 'Create account' });
     const google = await screen.findByRole('link', { name: 'Continue with Google' });
+    expect(google).toHaveClass('gsi-material-button');
     const apple = screen.getByRole('link', { name: 'Continue with Apple' });
     const already = screen.getByText(/Already registered/i);
     expect(follows(create, google)).toBe(true);

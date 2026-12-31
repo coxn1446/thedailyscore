@@ -114,6 +114,11 @@ const refreshIfStale = async () => {
         postedAtFromId(meta.video_id),
       ]);
     }
+    try {
+      await require('./newsService').refreshGlobalTopNotice();
+    } catch {
+      // News still lists saved posts when a notice fails.
+    }
   } catch {
     // Keep saved posts when TikTok is unreachable.
   }

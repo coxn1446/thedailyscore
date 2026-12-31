@@ -9,13 +9,31 @@ import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const SERIES = {
-  'map-tap': { stroke: 'stroke-primary', fill: 'fill-primary', dash: undefined },
-  krillion: { stroke: 'stroke-secondary', fill: 'fill-secondary', dash: undefined },
-  'size-it-up': { stroke: 'stroke-muted', fill: 'fill-muted', dash: undefined },
-  wordle: { stroke: 'stroke-primary', fill: 'fill-primary', dash: '7 4' },
-  redactle: { stroke: 'stroke-secondary', fill: 'fill-secondary', dash: '7 4' },
-  'time-guesser': { stroke: 'stroke-muted', fill: 'fill-muted', dash: '2 3' },
-  fermi: { stroke: 'stroke-secondary', fill: 'fill-secondary', dash: '2 3' },
+  'map-tap': { stroke: 'stroke-game-map-tap', fill: 'fill-game-map-tap' },
+  krillion: { stroke: 'stroke-game-krillion', fill: 'fill-game-krillion' },
+  'size-it-up': { stroke: 'stroke-game-size-it-up', fill: 'fill-game-size-it-up' },
+  wordle: { stroke: 'stroke-game-wordle', fill: 'fill-game-wordle' },
+  redactle: { stroke: 'stroke-game-redactle', fill: 'fill-game-redactle' },
+  'time-guesser': { stroke: 'stroke-game-time-guesser', fill: 'fill-game-time-guesser' },
+  semantle: { stroke: 'stroke-game-semantle', fill: 'fill-game-semantle' },
+  farflung: { stroke: 'stroke-game-farflung', fill: 'fill-game-farflung' },
+  eraly: { stroke: 'stroke-game-eraly', fill: 'fill-game-eraly' },
+  fermi: { stroke: 'stroke-game-fermi', fill: 'fill-game-fermi' },
+  noillirk: { stroke: 'stroke-game-noillirk', fill: 'fill-game-noillirk' },
+  'world-warp': { stroke: 'stroke-game-world-warp', fill: 'fill-game-world-warp' },
+  travle: { stroke: 'stroke-game-travle', fill: 'fill-game-travle' },
+  medrare: { stroke: 'stroke-game-medrare', fill: 'fill-game-medrare' },
+  blird: { stroke: 'stroke-game-blird', fill: 'fill-game-blird' },
+  'krillion-nyc': { stroke: 'stroke-game-krillion-nyc', fill: 'fill-game-krillion-nyc' },
+  songless: { stroke: 'stroke-game-songless', fill: 'fill-game-songless' },
+  'closest-to-the-pin': { stroke: 'stroke-game-closest-to-the-pin', fill: 'fill-game-closest-to-the-pin' },
+  scorillion: { stroke: 'stroke-game-scorillion', fill: 'fill-game-scorillion' },
+  'deep-sleeper': { stroke: 'stroke-game-deep-sleeper', fill: 'fill-game-deep-sleeper' },
+  glyph: { stroke: 'stroke-game-glyph', fill: 'fill-game-glyph' },
+  globle: { stroke: 'stroke-game-globle', fill: 'fill-game-globle' },
+  flagle: { stroke: 'stroke-game-flagle', fill: 'fill-game-flagle' },
+  'paint-swirl': { stroke: 'stroke-game-paint-swirl', fill: 'fill-game-paint-swirl' },
+  cinenerdle: { stroke: 'stroke-game-cinenerdle', fill: 'fill-game-cinenerdle' },
 };
 
 const styleOf = (slug) => SERIES[slug] || SERIES.krillion;
@@ -135,8 +153,8 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   });
 
   return (
-    <section aria-label="Scores over time" className="mt-space-lg">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full border border-border bg-inset" role="img">
+    <section aria-label="Scores over time" className="mt-space-md border border-border bg-inset p-space-sm">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full" role="img">
         <line x1={PAD_X} y1={PAD_TOP + plotHeight} x2={WIDTH - PAD_X} y2={PAD_TOP + plotHeight} className="stroke-border" />
         {visible.map((series) => {
           const look = styleOf(series.slug);
@@ -157,7 +175,6 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
                   points={line}
                   fill="none"
                   strokeWidth="2"
-                  strokeDasharray={look.dash}
                   className={look.stroke}
                 />
               ) : null}

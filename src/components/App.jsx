@@ -26,6 +26,7 @@ import PushWatcher from './Realtime/PushWatcher';
 const Home = lazy(() => import('../routes/Home'));
 const Feed = lazy(() => import('../routes/Feed'));
 const Post = lazy(() => import('../routes/Post'));
+const NewsStory = lazy(() => import('../routes/NewsStory'));
 const Board = lazy(() => import('../routes/Board'));
 const Admin = lazy(() => import('../routes/Admin'));
 const Profile = lazy(() => import('../routes/Profile'));
@@ -273,6 +274,7 @@ const App = () => {
             zIndex: 9999,
           }}
           toastOptions={{
+            className: 'toast-host',
             style: {
               background: 'var(--color-background)',
               color: 'var(--color-primary)',
@@ -280,6 +282,28 @@ const App = () => {
               borderRadius: 0,
               boxShadow: 'none',
               fontFamily: 'var(--font-sans)',
+            },
+            success: {
+              style: {
+                background: 'var(--color-primary)',
+                color: 'var(--color-on-primary)',
+                border: '1px solid var(--color-primary)',
+              },
+              iconTheme: {
+                primary: 'var(--color-on-primary)',
+                secondary: 'var(--color-primary)',
+              },
+            },
+            error: {
+              style: {
+                background: 'var(--color-inset)',
+                color: 'var(--color-primary)',
+                border: '1px solid var(--color-error)',
+              },
+              iconTheme: {
+                primary: 'var(--color-error)',
+                secondary: 'var(--color-inset)',
+              },
             },
           }}
         />,
@@ -305,6 +329,14 @@ const App = () => {
               element={
                 <HandleGate>
                   <Post />
+                </HandleGate>
+              }
+            />
+            <Route
+              path="/news/:storyKey"
+              element={
+                <HandleGate>
+                  <NewsStory />
                 </HandleGate>
               }
             />

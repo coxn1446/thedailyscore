@@ -38,6 +38,7 @@ const catalog = [
   { game_id: 24, slug: 'globle', name: 'Globle', sort_direction: 'lower', rank_basis: 'guesses', board: 'daily', min_entries: null, guess_cap: null, sort_order: 24, active: true },
   { game_id: 25, slug: 'flagle', name: 'Flagle', sort_direction: 'lower', rank_basis: 'guesses', board: 'daily', min_entries: null, guess_cap: 6, sort_order: 25, active: true },
   { game_id: 26, slug: 'paint-swirl', name: 'PaintSwirl', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 26, active: true },
+  { game_id: 27, slug: 'cinenerdle', name: 'CineNerdle', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 27, active: true },
   { game_id: 17, slug: 'songless', name: 'Songless', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 17 },
 ];
 
@@ -268,6 +269,10 @@ describe('scoreService', () => {
     const paintPreview = await scoreService.preview(4, paint.paste, paint.now);
     expect(paintPreview.game).toMatchObject({ slug: 'paint-swirl', sort_direction: 'higher', rank_basis: 'score' });
     expect(paintPreview.score).toBe(210);
+    const cine = fixtures.find((fixture) => fixture.slug === 'cinenerdle');
+    const cinePreview = await scoreService.preview(4, cine.paste, cine.now);
+    expect(cinePreview.game).toMatchObject({ slug: 'cinenerdle', sort_direction: 'lower', rank_basis: 'score' });
+    expect(cinePreview.score).toBe(9);
     await expect(scoreService.preview(4, [
       'https://factoroid.io',
       'Sunday, December 27',
