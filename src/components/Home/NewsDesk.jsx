@@ -166,7 +166,7 @@ const RegularStory = ({ story, viewerId, onChange, stacked = false }) => (
         </p>
         <StoryMark story={story} className={story.game?.slug ? 'h-6 w-6' : 'h-6 w-auto'} />
       </div>
-      <p className="mt-space-sm font-masthead text-headline-md text-balance">{story.headline}</p>
+      <p className="mt-space-sm line-clamp-3 font-masthead text-headline-md text-balance">{story.headline}</p>
     </StoryLink>
     <StoryActions story={story} viewerId={viewerId} onChange={onChange} />
   </div>
