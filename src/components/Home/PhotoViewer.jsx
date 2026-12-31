@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseMark } from '../Brand/Marks';
+import { dialogCloseClass } from '../Auth/AuthPageLayout';
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
@@ -143,7 +144,7 @@ const PhotoViewer = ({ src, onClose }) => {
         <img src={src} alt="Picture" draggable={false} className="photo-zoom max-h-full max-w-full object-contain" />
       </div>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 pt-safe-top pl-margin">
-        <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="pointer-events-auto bg-background p-space-sm text-primary">
+        <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className={`pointer-events-auto bg-background ${dialogCloseClass}`}>
           <CloseMark />
         </button>
       </div>

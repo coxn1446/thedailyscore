@@ -13,9 +13,12 @@ describe('gameCatalog', () => {
       ['farflung', '📍', 'https://farflung.game'],
       ['eraly', '⏳', 'https://eraly.io'],
       ['fermi', '🧮', 'https://fermi.gg'],
-      ['hivemind', '🐝', 'https://playpindrop.app/hivemind'],
+      ['paint-swirl', '🎨', 'https://paintswirl.com'],
       ['noillirk', '🎈', 'https://noillirkgame.com/'],
       ['world-warp', '🗺️', 'https://geographido.com/world-warp'],
+      ['travle', '🌍', 'https://travle.earth'],
+      ['globle', '🌎', 'https://globle-game.com'],
+      ['flagle', '🏳️', 'https://www.flagle.io'],
       ['medrare', '🩹', 'https://medrare.io/'],
       ['blird', '🐦', 'https://app.academy.allaboutbirds.org/blird'],
       ['krillion-nyc', '🗽', 'https://www.newyorkcillion.com/'],
@@ -24,6 +27,7 @@ describe('gameCatalog', () => {
       ['scorillion', '🏟️', 'https://scorillion.io'],
       ['deep-sleeper', '🏈', 'https://sticktothemodel.com/games/deep-sleeper'],
       ['glyph', '🜁', 'https://glyph.today/'],
+      ['cinenerdle', '🎬', 'https://www.cinenerdle.app/'],
     ]);
     expect(gameMark('krillion')).toBe('🦐');
     expect(gameMark('missing')).toBe('');
@@ -31,15 +35,16 @@ describe('gameCatalog', () => {
 
   test('groups the catalog by genre', () => {
     expect(gamesByGenre(GAME_LINKS).map((genre) => [genre.name, genre.games.map((game) => game.slug)])).toEqual([
-      ['Geography', ['map-tap', 'time-guesser', 'farflung', 'world-warp']],
+      ['Geography', ['map-tap', 'time-guesser', 'farflung', 'world-warp', 'travle', 'globle', 'flagle']],
       ['Words', ['wordle', 'redactle', 'semantle', 'glyph']],
-      ['Logic', ['size-it-up', 'fermi', 'hivemind']],
+      ['Logic', ['size-it-up', 'fermi', 'paint-swirl']],
       ['History', ['eraly']],
       ['Trivia', ['krillion', 'noillirk', 'krillion-nyc']],
       ['Sports', ['closest-to-the-pin', 'scorillion', 'deep-sleeper']],
       ['Medical', ['medrare']],
       ['Nature', ['blird']],
       ['Music', ['songless']],
+      ['Film / TV', ['cinenerdle']],
     ]);
   });
 
@@ -58,6 +63,7 @@ describe('gameCatalog', () => {
       'Medical',
       'Nature',
       'Music',
+      'Film / TV',
     ]);
   });
 });

@@ -447,6 +447,9 @@ describe('Profile bests', () => {
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
     renderSettings();
     expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
+    const settings = screen.getByRole('dialog', { name: 'Settings' });
+    expect(settings).toHaveClass('max-h-full', 'overflow-hidden');
+    expect(settings.querySelector('.overflow-y-auto')).toHaveClass('flex-1', 'overflow-y-auto');
     await user.click(screen.getByRole('button', { name: 'Delete Profile' }));
     expect(screen.getByRole('dialog', { name: 'Delete account' })).toHaveTextContent('permanent and cannot be reversed');
     expect(screen.getByText('The Daily Score')).toBeInTheDocument();
@@ -494,6 +497,8 @@ describe('Profile bests', () => {
     expect(screen.queryByRole('checkbox', { name: 'Monday desk' })).not.toBeInTheDocument();
     const archiveSort = screen.getByRole('navigation', { name: 'Archive sort' });
     const archiveGames = screen.getByRole('navigation', { name: 'Archive game' });
+    expect(archiveGames).toHaveClass('flex-wrap');
+    expect(archiveGames).not.toHaveClass('overflow-x-auto');
     await user.click(within(archiveSort).getByRole('button', { name: 'Oldest' }));
     expect(within(archiveSort).getByRole('button', { name: 'Oldest' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(within(archiveSort).getByRole('button', { name: 'Best' }));
@@ -588,6 +593,14 @@ describe('Profile bests', () => {
     expect(screen.queryByRole('button', { name: 'New member' })).not.toBeInTheDocument();
   });
 
+  test('opens Friends with an empty list', async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await user.click(await screen.findByRole('button', { name: 'Friends (0)' }));
+    expect(screen.getByRole('dialog', { name: 'Friends' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No friends yet.' })).toBeInTheDocument();
+  });
+
   test('exports the caller csv', async () => {
     const user = userEvent.setup();
     global.fetch = jest.fn(async (url) => {
@@ -634,7 +647,8 @@ describe('Profile bests', () => {
         isLoading: false,
       },
     });
-    const toggle = await screen.findByRole('switch', { name: 'Notifications' });
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }));
+    const toggle = await screen.findByRole('switch', { name: 'All Notifications' });
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
     await user.click(toggle);
     await waitFor(() => {
@@ -643,6 +657,74 @@ describe('Profile bests', () => {
       expect(JSON.parse(patch[1].body)).toEqual({ notifications: true });
     });
     Capacitor.isNativePlatform.mockReturnValue(false);
+  });
+
+  test('opens notification types and saves Likes without changing the master switch', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (options.method === 'PATCH') {
+        return { ok: true, json: async () => ({ user: { user_id: 4, notifications: true, alert_likes: false } }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+          stats: [],
+        }),
+      };
+    });
+    renderSettings({
+      auth: {
+        user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+        isAuthenticated: true,
+        isLoading: false,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }));
+    expect(await screen.findByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'All Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Likes' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: 'Top stories' })).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Likes' }));
+    await waitFor(() => {
+      const patch = global.fetch.mock.calls.find((entry) => entry[1]?.method === 'PATCH');
+      expect(JSON.parse(patch[1].body)).toEqual({ alert_likes: false });
+    });
+  });
+
+  test('flips the type switches off when All Notifications turns off', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (options.method === 'PATCH') {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: false, alert_likes: true },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+          stats: [],
+        }),
+      };
+    });
+    renderSettings({
+      auth: {
+        user: { user_id: 4, display_name: 'Will', handle: 'will', notifications: true, alert_likes: true },
+        isAuthenticated: true,
+        isLoading: false,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }));
+    await user.click(await screen.findByRole('switch', { name: 'All Notifications' }));
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'All Notifications' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('switch', { name: 'Likes' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('switch', { name: 'Likes' })).toBeDisabled();
+    });
   });
 
   test('saves night mode from Settings', async () => {
@@ -715,6 +797,7 @@ describe('Profile bests', () => {
     const guestState = { auth: { user: null, isAuthenticated: false, isLoading: false } };
     renderProfile(guestState);
     expect(await screen.findByRole('heading', { name: 'Guest' })).toBeInTheDocument();
+    expect(document.querySelector('.portrait')).toHaveTextContent('G');
     expect(screen.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register');
     expect(screen.queryByRole('button', { name: 'Sign Out' })).not.toBeInTheDocument();
@@ -726,6 +809,32 @@ describe('Profile bests', () => {
     await user.click(screen.getByRole('switch', { name: 'Night mode' }));
     expect(screen.getByRole('switch', { name: 'Night mode' })).toHaveAttribute('aria-checked', 'true');
     expect(global.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')).toBe(false);
+  });
+
+  test('uses an emoji display name as the missing portrait', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        user: { user_id: 42, handle: 'fmwilson', display_name: '🦙', portrait_url: null },
+        stats: [],
+        relation: { status: 'none' },
+      }),
+    }));
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: { auth: { user: null, isAuthenticated: false, isLoading: false } },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/profile/fmwilson']}>
+          <Routes>
+            <Route path="/profile/:handle" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByRole('heading', { name: '🦙' })).toBeInTheDocument();
+    expect(document.querySelector('.portrait')).toHaveTextContent('🦙');
   });
 
   test('toasts a guest who tries to add a friend', async () => {
@@ -762,5 +871,125 @@ describe('Profile bests', () => {
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
     expect(screen.getByTestId('where')).toHaveTextContent('/profile/bea');
     expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/friends'))).toBe(false);
+  });
+
+  test('paints the last profile marks before the next visit finishes loading', async () => {
+    const first = renderProfile();
+    expect(await screen.findByText('Krillion')).toBeInTheDocument();
+    first.unmount();
+
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn(async (url) => {
+      await gate;
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      }
+      if (String(url).includes('/api/profile')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: signedInState.auth.user,
+            stats: [{ slug: 'krillion', name: 'Krillion', rank_basis: 'score', played: 2, best_score: 230, average_score: 180 }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ scores: [], games: [] }) };
+    });
+    renderProfile();
+    expect(screen.getByText('Krillion')).toBeInTheDocument();
+    release();
+  });
+
+  test('shows Cancel request before the friend write returns', async () => {
+    const user = userEvent.setup();
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (String(url) === '/api/friends' && options.method === 'POST') {
+        await gate;
+        return { ok: true, status: 201, json: async () => ({ friendship_id: 12, status: 'pending' }) };
+      }
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      }
+      if (String(url).includes('/api/profile/player/')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { user_id: 8, handle: 'bea', display_name: 'Bea' },
+            stats: [],
+            relation: { status: 'none' },
+          }),
+        };
+      }
+      if (String(url).includes('/api/profile')) {
+        return { ok: true, json: async () => ({ user: signedInState.auth.user, stats: [] }) };
+      }
+      return { ok: true, json: async () => ({ posts: [], rows: [], groups: [], games: [] }) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: signedInState,
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/profile/bea']}>
+          <Routes>
+            <Route path="/profile/:handle" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    await user.click(await screen.findByRole('button', { name: 'Add Friend' }));
+    expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
+  });
+
+  test('restores Add Friend when the request fails', async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn(async (url, options = {}) => {
+      if (String(url) === '/api/friends' && options.method === 'POST') {
+        return { ok: false, status: 500, json: async () => ({ error: 'Could not add friend.' }) };
+      }
+      if (String(url).includes('/api/friends')) {
+        return { ok: true, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      }
+      if (String(url).includes('/api/profile/player/')) {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { user_id: 8, handle: 'bea', display_name: 'Bea' },
+            stats: [],
+            relation: { status: 'none' },
+          }),
+        };
+      }
+      if (String(url).includes('/api/profile')) {
+        return { ok: true, json: async () => ({ user: signedInState.auth.user, stats: [] }) };
+      }
+      return { ok: true, json: async () => ({ posts: [], rows: [], groups: [], games: [] }) };
+    });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: signedInState,
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/profile/bea']}>
+          <Routes>
+            <Route path="/profile/:handle" element={<Profile />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    await user.click(await screen.findByRole('button', { name: 'Add Friend' }));
+    expect(await screen.findByRole('button', { name: 'Add Friend' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not add friend.');
   });
 });

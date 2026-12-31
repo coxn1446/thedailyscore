@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import LegalLinks from '../Legal/LegalLinks';
 import OAuthButtons from './OAuthButtons';
 import { fieldClass, labelClass, primaryButtonClass } from './AuthPageLayout';
 
-const LoginForm = ({ onSubmit, isSubmitting }) => {
+const LoginForm = ({ onSubmit, isSubmitting, next }) => {
+  const [searchParams] = useSearchParams();
+  const nextPath = next || searchParams.get('next') || '';
+  const registerTo = nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : '/register';
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
@@ -58,10 +61,10 @@ const LoginForm = ({ onSubmit, isSubmitting }) => {
           Forgot password?
         </button>
       </p>
-      <OAuthButtons />
+      <OAuthButtons next={nextPath} />
       <p className="text-center font-sans text-body-md text-primary">
         No account?{' '}
-        <Link to="/register" data-track="Create account" className="underline decoration-primary underline-offset-2 hover:text-secondary">
+        <Link to={registerTo} data-track="Create account" className="underline decoration-primary underline-offset-2 hover:text-secondary">
           Create one
         </Link>
       </p>

@@ -27,7 +27,9 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'Terms of Service' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Agreement' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Limitation of liability' })).toBeInTheDocument();
-    expect(screen.getByText(/Effective December 17, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Effective December 31, 2026/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Partner games' })).toBeInTheDocument();
+    expect(screen.getByText(/sign in there with The Daily Score/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Content' })).toBeInTheDocument();
     expect(screen.getByText(/flag a comment/)).toBeInTheDocument();
     expect(screen.getByText(/agree to the updated terms before you continue/)).toBeInTheDocument();
@@ -45,8 +47,11 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'Privacy Policy' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Information you provide' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Who can see it' })).toBeInTheDocument();
+    expect(screen.getByText(/that partner receives your handle, display name, and portrait/)).toBeInTheDocument();
     expect(screen.getAllByText(/do not sell personal information/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/agree to the updated policy before you continue/)).toBeInTheDocument();
+    expect(screen.getByText(/approximate country and city/)).toBeInTheDocument();
+    expect(screen.getByText(/do not keep the IP address/)).toBeInTheDocument();
     expect(screen.getByRole('article')).toHaveClass('h-dvh');
     expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Account Deletion' }).every((link) => (
@@ -59,6 +64,7 @@ describe('Legal pages', () => {
     expect(screen.getByRole('heading', { name: 'How to delete your data' })).toBeInTheDocument();
     expect(screen.getByText(/Open Settings/)).toBeInTheDocument();
     expect(screen.getByText(/Choose Delete Profile/)).toBeInTheDocument();
+    expect(screen.getByText(/Partner-game grants and the hashed tokens/)).toBeInTheDocument();
     expect(screen.getByText(/you do not need an account to read it/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'williamwildernash@gmail.com' })).toHaveAttribute(
       'href',

@@ -1,4 +1,5 @@
 import { cacheClear } from './utils/sessionCache';
+import { visitClear } from './utils/visitCache';
 import { resetSessionClientForTests } from './helpers/sessionClient';
 import '@testing-library/jest-dom';
 import { TextEncoder, TextDecoder } from 'util';
@@ -112,6 +113,7 @@ global.XMLHttpRequest = FetchBackedXHR;
 
 afterEach(() => {
   cacheClear();
+  visitClear();
   resetSessionClientForTests();
   document.documentElement.classList.remove('night');
   try {

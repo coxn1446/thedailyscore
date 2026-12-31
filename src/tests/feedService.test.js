@@ -68,6 +68,9 @@ const install = () => {
       const average = same.length ? same.reduce((sum, row) => sum + Number(row.score), 0) / same.length : null;
       return { rows: [{ average_score: average, average_guesses: null }] };
     }
+    if (sql === notificationQueries.findPrefs) {
+      return { rows: [{ notifications: true, alert_likes: true, alert_comments: true, alert_mentions: true }] };
+    }
     if (sql === notificationQueries.insertNotification) return { rows: [{ notification_id: 1 }] };
     if (sql === feedQueries.listFeed || sql === feedQueries.listFriendsFeed || sql === feedQueries.findPost) {
       const readerId = Number(params[0]);
@@ -85,7 +88,7 @@ const install = () => {
         .map((row) => ({
           ...row,
           ...users[row.user_id],
-          game_name: 'Krillion',
+          game_name: row.slug === 'songless' ? 'Songless' : 'Krillion',
           like_count: likes.filter((like) => like.score_id === row.score_id).length,
           liked: likes.some((like) => like.score_id === row.score_id && like.user_id === readerId),
           comment_count: comments.filter((comment) => comment.score_id === row.score_id).length,
@@ -116,6 +119,19 @@ const install = () => {
     }
     if (sql === feedQueries.puzzleRank) {
       return { rows: [{ rank: 1 }] };
+    }
+    if (sql === feedQueries.listSonglessPeers) {
+      const target = scores.find((row) => row.score_id === Number(params[0]));
+      return {
+        rows: scores
+          .filter((row) => target && row.slug === 'songless' && row.played_on === target.played_on)
+          .map((row) => ({
+            score_id: row.score_id,
+            score: row.score,
+            category: row.category,
+            genres: row.genres,
+          })),
+      };
     }
     if (sql === feedQueries.findFriendsByHandles) {
       return { rows: [] };
@@ -322,12 +338,52 @@ describe('feed service', () => {
     expect(feed.posts.map((post) => post.score_id)).toEqual([2]);
   });
 
+  test('lists the site feed when global is requested', async () => {
+    feedScope = 'friends';
+    const feed = await feedService.list(8, { scope: 'global' });
+    expect(feed.scope).toBe('everyone');
+    expect(feed.posts.map((post) => post.score_id)).toEqual([1, 2]);
+  });
+
+  test('requires a session for friends scope', async () => {
+    await expect(feedService.list(null, { scope: 'friends' })).rejects.toMatchObject({
+      status: 401,
+      message: 'Not authenticated',
+    });
+  });
+
   test('returns the viewer score for the same puzzle', async () => {
     const payload = await feedService.get(4, 2);
     expect(payload.viewer_score).toMatchObject({ score_id: 1, score: 355 });
     expect(payload.day_average.score).toBe(277.5);
     const own = await feedService.get(4, 1);
     expect(own.viewer_score).toBeNull();
+  });
+
+  test('shows Songless as the point total, with missing lists scored as 20', async () => {
+    scores = [{
+      score_id: 11,
+      user_id: 4,
+      puzzle_number: 488,
+      snippet: 'Songless',
+      score: 0.1,
+      guesses: null,
+      solved: true,
+      category: 'top-hits',
+      genres: [{ category: 'top-hits', score: 0.1 }],
+      played_on: '2026-12-30',
+      image_url: null,
+      created_at: '2026-12-30T12:00:00.000Z',
+      slug: 'songless',
+      rank_basis: 'score',
+      guess_cap: null,
+    }];
+    const feed = await feedService.list(4, { scope: 'global' });
+    expect(feed.posts[0]).toMatchObject({ score: 81, songless_total: true });
+
+    const payload = await feedService.get(4, 11);
+    expect(payload.post).toMatchObject({ score: 81, songless_total: true });
+    expect(payload.day_average).toMatchObject({ score: 81, songless_total: true });
   });
 
   test('hides posts both ways and refuses a comment after a block', async () => {

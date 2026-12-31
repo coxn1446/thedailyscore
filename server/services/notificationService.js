@@ -14,8 +14,24 @@ const KINDS = new Set([
   'game_request',
   'feature_request',
   'bug_report',
+  'developer_support',
+  'game_request_reply',
+  'feature_request_reply',
+  'bug_report_reply',
+  'developer_support_reply',
+  'top_story',
 ]);
-const STAFF_KINDS = new Set(['game_request', 'feature_request', 'bug_report', 'comment_flag']);
+
+const KIND_PREF = {
+  like: 'alert_likes',
+  comment: 'alert_comments',
+  comment_like: 'alert_likes',
+  mention: 'alert_mentions',
+  friend_request: 'alert_friends',
+  friend_accept: 'alert_friends',
+  top_story: 'alert_top_story',
+};
+const STAFF_KINDS = new Set(['game_request', 'feature_request', 'bug_report', 'comment_flag', 'developer_support']);
 const LIST_LIMIT = 50;
 const NAMED_ACTORS = 2;
 
@@ -27,6 +43,11 @@ const httpError = (status, message) => {
 
 const requireDb = () => {
   if (!isDbHealthy()) httpError(503, DB_REQUIRED);
+};
+
+const onePref = async (userId) => {
+  const result = await query(notificationQueries.findPrefs, [userId]);
+  return result.rows[0] || null;
 };
 
 const loggedAt = (value) => {
@@ -62,6 +83,7 @@ const present = (row) => ({
   friendship_id: row.friendship_id == null ? null : Number(row.friendship_id),
   friendship_status: row.friendship_status || null,
   comment_id: row.comment_id == null ? null : Number(row.comment_id),
+  body: row.body ? String(row.body) : '',
   read: Boolean(row.read_at),
   created_at: loggedAt(row.created_at),
   game: presentGame(row),
@@ -77,10 +99,16 @@ const record = async ({
   scoreId = null,
   friendshipId = null,
   commentId = null,
+  body = null,
 }) => {
   requireDb();
   if (!KINDS.has(kind)) return null;
   if (!userId || Number(userId) === Number(actorId)) return null;
+  const prefs = await onePref(userId);
+  if (!prefs || prefs.notifications === false || prefs.notifications === 'f') return null;
+  const flag = KIND_PREF[kind];
+  if (flag && (prefs[flag] === false || prefs[flag] === 'f')) return null;
+  const note = typeof body === 'string' && body.trim() ? body.trim() : null;
   const saved = await query(notificationQueries.insertNotification, [
     userId,
     actorId || null,
@@ -88,6 +116,7 @@ const record = async ({
     scoreId || null,
     friendshipId || null,
     commentId || null,
+    note,
   ]);
   return saved.rows[0] || null;
 };
@@ -201,9 +230,27 @@ const notifyStaff = async ({ actorId, kind }) => {
   return { notified: recipients.length };
 };
 
+const REPLY_KINDS = new Set(['game_request_reply', 'feature_request_reply', 'bug_report_reply', 'developer_support_reply']);
+
+const notifyReply = async ({ userId, actorId, kind, body }) => {
+  requireDb();
+  if (!REPLY_KINDS.has(kind) || !userId) return null;
+  const saved = await record({ userId, actorId, kind, body });
+  const actor = actorId ? await query(userQueries.findById, [actorId]) : { rows: [] };
+  const pushService = require('./pushService');
+  await pushService.notifyRequestReply({
+    userId,
+    actor: actor.rows[0] || null,
+    kind,
+    body,
+  });
+  return saved;
+};
+
 module.exports = {
   record,
   notifyStaff,
+  notifyReply,
   list,
   unreadCount,
   markRead,

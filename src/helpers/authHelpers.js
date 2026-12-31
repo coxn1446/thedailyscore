@@ -105,12 +105,18 @@ export function appendReturnNativeIfCapacitor(path) {
   return `${path}${sep}return_native=1`;
 }
 
-export function googleLoginUrl() {
-  return appendReturnNativeIfCapacitor('/api/auth/google');
+const withNext = (path, next) => {
+  if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//')) return path;
+  const sep = path.includes('?') ? '&' : '?';
+  return `${path}${sep}next=${encodeURIComponent(next)}`;
+};
+
+export function googleLoginUrl(next) {
+  return appendReturnNativeIfCapacitor(withNext('/api/auth/google', next));
 }
 
-export function appleLoginUrl() {
-  return appendReturnNativeIfCapacitor('/api/auth/apple');
+export function appleLoginUrl(next) {
+  return appendReturnNativeIfCapacitor(withNext('/api/auth/apple', next));
 }
 
 export const completeNativeOAuthSessionHandoff = async (token) => {

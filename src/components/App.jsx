@@ -24,7 +24,9 @@ import SocketWatcher from './Realtime/SocketWatcher';
 import PushWatcher from './Realtime/PushWatcher';
 
 const Home = lazy(() => import('../routes/Home'));
+const Feed = lazy(() => import('../routes/Feed'));
 const Post = lazy(() => import('../routes/Post'));
+const NewsStory = lazy(() => import('../routes/NewsStory'));
 const Board = lazy(() => import('../routes/Board'));
 const Admin = lazy(() => import('../routes/Admin'));
 const Profile = lazy(() => import('../routes/Profile'));
@@ -43,7 +45,9 @@ const AccountDeletion = lazy(() =>
   import('../routes/Legal').then((mod) => ({ default: mod.AccountDeletion }))
 );
 const Support = lazy(() => import('../routes/Legal').then((mod) => ({ default: mod.Support })));
+const DevelopersRedirect = lazy(() => import('../routes/DevelopersRedirect'));
 const TrophySealsDev = lazy(() => import('../routes/TrophySealsDev'));
+const OAuthAuthorize = lazy(() => import('../routes/OAuthAuthorize'));
 
 const GuestOnlyRoute = ({ children }) => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
@@ -52,7 +56,10 @@ const GuestOnlyRoute = ({ children }) => {
   const [searchParams] = useSearchParams();
 
   if (isLoading) return <Loading />;
-  if (isAuthenticated && needsHandle(user)) return <Navigate to="/register" replace />;
+  if (isAuthenticated && needsHandle(user)) {
+    const next = safeInternalPath(searchParams.get('next'));
+    return <Navigate to={next ? `/register?next=${encodeURIComponent(next)}` : '/register'} replace />;
+  }
   if (isAuthenticated) {
     const next = safeInternalPath(searchParams.get('next'));
     return <Navigate to={next || '/'} replace />;
@@ -267,6 +274,7 @@ const App = () => {
             zIndex: 9999,
           }}
           toastOptions={{
+            className: 'toast-host',
             style: {
               background: 'var(--color-background)',
               color: 'var(--color-primary)',
@@ -274,6 +282,28 @@ const App = () => {
               borderRadius: 0,
               boxShadow: 'none',
               fontFamily: 'var(--font-sans)',
+            },
+            success: {
+              style: {
+                background: 'var(--color-primary)',
+                color: 'var(--color-on-primary)',
+                border: '1px solid var(--color-primary)',
+              },
+              iconTheme: {
+                primary: 'var(--color-on-primary)',
+                secondary: 'var(--color-primary)',
+              },
+            },
+            error: {
+              style: {
+                background: 'var(--color-inset)',
+                color: 'var(--color-primary)',
+                border: '1px solid var(--color-error)',
+              },
+              iconTheme: {
+                primary: 'var(--color-error)',
+                secondary: 'var(--color-inset)',
+              },
             },
           }}
         />,
@@ -286,10 +316,27 @@ const App = () => {
           <Routes>
             <Route path="/" element={<IndexRoute />} />
             <Route
+              path="/feed"
+              element={
+                <HandleGate>
+                  <Feed />
+                </HandleGate>
+              }
+            />
+            <Route path="/oauth/authorize" element={<OAuthAuthorize />} />
+            <Route
               path="/post/:scoreId"
               element={
                 <HandleGate>
                   <Post />
+                </HandleGate>
+              }
+            />
+            <Route
+              path="/news/:storyKey"
+              element={
+                <HandleGate>
+                  <NewsStory />
                 </HandleGate>
               }
             />
@@ -310,6 +357,7 @@ const App = () => {
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/account-deletion" element={<AccountDeletion />} />
             <Route path="/support" element={<Support />} />
+            <Route path="/developers" element={<DevelopersRedirect />} />
             <Route
               path="/board"
               element={

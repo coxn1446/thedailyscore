@@ -1,17 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogOverlayClass,
+  dialogShellClass,
+  inkButtonClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import GameLogo from '../Brand/GameLogo';
 import { GAME_LINKS } from '../../helpers/gameCatalog';
 import { deleteGuestScore, guestArchiveRows, guestHomeGames } from '../../helpers/guestCache';
 import { fetchMyGames } from '../../helpers/profileHelpers';
 import { SCORE_POSTED, deleteScore, fetchArchive, formatMetrics, formatResult } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const ARCHIVE_PAGE = 20;
@@ -67,12 +73,12 @@ const DeleteScoreDialog = ({ pending, onCancel, onConfirm }) => {
   }, [onCancel]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onCancel}>
+    <div className={dialogOverlayClass} onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-score-title"
-        className="w-full max-w-md border border-primary bg-background p-space-lg"
+        className={`${dialogShellClass} max-w-md p-space-lg`}
         onClick={(event) => event.stopPropagation()}
       >
         <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">The Daily Score</p>
@@ -97,15 +103,16 @@ const DeleteScoreDialog = ({ pending, onCancel, onConfirm }) => {
 
 const GameArchive = ({ timeZone }) => {
   const user = useSelector(selectUser);
-  const [scores, setScores] = useState([]);
-  const [active, setActive] = useState([]);
-  const [pendingId, setPendingId] = useState(null);
-  const [confirmId, setConfirmId] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
   const [game, setGame] = useState('');
   const [sort, setSort] = useState('newest');
+  const cachedArchive = visitRead(user?.user_id, 'archive', `${game}|${sort}`);
+  const [scores, setScores] = useState(() => cachedArchive?.scores || []);
+  const [active, setActive] = useState(() => cachedArchive?.games || []);
+  const [pendingId, setPendingId] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+  const [loaded, setLoaded] = useState(() => Boolean(cachedArchive));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(() => Boolean(cachedArchive?.hasMore));
   const [guestPages, setGuestPages] = useState(1);
 
   useEffect(() => {
@@ -120,6 +127,13 @@ const GameArchive = ({ timeZone }) => {
           .catch(() => ({ scores: [], hasMore: false }))
         : Promise.resolve(null);
       Promise.all([scoresPromise, gamesPromise]).then(([filed, games]) => {
+        if (user?.user_id && filed) {
+          visitWrite(user.user_id, 'archive', `${game}|${sort}`, {
+            scores: filed.scores,
+            hasMore: filed.hasMore,
+            games,
+          });
+        }
         if (cancelled) return;
         setActive(games);
         if (filed) {
@@ -215,28 +229,26 @@ const GameArchive = ({ timeZone }) => {
 
   return (
     <div>
-      <nav aria-label="Archive game" className="mt-space-sm w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain">
-        <div className="flex w-max gap-space-sm">
-          {active.map((item) => {
-            const selected = game === item.slug;
-            return (
-              <button
-                key={item.slug}
-                type="button"
-                aria-label={item.name}
-                aria-pressed={selected}
-                onClick={() => setGame(selected ? '' : item.slug)}
-                className={`shrink-0 border p-space-xs ${
-                  selected ? 'border-primary bg-inset' : 'border-transparent hover:border-border hover:bg-surface'
-                }`}
-              >
-                <GameLogo slug={item.slug} className="h-8 w-8" />
-              </button>
-            );
-          })}
-        </div>
+      <nav aria-label="Archive game" className="mt-space-sm flex flex-wrap gap-space-sm">
+        {active.map((item) => {
+          const selected = game === item.slug;
+          return (
+            <button
+              key={item.slug}
+              type="button"
+              aria-label={item.name}
+              aria-pressed={selected}
+              onClick={() => setGame(selected ? '' : item.slug)}
+              className={`border p-space-xs ${
+                selected ? 'border-primary bg-inset' : 'border-transparent hover:border-border hover:bg-surface'
+              }`}
+            >
+              <GameLogo slug={item.slug} className="h-8 w-8" />
+            </button>
+          );
+        })}
       </nav>
-      <nav aria-label="Archive sort" className="mt-space-sm flex gap-space-md">
+      <nav aria-label="Archive sort" className="mt-space-sm inline-flex max-w-full flex-nowrap overflow-x-auto border border-border-strong">
         {[
           { id: 'newest', label: 'Newest' },
           { id: 'oldest', label: 'Oldest' },
@@ -248,16 +260,16 @@ const GameArchive = ({ timeZone }) => {
             type="button"
             aria-pressed={sort === item.id}
             onClick={() => setSort(item.id)}
-            className={tabClass(sort === item.id)}
+            className={`${tabClass(sort === item.id)} shrink-0`}
           >
             {item.label}
           </button>
         ))}
       </nav>
       {visible.length ? (
-        <ul className="mt-space-lg space-y-space-md">
+        <ul className="mt-space-md border border-border">
           {visible.map((row) => (
-            <li key={row.score_id} className="border border-border bg-inset p-space-sm">
+            <li key={row.score_id} className="border-b border-border px-space-sm py-space-sm last:border-b-0">
               <div className="flex items-baseline justify-between gap-space-md">
                 <p className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
                   <GameLogo slug={row.game.slug} />

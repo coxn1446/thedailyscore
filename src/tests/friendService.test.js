@@ -73,6 +73,9 @@ const install = () => {
     }
     if (sql === friendQueries.listForUser) return { rows: [] };
     if (sql === friendQueries.listAcceptedIds) return { rows: [] };
+    if (sql === notificationQueries.findPrefs) {
+      return { rows: [{ notifications: true, alert_friends: true }] };
+    }
     if (sql === notificationQueries.insertNotification) return { rows: [{ notification_id: 1 }] };
     throw new Error(`unexpected sql ${String(sql).slice(0, 40)}`);
   });
@@ -96,7 +99,7 @@ describe('friendService', () => {
     });
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [8, 4, 'friend_request', null, sent.friendship_id, null]
+      [8, 4, 'friend_request', null, sent.friendship_id, null, null]
     );
 
     await expect(friendService.request(4, 'bea')).rejects.toMatchObject({
@@ -109,7 +112,7 @@ describe('friendService', () => {
     expect(pushService.notifyFriendAccept).toHaveBeenCalled();
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [4, 8, 'friend_accept', null, accepted.friendship_id, null]
+      [4, 8, 'friend_accept', null, accepted.friendship_id, null, null]
     );
 
     await expect(friendService.request(4, 'bea')).rejects.toMatchObject({
@@ -128,7 +131,7 @@ describe('friendService', () => {
     });
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [4, 8, 'friend_accept', null, sent.friendship_id, null]
+      [4, 8, 'friend_accept', null, sent.friendship_id, null, null]
     );
   });
 

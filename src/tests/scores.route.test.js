@@ -5,6 +5,7 @@ jest.mock('../../server/services/scoreService', () => ({
   gazette: jest.fn(),
   loggedToday: jest.fn(),
   todayScores: jest.fn(),
+  usualToday: jest.fn(),
   recap: jest.fn(),
   archive: jest.fn(),
   removeScore: jest.fn(),
@@ -148,6 +149,23 @@ describe('score routes', () => {
     expect(scoreService.todayScores).toHaveBeenCalledWith(4, 'America/New_York');
     const guest = await invoke('GET', '/today');
     expect(guest.status).toBe(401);
+  });
+
+  test('returns today’s usual comparison for the signed-in reader', async () => {
+    scoreService.usualToday.mockResolvedValue({
+      on: '2026-12-29',
+      games: [{ slug: 'map-tap', outcome: 'better' }],
+    });
+    const usual = await invoke('GET', '/usual', {
+      authenticated: true,
+      user: { user_id: 4, suspended: false, timezone: 'America/New_York' },
+    });
+    expect(usual.status).toBe(200);
+    expect(usual.body.games).toHaveLength(1);
+    expect(scoreService.usualToday).toHaveBeenCalledWith(4, 'America/New_York');
+    const guest = await invoke('GET', '/usual');
+    expect(guest.status).toBe(401);
+    expect(scoreService.usualToday).toHaveBeenCalledTimes(1);
   });
 
   test('archives, unshares, and deletes only the caller’s score', async () => {

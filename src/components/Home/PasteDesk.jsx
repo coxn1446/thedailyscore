@@ -6,7 +6,7 @@ import CopyModal from './CopyModal';
 import { CheckMark, CopyMark } from '../Brand/Marks';
 import GameMenu from './GameMenu';
 import { MastheadSlot } from '../Layout/MastheadSlot';
-import { labelClass } from '../Auth/AuthPageLayout';
+import { inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import CaptionField from './CaptionField';
 import { sendBeacon } from '../../helpers/beacon';
 import { fileGuestScore, guestTodayPayload } from '../../helpers/guestCache';
@@ -33,7 +33,7 @@ const PasteError = ({ message, signedIn, onReport }) => {
   if (!message) return null;
   if (message === 'Unrecognized result') {
     return (
-      <p role="alert" className="mt-space-sm font-sans text-body-md text-error">
+      <p role="alert" className="mt-space-sm border-l-2 border-error bg-inset px-space-sm py-space-sm font-sans text-body-md text-error">
         Game not recognized.{' '}
         {signedIn ? (
           <Link to="/request-game" data-track="Request a game" className={linkClass}>
@@ -52,16 +52,18 @@ const PasteError = ({ message, signedIn, onReport }) => {
     );
   }
   return (
-    <p role="alert" className="mt-space-sm font-sans text-body-md text-error">
+    <p role="alert" className="mt-space-sm border-l-2 border-error bg-inset px-space-sm py-space-sm font-sans text-body-md text-error">
       {message}
     </p>
   );
 };
 
-const rowButtonClass = (ready) =>
-  `inline-flex w-full items-center justify-center gap-space-xs px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker ${
-    ready ? 'bg-primary text-on-primary hover:bg-secondary' : 'bg-module text-muted'
-  }`;
+const quietButtonClass =
+  'inline-flex w-full items-center justify-center gap-space-xs bg-module px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-muted';
+
+const secondaryButtonClass = `${ruleButtonClass} w-full justify-center gap-space-xs`;
+
+const primaryButtonClass = `${inkButtonClass} w-full justify-center gap-space-xs`;
 
 const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   const signedIn = useSelector(selectIsAuthenticated);
@@ -240,9 +242,9 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
   }, [captionOpen]);
 
   return (
-    <section data-testid="desk-home" className="w-full animate-fade-up lg:max-w-measure">
+    <section data-testid="desk-home" className="w-full animate-fade-up border-b-2 border-primary pb-space-lg lg:max-w-measure lg:border lg:border-border-strong lg:bg-inset lg:p-space-lg">
       <div className="flex items-center justify-between gap-space-sm">
-        <h1 className="min-w-0 font-masthead text-headline-xl-mobile text-primary text-balance md:text-headline-lg">
+        <h1 className="min-w-0 font-masthead text-headline-xl-mobile text-primary text-balance md:text-headline-xl">
           What did you play today?
         </h1>
         <MastheadSlot />
@@ -271,10 +273,10 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
             autoCapitalize="off"
             rows={3}
             placeholder="copy and paste your score from any daily game here."
-            className="w-full resize-none bg-background px-space-sm pt-space-sm font-mono text-base text-primary outline-none"
+            className="w-full resize-none bg-inset px-space-sm pt-space-sm font-mono text-base text-primary outline-none lg:bg-background"
           />
           {hasPaste && captionOpen ? (
-            <div className="border-t border-border px-space-sm py-space-sm">
+            <div className="border-t border-border bg-background px-space-sm py-space-sm">
               <label htmlFor="score-caption" className={labelClass}>Caption</label>
               <CaptionField
                 ref={captionRef}
@@ -284,19 +286,19 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
               />
             </div>
           ) : null}
-          <div className="flex items-center gap-space-sm border-t border-border px-space-sm py-space-sm">
+          <div className="grid grid-cols-3 gap-space-sm border-t border-border bg-background px-space-sm py-space-sm">
             <GameMenu
               games={games}
               filedSlugs={filedSlugs}
               onOpen={onOpenGame || (() => {})}
-              buttonClassName={rowButtonClass(true)}
+              buttonClassName={secondaryButtonClass}
             />
             {hasPaste ? (
               <button
                 type="button"
                 data-track="Add caption"
                 onClick={openCaption}
-                className={`${rowButtonClass(!pending)} min-w-0 flex-1 whitespace-normal text-center`}
+                className={`${pending ? quietButtonClass : secondaryButtonClass} min-w-0 whitespace-normal text-center`}
               >
                 <span className="min-w-0">Add caption</span>
               </button>
@@ -305,7 +307,7 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
                 type="button"
                 data-track="Copy"
                 onClick={openCopy}
-                className={`${rowButtonClass(canCopy)} min-w-0 flex-1`}
+                className={`${canCopy ? secondaryButtonClass : quietButtonClass} min-w-0`}
               >
                 Copy
                 <CopyMark className="h-4 w-4" />
@@ -319,7 +321,7 @@ const PasteDesk = ({ onPosted, games = [], onOpenGame }) => {
                 event.preventDefault();
                 toast.error('Paste a result.');
               }}
-              className={`${rowButtonClass(canPost)} min-w-0 flex-1`}
+              className={`${canPost ? primaryButtonClass : quietButtonClass} min-w-0`}
             >
               Post
               <CheckMark className="h-4 w-4" />

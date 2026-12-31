@@ -10,6 +10,8 @@ const listRequests = `
     r.game_name,
     r.note,
     r.seen,
+    r.reply,
+    r.replied_at,
     r.created_at,
     u.handle,
     u.display_name
@@ -39,10 +41,25 @@ const markSeen = `
   WHERE seen = FALSE
 `;
 
+const findRequest = `
+  SELECT request_id, user_id, game_name, reply
+  FROM game_requests
+  WHERE request_id = $1
+`;
+
+const saveReply = `
+  UPDATE game_requests
+  SET reply = $2, replied_at = NOW()
+  WHERE request_id = $1
+  RETURNING request_id, user_id, reply, replied_at
+`;
+
 module.exports = {
   insertRequest,
   listRequests,
   countUnseen,
   markSeen,
   setHidden,
+  findRequest,
+  saveReply,
 };

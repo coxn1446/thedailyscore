@@ -66,6 +66,20 @@ const tokens = [
   { user_id: 9, fcm_token: 'cy-token' },
 ];
 
+const alertPrefs = (ids) => ({
+  rows: (ids || []).map(Number).map((user_id) => ({
+    user_id,
+    notifications: true,
+    remind_daily: true,
+    alert_crown: true,
+    alert_likes: true,
+    alert_comments: true,
+    alert_mentions: true,
+    alert_friends: true,
+    alert_top_story: true,
+  })),
+});
+
 const install = (weekRows, alertRows = members) => {
   query.mockImplementation(async (sql, params) => {
     if (sql === scoreQueries.listWeekRows) return { rows: weekRows };
@@ -73,6 +87,22 @@ const install = (weekRows, alertRows = members) => {
     if (sql === pushQueries.listTokensForUsers) {
       const ids = params[0].map(Number);
       return { rows: tokens.filter((token) => ids.includes(token.user_id)) };
+    }
+    if (sql === pushQueries.listAlertPrefs) {
+      const ids = (params[0] || []).map(Number);
+      return {
+        rows: ids.map((user_id) => ({
+          user_id,
+          notifications: true,
+          remind_daily: true,
+          alert_crown: true,
+          alert_likes: true,
+          alert_comments: true,
+          alert_mentions: true,
+          alert_friends: true,
+          alert_top_story: true,
+        })),
+      };
     }
     if (sql === pushQueries.listReminderCandidates) return { rows: params || [] };
     throw new Error(`unexpected sql ${String(sql).slice(0, 40)}`);
@@ -238,6 +268,7 @@ describe('pushService', () => {
       if (sql === pushQueries.listTokensForUsers) {
         return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
       }
+      if (sql === pushQueries.listAlertPrefs) return alertPrefs(params[0]);
       throw new Error('unexpected sql');
     });
     const result = await pushService.sendReminders(now);
@@ -253,6 +284,7 @@ describe('pushService', () => {
       if (sql === pushQueries.listTokensForUsers) {
         return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
       }
+      if (sql === pushQueries.listAlertPrefs) return alertPrefs(params[0]);
       throw new Error('unexpected sql');
     });
     await pushService.notifyLike({
@@ -303,6 +335,7 @@ describe('pushService', () => {
       if (sql === pushQueries.listTokensForUsers) {
         return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
       }
+      if (sql === pushQueries.listAlertPrefs) return alertPrefs(params[0]);
       throw new Error('unexpected sql');
     });
     await pushService.notifyFriendRequest({ addresseeId: 8, actor: { display_name: 'Ada', handle: 'ada' } });
@@ -318,6 +351,7 @@ describe('pushService', () => {
       if (sql === pushQueries.listTokensForUsers) {
         return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
       }
+      if (sql === pushQueries.listAlertPrefs) return alertPrefs(params[0]);
       throw new Error('unexpected sql');
     });
     await pushService.notifyAdminRequest({
@@ -330,6 +364,29 @@ describe('pushService', () => {
       expect.objectContaining({
         body: 'Ada requested a game.',
         data: { type: 'game_request', path: '/admin' },
+      })
+    );
+  });
+
+  test('sends a request reply to Notifications', async () => {
+    query.mockImplementation(async (sql, params) => {
+      if (sql === pushQueries.listTokensForUsers) {
+        return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
+      }
+      if (sql === pushQueries.listAlertPrefs) return alertPrefs(params[0]);
+      throw new Error('unexpected sql');
+    });
+    await pushService.notifyRequestReply({
+      userId: 4,
+      actor: { display_name: 'Will', handle: 'will' },
+      kind: 'bug_report_reply',
+      body: 'Size It Up is fixed.',
+    });
+    expect(deliver).toHaveBeenCalledWith(
+      ['ada-token'],
+      expect.objectContaining({
+        body: 'Will replied to your bug report. Size It Up is fixed.',
+        data: { type: 'bug_report_reply', path: '/notifications' },
       })
     );
   });

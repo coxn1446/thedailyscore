@@ -7,25 +7,29 @@ import { PencilMark } from '../components/Brand/Marks';
 import { ScoreCard } from '../components/Home/ScoreFeed';
 import { selectUser } from '../store/auth.reducer';
 import { fetchPost } from '../helpers/feedHelpers';
+import { visitRead, visitWrite } from '../utils/visitCache';
 
 const Post = () => {
   const { scoreId } = useParams();
   const user = useSelector(selectUser);
-  const [post, setPost] = useState(null);
-  const [viewerScore, setViewerScore] = useState(null);
-  const [dayAverage, setDayAverage] = useState(null);
+  const cachedPost = visitRead(user?.user_id, 'post', String(scoreId));
+  const [post, setPost] = useState(() => cachedPost?.post || null);
+  const [viewerScore, setViewerScore] = useState(() => cachedPost?.viewer_score || null);
+  const [dayAverage, setDayAverage] = useState(() => cachedPost?.day_average || null);
   const [editingCaption, setEditingCaption] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    setPost(null);
-    setViewerScore(null);
-    setDayAverage(null);
+    const cached = visitRead(user?.user_id, 'post', String(scoreId));
+    setPost(cached?.post || null);
+    setViewerScore(cached?.viewer_score || null);
+    setDayAverage(cached?.day_average || null);
     setEditingCaption(false);
     setError('');
     fetchPost(scoreId)
       .then((data) => {
+        visitWrite(user?.user_id, 'post', String(scoreId), data);
         if (!cancelled) {
           setPost(data.post || null);
           setViewerScore(data.viewer_score || null);
@@ -38,7 +42,7 @@ const Post = () => {
     return () => {
       cancelled = true;
     };
-  }, [scoreId]);
+  }, [scoreId, user?.user_id]);
 
   const mine = Boolean(user?.user_id) && Number(post?.user?.user_id) === Number(user.user_id);
 
@@ -76,7 +80,11 @@ const Post = () => {
               dayAverage={dayAverage}
               editingCaption={editingCaption}
               onEditingCaption={setEditingCaption}
-              onChange={setPost}
+              onChange={(next) => {
+                setPost(next);
+                const cached = visitRead(user?.user_id, 'post', String(scoreId));
+                if (cached) visitWrite(user?.user_id, 'post', String(scoreId), { ...cached, post: next });
+              }}
             />
           </div>
         ) : null}

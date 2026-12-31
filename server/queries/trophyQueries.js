@@ -443,6 +443,7 @@ const listEnabledSlugs = `
   SELECT ga.slug, COALESCE(ug.enabled, TRUE) AS enabled
   FROM games ga
   LEFT JOIN user_games ug ON ug.user_id = $1 AND ug.game_id = ga.game_id
+  WHERE ga.active = TRUE
   ORDER BY COALESCE(ug.sort_order, ga.sort_order), ga.slug
 `;
 

@@ -2,7 +2,15 @@ import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { checkboxClass, primaryButtonClass } from '../Auth/AuthPageLayout';
+import {
+  checkboxClass,
+  dialogBodyClass,
+  dialogKickerClass,
+  dialogScrimClass,
+  dialogShellClass,
+  dialogTitleClass,
+  primaryButtonClass,
+} from '../Auth/AuthPageLayout';
 import { acceptPolicies } from '../../helpers/authHelpers';
 import { POLICY_EFFECTIVE } from '../../helpers/policyDate';
 import { setUser } from '../../store/auth.reducer';
@@ -31,15 +39,16 @@ const PolicyAcceptanceDialog = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/20 px-margin">
+    <div className={dialogScrimClass}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="policy-acceptance-title"
-        className="w-full max-w-sm border border-primary bg-background p-space-lg"
+        className={`${dialogShellClass} max-w-sm`}
       >
-        <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">The Daily Score</p>
-        <h2 id="policy-acceptance-title" className="mt-space-sm font-masthead text-headline-md text-primary">
+        <div className={`${dialogBodyClass} border-b-0`}>
+        <p className={dialogKickerClass}>Policy update · {POLICY_EFFECTIVE}</p>
+        <h2 id="policy-acceptance-title" className={`mt-space-sm border-b-2 border-primary pb-space-md ${dialogTitleClass}`}>
           Terms and Privacy
         </h2>
         <p className="mt-space-md font-sans text-body-md text-primary">
@@ -70,6 +79,7 @@ const PolicyAcceptanceDialog = () => {
             Continue
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

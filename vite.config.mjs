@@ -32,11 +32,22 @@ export default defineConfig({
     host: true,
     port: 3000,
     strictPort: true,
+    allowedHosts: ['localhost', 'developers.localhost', '.thedailyscore.site'],
     hmr: devHost && devHost !== 'localhost' ? { host: devHost } : undefined,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq, req) => {
+            const host = req.headers.host;
+            if (!host) return;
+            proxyReq.setHeader('X-Forwarded-Host', host);
+            proxyReq.setHeader('X-Forwarded-Proto', 'http');
+            const port = host.includes(':') ? host.split(':').pop() : '80';
+            proxyReq.setHeader('X-Forwarded-Port', port);
+          });
+        },
       },
       '/uploads': {
         target: 'http://localhost:8080',

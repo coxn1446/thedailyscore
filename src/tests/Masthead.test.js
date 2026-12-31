@@ -59,6 +59,7 @@ describe('Masthead support and settings', () => {
     expect(tiktok.querySelector('svg')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
     expect(within(dialog).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+    expect(within(dialog).getByRole('button', { name: 'For Developers' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'How to Play' }));
     expect(screen.getByRole('heading', { name: 'How to Play' })).toBeInTheDocument();
   });
@@ -71,6 +72,7 @@ describe('Masthead support and settings', () => {
     expect(within(row).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
     expect(within(row).queryByRole('link', { name: 'TikTok' })).not.toBeInTheDocument();
     expect(within(row).getByRole('link', { name: 'Home' })).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Feed' })).toHaveAttribute('href', '/feed');
   });
 
   test('sits the gear on the page line on a phone', () => {
@@ -132,6 +134,7 @@ describe('Masthead support and settings', () => {
     expect(within(header).queryByRole('link', { name: 'TikTok' })).not.toBeInTheDocument();
     await user.click(within(header).getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('link', { name: 'TikTok' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'For Developers' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign Out' })).not.toBeInTheDocument();
   });
 });

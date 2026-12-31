@@ -8,7 +8,8 @@ const GAME_FIELDS = `
   min_entries,
   guess_cap,
   resets_at,
-  sort_order
+  sort_order,
+  active
 `;
 
 const findGameBySlug = `
@@ -44,9 +45,10 @@ const upsertScore = `
     duration_seconds,
     hints,
     category,
-    genres
+    genres,
+    source
   )
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13::jsonb)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13::jsonb, $14)
   ON CONFLICT (user_id, game_id, puzzle_number, category) DO NOTHING
   RETURNING
     score_id,
@@ -60,6 +62,7 @@ const upsertScore = `
     solved,
     category,
     genres,
+    source,
     created_at,
     updated_at
 `;
@@ -77,6 +80,7 @@ const findSonglessScore = `
     solved,
     category,
     genres,
+    source,
     played_on
   FROM scores
   WHERE user_id = $1
@@ -368,6 +372,101 @@ const countLoggedToday = `
       < date_trunc('day', NOW() AT TIME ZONE u.timezone) + INTERVAL '1 day'
 `;
 
+// Today's puzzle rows, with each game's prior all-time usual and best.
+const listUsualToday = `
+  WITH bounds AS (
+    SELECT
+      u.user_id,
+      (NOW() AT TIME ZONE COALESCE(NULLIF(u.timezone, ''), 'UTC'))::date AS today
+    FROM users u
+    WHERE u.user_id = $1
+  ),
+  today_scores AS (
+    SELECT DISTINCT ON (s.game_id)
+      s.score_id,
+      s.game_id,
+      s.score,
+      s.guesses,
+      s.solved,
+      s.genres,
+      ga.slug,
+      ga.name,
+      ga.rank_basis,
+      ga.guess_cap,
+      ga.sort_direction,
+      ga.sort_order,
+      b.today
+    FROM scores s
+    JOIN bounds b ON b.user_id = s.user_id
+    JOIN games ga ON ga.game_id = s.game_id
+    WHERE s.user_id = $1
+      AND s.played_on = b.today
+      AND ga.active = TRUE
+    ORDER BY s.game_id, s.score_id DESC
+  ),
+  prior AS (
+    SELECT
+      s.game_id,
+      COUNT(*)::int AS prior_played,
+      ROUND(AVG(
+        CASE
+          WHEN ga.slug = 'songless'
+            AND jsonb_typeof(s.genres) = 'array'
+            AND jsonb_array_length(s.genres) > 0
+            THEN (
+              SELECT AVG((g->>'score')::numeric)
+              FROM jsonb_array_elements(s.genres) g
+              WHERE g->>'score' IS NOT NULL
+            )
+          ELSE s.score
+        END
+      )::numeric, 1) AS usual_score,
+      ROUND(AVG(s.guesses) FILTER (WHERE s.solved)::numeric, 1) AS usual_guesses,
+      CASE
+        WHEN ga.slug = 'songless' THEN MIN(
+          COALESCE(
+            (
+              SELECT MIN((g->>'score')::numeric)
+              FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(s.genres) = 'array' THEN s.genres ELSE '[]'::jsonb END
+              ) g
+            ),
+            s.score
+          )
+        )
+        WHEN ga.sort_direction = 'lower' AND ga.rank_basis = 'score' THEN MIN(s.score)
+        ELSE MAX(s.score)
+      END AS best_score,
+      MIN(s.guesses) FILTER (WHERE s.solved AND s.guesses IS NOT NULL) AS best_guesses
+    FROM scores s
+    JOIN bounds b ON b.user_id = s.user_id
+    JOIN games ga ON ga.game_id = s.game_id
+    WHERE s.user_id = $1
+      AND s.played_on < b.today
+    GROUP BY s.game_id, ga.slug, ga.sort_direction, ga.rank_basis
+  )
+  SELECT
+    t.slug,
+    t.name,
+    t.rank_basis,
+    t.guess_cap,
+    t.sort_direction,
+    t.sort_order,
+    t.score,
+    t.guesses,
+    t.solved,
+    t.genres,
+    t.today,
+    COALESCE(p.prior_played, 0) AS prior_played,
+    p.usual_score,
+    p.usual_guesses,
+    p.best_score,
+    p.best_guesses
+  FROM today_scores t
+  LEFT JOIN prior p ON p.game_id = t.game_id
+  ORDER BY t.sort_order ASC, t.game_id ASC
+`;
+
 const listPersonalBests = `
   SELECT
     ga.slug,
@@ -410,6 +509,7 @@ const listPersonalBests = `
     LIMIT 1
   ) best ON TRUE
   LEFT JOIN user_games ug ON ug.user_id = $1 AND ug.game_id = ga.game_id
+  WHERE ga.active = TRUE
   ORDER BY COALESCE(ug.sort_order, ga.sort_order) ASC, ga.game_id ASC
 `;
 
@@ -573,6 +673,12 @@ const listGlobalRows = `
       WHEN 'songless' THEN '2025-08-29'
       WHEN 'deep-sleeper' THEN '2026-11-15'
       WHEN 'glyph' THEN '2026-01-01'
+      WHEN 'travle' THEN '2022-12-15'
+      WHEN 'factoroid' THEN '2026-12-16'
+      WHEN 'globle' THEN '2022-01-26'
+      WHEN 'flagle' THEN '2022-02-22'
+      WHEN 'paint-swirl' THEN '2026-11-27'
+      WHEN 'cinenerdle' THEN '2022-11-03'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS game_on,
     CASE ga.slug
@@ -593,6 +699,12 @@ const listGlobalRows = `
       WHEN 'songless' THEN '2025-08-29'
       WHEN 'deep-sleeper' THEN '2026-11-15'
       WHEN 'glyph' THEN '2026-01-01'
+      WHEN 'travle' THEN '2022-12-15'
+      WHEN 'factoroid' THEN '2026-12-16'
+      WHEN 'globle' THEN '2022-01-26'
+      WHEN 'flagle' THEN '2022-02-22'
+      WHEN 'paint-swirl' THEN '2026-11-27'
+      WHEN 'cinenerdle' THEN '2022-11-03'
       ELSE to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD')
     END AS group_on,
     (s.played_on = (NOW() AT TIME ZONE $1)::date) AS logged_today,
@@ -627,6 +739,7 @@ module.exports = {
   listGazette,
   listLoggedTodayScores,
   countLoggedToday,
+  listUsualToday,
   listPersonalBests,
   listArchive,
   listChart,

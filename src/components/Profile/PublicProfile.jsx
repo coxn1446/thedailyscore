@@ -1,13 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { blockUser, unblockUser } from '../../helpers/blockHelpers';
-import { acceptFriend, notifyFriendsChanged, removeFriend, requestFriend } from '../../helpers/friendHelpers';
+import {
+  acceptFriend,
+  hideBlockedFromVisit,
+  notifyFriendsChanged,
+  removeFriend,
+  requestFriend,
+  restoreSocialVisit,
+} from '../../helpers/friendHelpers';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { fetchPlayer } from '../../helpers/profileHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { selectUser } from '../../store/auth.reducer';
-import { ruleButtonClass } from '../Auth/AuthPageLayout';
+import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import GameLogo from '../Brand/GameLogo';
 import TrophyCase from './TrophyCase';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -16,9 +25,9 @@ const PERIODS = [
   { id: 'all', label: 'All time' },
 ];
 
-const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const periodChipClass = (active) =>
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const formatStat = (game) => {
@@ -31,7 +40,7 @@ const formatStat = (game) => {
 
 const PublicProfile = ({ handle }) => {
   const user = useSelector(selectUser);
-  const [player, setPlayer] = useState(null);
+  const [player, setPlayer] = useState(() => visitRead(user?.user_id, 'player', `${handle}:today`) || null);
   const [span, setSpan] = useState('today');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -39,6 +48,7 @@ const PublicProfile = ({ handle }) => {
   const load = (period = span) => {
     fetchPlayer(handle, period)
       .then((data) => {
+        visitWrite(user?.user_id, 'player', `${handle}:${period}`, data);
         setPlayer(data);
         setError('');
       })
@@ -46,8 +56,15 @@ const PublicProfile = ({ handle }) => {
   };
 
   useEffect(() => {
+    const cached = visitRead(user?.user_id, 'player', `${handle}:${span}`);
+    if (cached) setPlayer(cached);
     load(span);
   }, [handle, span]);
+
+  const rememberPlayer = (next) => {
+    setPlayer(next);
+    visitWrite(user?.user_id, 'player', `${handle}:${span}`, next);
+  };
 
   const follow = async () => {
     if (!player || pending) return;
@@ -55,15 +72,33 @@ const PublicProfile = ({ handle }) => {
       notifyLoginRequired('friend_request');
       return;
     }
+    const previous = player;
+    const status = player.relation?.status;
+    const optimistic = status === 'incoming'
+      ? { ...player, relation: { ...player.relation, status: 'friends' } }
+      : status === 'outgoing' || status === 'friends'
+        ? { ...player, relation: { ...player.relation, status: 'none', friendship_id: null } }
+        : { ...player, relation: { ...player.relation, status: 'outgoing' } };
+    rememberPlayer(optimistic);
     setPending(true);
     try {
-      if (player.relation?.status === 'incoming') await acceptFriend(player.relation.friendship_id);
-      else if (player.relation?.status === 'outgoing' || player.relation?.status === 'friends') {
+      let saved;
+      if (status === 'incoming') saved = await acceptFriend(player.relation.friendship_id);
+      else if (status === 'outgoing' || status === 'friends') {
         await removeFriend(player.relation.friendship_id);
-      } else await requestFriend(player.user.handle);
+      } else saved = await requestFriend(player.user.handle);
       notifyFriendsChanged();
-      load(span);
+      if (saved?.friendship_id) {
+        rememberPlayer({
+          ...optimistic,
+          relation: {
+            status: saved.status === 'accepted' ? 'friends' : 'outgoing',
+            friendship_id: saved.friendship_id,
+          },
+        });
+      }
     } catch (err) {
+      rememberPlayer(previous);
       setError(err.message || 'Could not add friend.');
     } finally {
       setPending(false);
@@ -76,12 +111,18 @@ const PublicProfile = ({ handle }) => {
       notifyLoginRequired('block');
       return;
     }
+    const previous = player;
+    const hiding = !previous.blocked;
+    const social = hiding ? hideBlockedFromVisit(user.user_id, player.user.user_id) : null;
+    rememberPlayer({ ...player, blocked: !player.blocked });
     setPending(true);
     try {
-      if (player.blocked) await unblockUser(player.user.user_id);
+      if (previous.blocked) await unblockUser(player.user.user_id);
       else await blockUser(player.user.user_id);
-      load(span);
+      notifyFriendsChanged();
     } catch (err) {
+      rememberPlayer(previous);
+      restoreSocialVisit(user.user_id, social);
       setError(err.message || 'Could not update this block.');
     } finally {
       setPending(false);
@@ -113,65 +154,68 @@ const PublicProfile = ({ handle }) => {
 
   return (
     <section>
-      <div className="flex items-center gap-space-md">
-        {player.user.portrait_url ? (
-          <img src={player.user.portrait_url} alt="" className="portrait h-16 w-16 border border-primary object-cover" />
-        ) : (
-          <span className="portrait flex h-16 w-16 items-center justify-center border border-primary font-masthead text-headline-md text-primary">
-            {name.trim().charAt(0).toUpperCase()}
-          </span>
-        )}
-        <div>
-          <h1 className="font-masthead text-headline-lg text-primary">{name}</h1>
-          <p className="font-mono text-caption text-muted">@{player.user.handle}</p>
+      <div className="flex flex-col gap-space-md border-b-2 border-primary pb-space-lg">
+        <div className="flex items-center gap-space-md">
+          {player.user.portrait_url ? (
+            <img src={player.user.portrait_url} alt="" className="portrait h-20 w-20 border border-primary object-cover" />
+          ) : (
+            <span className="portrait flex h-20 w-20 items-center justify-center border border-primary font-masthead text-headline-md text-primary">
+              {portraitInitial(name)}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="font-masthead text-headline-lg text-primary text-balance">{name}</h1>
+            <p className="font-mono text-caption text-muted">@{player.user.handle}</p>
+          </div>
         </div>
+        {status !== 'self' ? (
+          <div className="grid grid-cols-2 gap-space-sm">
+            <button
+              type="button"
+              onClick={follow}
+              className={`${inkButtonClass} w-full justify-center`}
+            >
+              {label}
+            </button>
+            <button
+              type="button"
+              data-track={player.blocked ? 'Unblock' : 'Block'}
+              onClick={toggleBlock}
+              className={`${ruleButtonClass} w-full justify-center`}
+            >
+              {player.blocked ? 'Unblock' : 'Block'}
+            </button>
+          </div>
+        ) : null}
       </div>
-      {status !== 'self' ? (
-        <div className="mt-space-lg flex flex-wrap gap-space-sm">
-          <button
-            type="button"
-            disabled={pending}
-            onClick={follow}
-            className={ruleButtonClass}
-          >
-            {label}
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            data-track={player.blocked ? 'Unblock' : 'Block'}
-            onClick={toggleBlock}
-            className={ruleButtonClass}
-          >
-            {player.blocked ? 'Unblock' : 'Block'}
-          </button>
-        </div>
-      ) : null}
       <TrophyCase trophies={player.trophies || []} />
       {error ? <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p> : null}
-      <nav aria-label="Stats period" className="mt-space-lg flex gap-space-lg">
-        {PERIODS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={span === item.id}
-            onClick={() => setSpan(item.id)}
-            className={tabClass(span === item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      <div className="mt-space-lg flex flex-wrap items-center justify-between gap-space-sm">
+        <h2 className="font-masthead text-headline-md text-primary">Stats</h2>
+        <nav aria-label="Stats period" className="inline-flex max-w-full flex-nowrap overflow-x-auto border border-border-strong">
+          {PERIODS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={span === item.id}
+              onClick={() => setSpan(item.id)}
+              className={`${periodChipClass(span === item.id)} shrink-0`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </div>
       {rows.length ? (
-        <div className="mt-space-md">
-          <div className={`grid gap-space-md border-b border-border py-space-sm ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className="mt-space-md overflow-x-auto border border-border">
+          <div className={`grid gap-space-md border-b-2 border-primary px-space-sm py-space-sm ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Game</span>
             <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Best Score</span>
             {yours ? <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">You</span> : null}
           </div>
           <ul>
             {rows.map((row) => (
-              <li key={row.slug} className={`grid items-center gap-space-md border-b border-border py-space-sm ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <li key={row.slug} className={`grid items-center gap-space-md border-b border-border px-space-sm py-space-sm last:border-b-0 ${yours ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 <span className="flex items-center gap-space-sm font-sans text-body-md text-primary">
                   <GameLogo slug={row.slug} />
                   {row.name}

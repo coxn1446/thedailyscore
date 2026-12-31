@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import Home from '../routes/Home';
 import { clearGuest } from '../helpers/guestCache';
 import rootReducer from '../store/rootReducer';
+import { visitClear, visitWrite } from '../utils/visitCache';
 
 jest.mock('react-hot-toast', () => ({
   __esModule: true,
@@ -82,6 +83,7 @@ describe('Home paste desk', () => {
     });
     toast.success.mockClear();
     toast.error.mockClear();
+    visitClear();
   });
 
   test('posts a pasted score in one tap and offers a caption', async () => {
@@ -357,14 +359,20 @@ describe('Home paste desk', () => {
     expect(screen.queryByRole('button', { name: 'Share to Instagram' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass('bg-module'));
     await user.click(screen.getByRole('button', { name: 'Copy' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Copy' });
+    const dialog = await screen.findByRole('dialog', { name: 'Copy Today’s Scores' });
     const share = within(dialog).getByRole('button', { name: 'Share to Instagram' });
     expect(share.querySelector('img')).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: 'Paper' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(dialog).getByRole('button', { name: 'This week' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Day' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Week' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('thedailyscore.site')).not.toBeInTheDocument();
+    await user.click(share);
+    expect(within(dialog).getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Night' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Week' })).toBeInTheDocument();
+    expect(within(dialog).getByText('1080 × 1920')).toBeInTheDocument();
     expect(within(dialog).getByText('thedailyscore.site')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Copy' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '← Back' }));
+    expect(screen.queryByRole('dialog', { name: 'Copy Today’s Scores' })).not.toBeInTheDocument();
   });
 
   test('shows the paste form and opens games from the action button', async () => {
@@ -392,13 +400,16 @@ describe('Home paste desk', () => {
         ['Time Guesser', 'https://timeguessr.com'],
         ['Farflung', 'https://farflung.game'],
         ['World Warp', 'https://geographido.com/world-warp'],
+        ['🌍Travle', 'https://travle.earth'],
+        ['Globle', 'https://globle-game.com'],
+        ['Flagle', 'https://www.flagle.io'],
         ['Wordle', 'https://www.nytimes.com/games/wordle/index.html'],
         ['Redactle', 'https://redactle.net'],
         ['Semantle', 'https://semantle.com'],
         ['Glyph', 'https://glyph.today/'],
         ['Size it Up', 'https://magnitudle.com/size-it-up'],
         ['Fermi', 'https://fermi.gg'],
-        ['Hivemind', 'https://playpindrop.app/hivemind'],
+        ['PaintSwirl', 'https://paintswirl.com'],
         ['Eraly', 'https://eraly.io'],
         ['Krillion', 'https://krillion.io'],
         ['Noillirk', 'https://noillirkgame.com/'],
@@ -409,6 +420,7 @@ describe('Home paste desk', () => {
         ['MedRare', 'https://medrare.io/'],
         ['Blird', 'https://app.academy.allaboutbirds.org/blird'],
         ['Songless', 'https://lessgames.com/songless'],
+        ['CineNerdle', 'https://www.cinenerdle.app/'],
       ]);
       expect(within(games).getByText('Geography')).toBeInTheDocument();
       expect(within(games).getByText('Words')).toBeInTheDocument();
@@ -523,7 +535,9 @@ describe('Home paste desk', () => {
     const view = renderHome(reader);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass('bg-module'));
     await user.click(screen.getByRole('button', { name: 'Copy' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Copy' });
+    const dialog = await screen.findByRole('dialog', { name: 'Copy Today’s Scores' });
+    expect(within(dialog).queryByRole('button', { name: 'Share to Instagram' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Instagram Story cards are available on the iOS app/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('checkbox', { name: /Krillion/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Copy' }));
     await waitFor(() => {
@@ -532,16 +546,16 @@ describe('Home paste desk', () => {
       );
     });
     expect(toast.success).toHaveBeenCalledWith('Copied');
-    expect(screen.queryByRole('dialog', { name: 'Copy' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Copy Today’s Scores' })).not.toBeInTheDocument();
 
     document.execCommand = jest.fn(() => false);
     await user.click(screen.getByRole('button', { name: 'Copy' }));
-    const again = await screen.findByRole('dialog', { name: 'Copy' });
+    const again = await screen.findByRole('dialog', { name: 'Copy Today’s Scores' });
     await user.click(within(again).getByRole('button', { name: 'Copy' }));
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Could not copy');
     });
-    expect(screen.getByRole('dialog', { name: 'Copy' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Copy Today’s Scores' })).toBeInTheDocument();
 
     document.execCommand = jest.fn(() => true);
     global.fetch.mockResolvedValue({ ok: true, json: async () => ({ on: '2026-09-30', scores: [] }) });
@@ -564,8 +578,8 @@ describe('Home paste desk', () => {
       if (String(url).includes('/api/board/glance')) {
         return { ok: true, status: 200, json: async () => emptyGlance };
       }
-      if (String(url) === '/api/feed') {
-        return { ok: true, status: 200, json: async () => ({ posts: [], scope: 'everyone' }) };
+      if (String(url).includes('/api/news')) {
+        return { ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'everyone' }) };
       }
       if (String(url) === '/api/profile' && options.method === 'PATCH') {
         return { ok: true, status: 200, json: async () => ({}) };
@@ -587,6 +601,73 @@ describe('Home paste desk', () => {
         && String(call[1]?.body || '').includes('"feed_scope":"friends"')
       ))).toBe(true);
     });
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('opens Friends first when the account already saved that scope', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      if (String(url).includes('/api/news')) {
+        return { ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'friends' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    renderHome({ user_id: 4, handle: 'ada', feed_scope: 'friends' });
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'false');
+    await screen.findByTestId('board-glance');
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('keeps Friends after a tap even if the first news load is still in flight', async () => {
+    const user = userEvent.setup();
+    let release;
+    const pending = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async (url, options = {}) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      if (String(url).includes('/api/news')) return pending;
+      if (String(url) === '/api/profile' && options.method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({}) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    renderHome({ user_id: 4, handle: 'ada' });
+    expect(await screen.findByTestId('board-glance')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+    release({ ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'everyone' }) });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
+
+  test('paints a cached friends news edition only when that cache matches Friends', async () => {
+    visitWrite(4, 'news', '', {
+      top: { id: '9:personal_best', headline: 'Global only', score_id: 9, game: { slug: 'krillion', name: 'Krillion' } },
+      stories: [],
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      if (String(url).includes('/api/news')) {
+        return { ok: true, status: 200, json: async () => ({ top: null, stories: [], scope: 'friends' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    renderHome({ user_id: 4, handle: 'ada', feed_scope: 'friends' });
+    expect(screen.queryByText('Global only')).not.toBeInTheDocument();
+    await screen.findByTestId('board-glance');
+    expect(screen.queryByText('Global only')).not.toBeInTheDocument();
   });
 
   test('pins the desk to the view', () => {
@@ -604,7 +685,7 @@ describe('Home paste desk', () => {
     expect(toast.error).toHaveBeenCalledWith('You must log in to do that');
   });
 
-  test('shows a guest caption on the feed', async () => {
+  test('keeps a guest caption on this device and off News', async () => {
     const user = userEvent.setup();
     clearGuest();
     global.fetch.mockImplementation(async (url) => {
@@ -614,6 +695,9 @@ describe('Home paste desk', () => {
       if (String(url).includes('/api/board/glance')) {
         return { ok: true, json: async () => ({ games: [], rows: [] }) };
       }
+      if (String(url).includes('/api/news')) {
+        return { ok: true, json: async () => ({ top: null, stories: [], scope: 'everyone' }) };
+      }
       return { ok: true, json: async () => ({ posts: [] }) };
     });
     renderHome();
@@ -621,9 +705,87 @@ describe('Home paste desk', () => {
     await user.click(screen.getByRole('button', { name: 'Add caption' }));
     await user.type(await screen.findByLabelText('Caption'), 'On the shelf');
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('On the shelf')).toBeInTheDocument();
+    expect(await screen.findByTestId('news-desk')).toBeInTheDocument();
+    expect(screen.getByTestId('news-desk')).toBeInTheDocument();
+    expect(screen.getByTestId('streak-desk')).toBeInTheDocument();
+    expect(screen.getByTestId('king-hill')).toBeInTheDocument();
+    expect(screen.queryByTestId('you-vs-usual')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('longest-streaks')).not.toBeInTheDocument();
+    expect(screen.getByTestId('just-played')).toBeInTheDocument();
+    expect(screen.queryByText('On the shelf')).not.toBeInTheDocument();
     expect(global.fetch.mock.calls.some((call) => String(call[0]) === '/api/scores' && call[1]?.method === 'POST')).toBe(false);
     clearGuest();
+  });
+
+  test('places two regular stories in the desktop fold instead of a carousel', async () => {
+    window.matchMedia.mockImplementation((query) => ({
+      matches: String(query).includes('min-width: 1024px'),
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return { ok: true, status: 200, json: async () => emptyGlance };
+      }
+      if (String(url).includes('/api/news')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            scope: 'everyone',
+            top: { id: '1:site_record', headline: 'Ada set the record', score_id: 1, game: { slug: 'krillion', name: 'Krillion' } },
+            stories: [
+              { id: '2:week_best', headline: 'Bea week best', score_id: 2, game: { slug: 'eraly', name: 'Eraly' } },
+              { id: '3:streak_7', headline: 'Cam seven days', score_id: 3, game: { slug: 'map-tap', name: 'Map Tap' } },
+              { id: '4:podium', headline: 'Dee podium', score_id: 4, game: { slug: 'wordle', name: 'Wordle' } },
+              { id: '5:podium', headline: 'Eve podium', score_id: 5, game: { slug: 'fermi', name: 'Fermi' } },
+              { id: '6:week_best', headline: 'Fay week best', score_id: 6, game: { slug: 'globle', name: 'Globle' } },
+              { id: '7:streak_7', headline: 'Gus seven days', score_id: 7, game: { slug: 'travle', name: 'Travle' } },
+              { id: '8:podium', headline: 'Hal podium', score_id: 8, game: { slug: 'glyph', name: 'Glyph' } },
+              { id: '9:podium', headline: 'Ivy podium', score_id: 9, game: { slug: 'blird', name: 'Blird' } },
+              { id: '10:podium', headline: 'Jan podium', score_id: 10, game: { slug: 'globle', name: 'Globle' } },
+              { id: '11:podium', headline: 'Kit podium', score_id: 11, game: { slug: 'flagle', name: 'Flagle' } },
+              { id: '12:podium', headline: 'Lou podium', score_id: 12, game: { slug: 'eraly', name: 'Eraly' } },
+              { id: '13:podium', headline: 'Mel podium', score_id: 13, game: { slug: 'fermi', name: 'Fermi' } },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ posts: [] }) };
+    });
+    renderHome();
+    expect(await screen.findByTestId('home-fold')).toHaveClass('grid-cols-2');
+    expect(screen.queryByTestId('news-carousel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('news-lead')).toHaveClass('grid-cols-2');
+    expect(screen.getByTestId('news-lead')).toHaveTextContent('Bea week best');
+    expect(screen.getByTestId('news-lead')).toHaveTextContent('Cam seven days');
+    expect(screen.getByTestId('news-above-streaks')).toHaveClass('grid-cols-2');
+    expect(screen.getByTestId('news-above-streaks')).toHaveTextContent('Dee podium');
+    expect(screen.getByTestId('news-above-streaks')).toHaveTextContent('Eve podium');
+    expect(screen.getByTestId('news-below-usual')).toHaveClass('grid-cols-2');
+    expect(screen.getByTestId('news-below-usual')).toHaveTextContent('Fay week best');
+    expect(screen.getByTestId('news-below-usual')).toHaveTextContent('Gus seven days');
+    expect(screen.getByTestId('news-below-streaks')).toHaveClass('grid-cols-2');
+    expect(screen.getByTestId('news-below-streaks')).toHaveTextContent('Hal podium');
+    expect(screen.getByTestId('news-below-streaks')).toHaveTextContent('Ivy podium');
+    expect(screen.queryByText('Jan podium')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kit podium')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lou podium')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mel podium')).not.toBeInTheDocument();
+    expect(screen.getByTestId('home-fold').firstElementChild).toContainElement(screen.getByTestId('news-desk'));
+    window.matchMedia.mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
   });
 
   test('keeps a guest score on this device', async () => {

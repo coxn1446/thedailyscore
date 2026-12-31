@@ -5,6 +5,9 @@ const uploadsRoutes = require('./uploads');
 const groupsRoutes = require('./groups');
 const scoresRoutes = require('./scores');
 const feedRoutes = require('./feed');
+const newsRoutes = require('./news');
+const hillRoutes = require('./hill');
+const streakRoutes = require('./streaks');
 const profileRoutes = require('./profile');
 const gameRequestRoutes = require('./gameRequests');
 const featureRequestRoutes = require('./featureRequests');
@@ -17,6 +20,8 @@ const adminRoutes = require('./admin');
 const notificationRoutes = require('./notifications');
 const bugRoutes = require('./bugs');
 const gifRoutes = require('./gifs');
+const oauthRoutes = require('./oauth');
+const developerRoutes = require('./developer');
 const { isDbHealthy } = require('../db');
 
 module.exports = () => {
@@ -51,6 +56,9 @@ module.exports = () => {
   router.use('/groups', groupsRoutes());
   router.use('/scores', scoresRoutes());
   router.use('/feed', feedRoutes());
+  router.use('/news', newsRoutes());
+  router.use('/hill', hillRoutes());
+  router.use('/streaks', streakRoutes());
   router.use('/profile', profileRoutes());
   router.use('/game-requests', gameRequestRoutes());
   router.use('/feature-requests', featureRequestRoutes());
@@ -63,6 +71,8 @@ module.exports = () => {
   router.use('/notifications', notificationRoutes());
   router.use('/bugs', bugRoutes());
   router.use('/gifs', gifRoutes());
+  router.use('/oauth', oauthRoutes());
+  router.use('/developer', developerRoutes());
 
   return router;
 };

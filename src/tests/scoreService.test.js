@@ -31,8 +31,14 @@ const catalog = [
   { game_id: 5, slug: 'redactle', name: 'Redactle', sort_direction: 'lower', rank_basis: 'guesses', board: 'daily', min_entries: null, guess_cap: null, sort_order: 5 },
   { game_id: 7, slug: 'semantle', name: 'Semantle', sort_direction: 'lower', rank_basis: 'guesses', board: 'daily', min_entries: null, guess_cap: null, sort_order: 7 },
   { game_id: 10, slug: 'fermi', name: 'Fermi', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 10 },
-  { game_id: 11, slug: 'hivemind', name: 'Hivemind', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 11 },
+  { game_id: 11, slug: 'hivemind', name: 'Hivemind', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 11, active: false },
   { game_id: 12, slug: 'noillirk', name: 'Noillirk', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 12 },
+  { game_id: 22, slug: 'travle', name: 'Travle', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 22, active: true },
+  { game_id: 23, slug: 'factoroid', name: 'Factoroid', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 23, active: false },
+  { game_id: 24, slug: 'globle', name: 'Globle', sort_direction: 'lower', rank_basis: 'guesses', board: 'daily', min_entries: null, guess_cap: null, sort_order: 24, active: true },
+  { game_id: 25, slug: 'flagle', name: 'Flagle', sort_direction: 'lower', rank_basis: 'guesses', board: 'daily', min_entries: null, guess_cap: 6, sort_order: 25, active: true },
+  { game_id: 26, slug: 'paint-swirl', name: 'PaintSwirl', sort_direction: 'higher', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 26, active: true },
+  { game_id: 27, slug: 'cinenerdle', name: 'CineNerdle', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 27, active: true },
   { game_id: 17, slug: 'songless', name: 'Songless', sort_direction: 'lower', rank_basis: 'score', board: 'daily', min_entries: null, guess_cap: null, sort_order: 17 },
 ];
 
@@ -82,7 +88,7 @@ const installQuery = () => {
       return { rows };
     }
     if (sql === scoreQueries.upsertScore) {
-      const [userId, gameId, puzzleNumber, rawPaste, snippet, score, guesses, solved, playedOn, durationSeconds, hints, category, genres] = params;
+      const [userId, gameId, puzzleNumber, rawPaste, snippet, score, guesses, solved, playedOn, durationSeconds, hints, category, genres, source] = params;
       const genre = category || '';
       const existing = scores.find(
         (row) => (
@@ -109,6 +115,7 @@ const installQuery = () => {
         hints: hints ?? null,
         category: genre,
         genres: parsedGenres,
+        source: source || 'daily_score',
       };
       nextId += 1;
       scores.push(created);
@@ -240,11 +247,45 @@ describe('scoreService', () => {
     const fermi = fixtures.find((fixture) => fixture.slug === 'fermi');
     const preview = await scoreService.preview(4, fermi.paste, fermi.now);
     expect(preview.game).toMatchObject({ slug: 'fermi', sort_direction: 'lower', rank_basis: 'score' });
-    const hivemind = fixtures.find((fixture) => fixture.slug === 'hivemind');
-    const hive = await scoreService.preview(4, hivemind.paste, hivemind.now);
-    expect(hive.game).toMatchObject({ slug: 'hivemind', sort_direction: 'higher', rank_basis: 'score' });
-    expect(hive.score).toBe(434);
-    expect(hive.puzzle_number).toBe(24);
+    await expect(scoreService.preview(4, [
+      '🐝 PlayPinDrop Hivemind #24',
+      '⬡⬛🍯🟨🔍',
+      '434 / 1000 · Forager',
+      'https://playpindrop.app/hivemind?r=tbiv0i31',
+    ].join('\n'))).rejects.toMatchObject({ status: 400 });
+    const travle = fixtures.find((fixture) => fixture.slug === 'travle');
+    const route = await scoreService.preview(4, travle.paste, travle.now);
+    expect(route.game).toMatchObject({ slug: 'travle', sort_direction: 'lower', rank_basis: 'score' });
+    expect(route.score).toBe(0);
+    expect(route.puzzle_number).toBe(1470);
+    const travleMiss = await scoreService.preview(4, '#travle #1478 (2 away)\n🟥🟧🟧🟧🟩🟧🟧\nhttps://travle.earth', travle.now);
+    expect(travleMiss).toMatchObject({
+      puzzle_number: 1478,
+      score: null,
+      guesses: null,
+      solved: false,
+    });
+    const globle = fixtures.find((fixture) => fixture.slug === 'globle');
+    const globlePreview = await scoreService.preview(4, globle.paste, globle.now);
+    expect(globlePreview.game).toMatchObject({ slug: 'globle', sort_direction: 'lower', rank_basis: 'guesses' });
+    expect(globlePreview.guesses).toBe(8);
+    const flagle = fixtures.find((fixture) => fixture.slug === 'flagle');
+    const flaglePreview = await scoreService.preview(4, flagle.paste, flagle.now);
+    expect(flaglePreview.game).toMatchObject({ slug: 'flagle', guess_cap: 6, rank_basis: 'guesses' });
+    const paint = fixtures.find((fixture) => fixture.slug === 'paint-swirl');
+    const paintPreview = await scoreService.preview(4, paint.paste, paint.now);
+    expect(paintPreview.game).toMatchObject({ slug: 'paint-swirl', sort_direction: 'higher', rank_basis: 'score' });
+    expect(paintPreview.score).toBe(210);
+    const cine = fixtures.find((fixture) => fixture.slug === 'cinenerdle');
+    const cinePreview = await scoreService.preview(4, cine.paste, cine.now);
+    expect(cinePreview.game).toMatchObject({ slug: 'cinenerdle', sort_direction: 'lower', rank_basis: 'score' });
+    expect(cinePreview.score).toBe(9);
+    await expect(scoreService.preview(4, [
+      'https://factoroid.io',
+      'Sunday, December 27',
+      '1000/1000',
+      'I reached the Exosphere! 🌕',
+    ].join('\n'), new Date('2026-12-27T18:00:00.000Z'))).rejects.toMatchObject({ status: 400 });
     const noillirk = fixtures.find((fixture) => fixture.slug === 'noillirk');
     const climb = await scoreService.preview(4, noillirk.paste, noillirk.now);
     expect(climb.game).toMatchObject({ slug: 'noillirk', sort_direction: 'higher', rank_basis: 'score' });
@@ -258,6 +299,7 @@ describe('scoreService', () => {
 
   test('publishes to both Krillion groups and ranks a higher score ahead', async () => {
     const posted = await scoreService.confirm(4, krillion.paste, krillion.now);
+    expect(posted.source).toBe('daily_score');
     expect(posted.personal).toEqual({ best_week: true, best_all: true });
     expect(posted.groups).toEqual([
       { group_id: 11, name: 'Monday desk', rank: 1 },
@@ -312,6 +354,27 @@ describe('scoreService', () => {
     expect(scores.find((row) => row.user_id === 4).guesses).toBeNull();
     expect(scores.filter((row) => row.user_id === 4)).toHaveLength(1);
     expect(scores.find((row) => row.user_id === 8).guesses).toBe(2);
+  });
+
+  test('saves an unsolved Travle miss', async () => {
+    const travle = fixtures.find((fixture) => fixture.slug === 'travle');
+    const missed = await scoreService.confirm(
+      4,
+      '#travle #1478 (2 away)\n🟥🟧🟧🟧🟩🟧🟧\nhttps://travle.earth',
+      new Date('2026-12-31T15:00:00.000Z')
+    );
+    expect(missed).toMatchObject({
+      puzzle_number: 1478,
+      score: null,
+      guesses: null,
+      solved: false,
+    });
+    expect(missed.personal).toEqual({ best_week: false, best_all: false });
+    expect(scores.find((row) => row.user_id === 4)).toMatchObject({
+      score: null,
+      guesses: null,
+      solved: false,
+    });
   });
 
   test('saves a Redactle solve and ranks a give-up by its guess count', async () => {
@@ -370,6 +433,12 @@ describe('scoreService', () => {
     expect(scores).toHaveLength(1);
     expect(scores[0].score).toBe(355);
     expect(publications).toHaveLength(0);
+  });
+
+  test('stores a partner site host as the score source', async () => {
+    const posted = await scoreService.confirm(8, krillion.paste, krillion.now, [], 'UTC', undefined, { source: 'localhost:4173' });
+    expect(posted.source).toBe('localhost:4173');
+    expect(scores[0].source).toBe('localhost:4173');
   });
 
   test('stores a caption with the score and rejects one that is too long', async () => {
@@ -659,5 +728,188 @@ describe('scoreService', () => {
     });
     expect(scores[0].genres[0].score).toBe(0.1);
     expect(scores).toHaveLength(1);
+  });
+});
+
+describe('usualToday', () => {
+  const profileQueries = require('../../server/queries/profileQueries');
+  const groupQueries = require('../../server/queries/groupQueries');
+
+  const usualRow = (extra) => ({
+    slug: 'map-tap',
+    name: 'Map Tap',
+    rank_basis: 'score',
+    guess_cap: null,
+    sort_direction: 'higher',
+    sort_order: 1,
+    score: 874,
+    guesses: null,
+    solved: true,
+    genres: [],
+    today: '2026-12-29',
+    prior_played: 10,
+    usual_score: 802,
+    usual_guesses: null,
+    best_score: 900,
+    best_guesses: null,
+    ...extra,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    isDbHealthy.mockReturnValue(true);
+    query.mockImplementation(async (sql) => {
+      if (sql === scoreQueries.listUsualToday) return { rows: [] };
+      if (sql === profileQueries.listUserGames) return { rows: [] };
+      if (sql === groupQueries.listGames) return { rows: [] };
+      return { rows: [] };
+    });
+  });
+
+  test('compares today with the prior usual and marks a personal best', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === scoreQueries.listUsualToday) {
+        return {
+          rows: [
+            usualRow({ score: 874, usual_score: 802, best_score: 860 }),
+            usualRow({
+              slug: 'wordle',
+              name: 'Wordle',
+              rank_basis: 'guesses',
+              guess_cap: 6,
+              sort_direction: 'lower',
+              score: null,
+              guesses: 4,
+              usual_score: null,
+              usual_guesses: 4.5,
+              best_score: null,
+              best_guesses: 3,
+            }),
+            usualRow({
+              slug: 'redactle',
+              name: 'Redactle',
+              rank_basis: 'guesses',
+              guess_cap: null,
+              sort_direction: 'lower',
+              score: null,
+              guesses: 2,
+              usual_guesses: 47,
+              best_guesses: 8,
+            }),
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const payload = await scoreService.usualToday(4, 'UTC');
+    expect(payload.on).toBe('2026-12-29');
+    expect(payload.games[0]).toEqual(expect.objectContaining({
+      slug: 'map-tap',
+      outcome: 'better',
+      usual: 802,
+      delta: 72,
+      personal_best: true,
+    }));
+    expect(payload.games[1]).toEqual(expect.objectContaining({
+      slug: 'wordle',
+      outcome: 'better',
+      usual: 4.5,
+      delta: 0.5,
+      personal_best: false,
+    }));
+    expect(payload.games[2]).toEqual(expect.objectContaining({
+      slug: 'redactle',
+      outcome: 'better',
+      personal_best: true,
+    }));
+  });
+
+  test('marks a first filing, an even day, a worse lower score, and an unsolved guess game', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === scoreQueries.listUsualToday) {
+        return {
+          rows: [
+            usualRow({ prior_played: 0, usual_score: null, best_score: null }),
+            usualRow({
+              slug: 'krillion',
+              name: 'Krillion',
+              score: 300,
+              usual_score: 300,
+              best_score: 300,
+            }),
+            usualRow({
+              slug: 'fermi',
+              name: 'Fermi',
+              sort_direction: 'lower',
+              score: 4,
+              usual_score: 2,
+              best_score: 1.2,
+            }),
+            usualRow({
+              slug: 'wordle',
+              name: 'Wordle',
+              rank_basis: 'guesses',
+              guess_cap: 6,
+              sort_direction: 'lower',
+              score: null,
+              guesses: null,
+              solved: false,
+              usual_guesses: 4.5,
+              best_guesses: 3,
+            }),
+            usualRow({
+              slug: 'songless',
+              name: 'Songless',
+              sort_direction: 'lower',
+              score: 0.1,
+              genres: [{ category: 'top-hits', score: 0.1 }],
+              usual_score: 2.5,
+              best_score: 0.5,
+            }),
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const payload = await scoreService.usualToday(4, 'UTC');
+    expect(payload.games.find((game) => game.slug === 'map-tap').outcome).toBe('first');
+    expect(payload.games.find((game) => game.slug === 'krillion')).toEqual(expect.objectContaining({
+      outcome: 'even',
+      personal_best: false,
+    }));
+    expect(payload.games.find((game) => game.slug === 'fermi').outcome).toBe('worse');
+    expect(payload.games.find((game) => game.slug === 'wordle')).toEqual(expect.objectContaining({
+      outcome: 'worse',
+      bar: 1,
+      solved: false,
+    }));
+  });
+
+  test('marks an unsolved Travle miss as worse than usual', async () => {
+    query.mockImplementation(async (sql) => {
+      if (sql === scoreQueries.listUsualToday) {
+        return {
+          rows: [
+            usualRow({
+              slug: 'travle',
+              name: 'Travle',
+              sort_direction: 'lower',
+              score: null,
+              solved: false,
+              usual_score: 1.5,
+              best_score: 0,
+            }),
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const payload = await scoreService.usualToday(4, 'UTC');
+    expect(payload.games[0]).toEqual(expect.objectContaining({
+      slug: 'travle',
+      outcome: 'worse',
+      bar: 1,
+      solved: false,
+    }));
   });
 });

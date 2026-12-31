@@ -1,4 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import {
+  dialogBodyClass,
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+} from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import TrophyTip from '../Brand/TrophyTip';
 import { TROPHY_SEAL_TITLES } from '../Brand/TrophySeals';
@@ -177,11 +185,11 @@ const TrophyCase = ({ trophies = [], empty = false }) => {
   return (
     <div className="mt-space-md w-full">
       <div className="flex items-baseline justify-between gap-space-md">
-        <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Trophy Case</p>
+        <h2 className="font-masthead text-headline-md text-primary">Trophy Case</h2>
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="font-sans text-kicker uppercase tracking-kicker text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+          className="font-sans text-caption font-bold uppercase tracking-kicker text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
         >
           All Trophies
         </button>
@@ -190,39 +198,37 @@ const TrophyCase = ({ trophies = [], empty = false }) => {
       <Ribbon label="Podium" rows={featured.podium} />
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin"
+          className={dialogOverlayClass}
           onClick={() => setOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="trophies-title"
-            className="flex h-[70dvh] w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
+            className={`${dialogShellClass} max-w-md`}
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-              <div className="sticky top-0 z-10 flex items-start justify-between gap-space-md bg-background px-space-lg pb-space-sm pt-space-lg">
-                <h2 id="trophies-title" className="font-masthead text-headline-md text-primary">
-                  Trophies
-                </h2>
-                <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="text-primary">
-                  <CloseMark />
-                </button>
-              </div>
-              <div className="px-space-lg pb-space-lg">
-                {rest.length ? rest.map((section) => (
-                  <section key={section.id} className="mt-space-lg first:mt-0">
-                    {section.title ? (
-                      <h3 className="font-sans text-body-md text-primary">{section.title}</h3>
-                    ) : null}
-                    {section.lines.map((line) => (
-                      <SealLine key={line.map((row) => rowKey(row)).join('|')} rows={line} />
-                    ))}
-                  </section>
-                )) : (
-                  <p className="font-sans text-body-md text-primary">Nothing else.</p>
-                )}
-              </div>
+            <div className={dialogHeaderClass}>
+              <h2 id="trophies-title" className={dialogTitleClass}>
+                Trophies
+              </h2>
+              <button type="button" aria-label="Close" onClick={() => setOpen(false)} className={dialogCloseClass}>
+                <CloseMark />
+              </button>
+            </div>
+            <div className={dialogBodyClass}>
+              {rest.length ? rest.map((section) => (
+                <section key={section.id} className="mt-space-lg first:mt-0">
+                  {section.title ? (
+                    <h3 className="font-sans text-body-md text-primary">{section.title}</h3>
+                  ) : null}
+                  {section.lines.map((line) => (
+                    <SealLine key={line.map((row) => rowKey(row)).join('|')} rows={line} />
+                  ))}
+                </section>
+              )) : (
+                <p className="font-sans text-body-md text-primary">Nothing else.</p>
+              )}
             </div>
           </div>
         </div>

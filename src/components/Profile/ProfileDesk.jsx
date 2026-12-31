@@ -5,6 +5,7 @@ import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import { fetchArchivedGroups, unarchiveGroup } from '../../helpers/groupHelpers';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { fetchProfile } from '../../helpers/profileHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { fetchFriends } from '../../helpers/friendHelpers';
 import { formatBestGuesses, formatMetrics } from '../../helpers/scoreHelpers';
 import GameLogo from '../Brand/GameLogo';
@@ -19,10 +20,18 @@ import GameArchive from './GameArchive';
 import { guestStats } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
 import { selectUser, setUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
-const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+const PERIODS = [
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'Weekly' },
+  { id: 'month', label: 'Monthly' },
+  { id: 'all', label: 'All time' },
+];
+
+const periodChipClass = (active) =>
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
 const formatBest = (game) => {
@@ -42,12 +51,14 @@ const ProfileDesk = () => {
   const { handle: routeHandle } = useParams();
   const user = useSelector(selectUser);
   const [span, setSpan] = useState('all');
-  const [stats, setStats] = useState([]);
-  const [trophies, setTrophies] = useState([]);
+  const cachedProfile = visitRead(user?.user_id, 'profile', 'all');
+  const cachedFriends = visitRead(user?.user_id, 'friends');
+  const [stats, setStats] = useState(() => cachedProfile?.stats || []);
+  const [trophies, setTrophies] = useState(() => cachedProfile?.trophies || []);
   const [archived, setArchived] = useState([]);
   const [pendingId, setPendingId] = useState(null);
   const [archiveError, setArchiveError] = useState('');
-  const [friendCount, setFriendCount] = useState(0);
+  const [friendCount, setFriendCount] = useState(() => (cachedFriends?.friends || []).length);
   const [editOpen, setEditOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const guest = !user?.user_id;
@@ -67,10 +78,17 @@ const ProfileDesk = () => {
       return () => window.removeEventListener(SCORE_POSTED, refresh);
     }
     let cancelled = false;
+    const cached = visitRead(user?.user_id, 'profile', span);
+    if (cached?.user) {
+      setStats(cached.stats || []);
+      setTrophies(cached.trophies || []);
+    }
     const load = () => {
       fetchProfile(span)
         .then((data) => {
-          if (cancelled || !data?.user) return;
+          if (!data?.user) return;
+          visitWrite(user.user_id, 'profile', span, data);
+          if (cancelled) return;
           dispatch(setUser(data.user));
           setStats(data.stats || []);
           setTrophies(data.trophies || []);
@@ -113,6 +131,7 @@ const ProfileDesk = () => {
     let cancelled = false;
     fetchFriends()
       .then((data) => {
+        visitWrite(user.user_id, 'friends', '', data);
         if (!cancelled) setFriendCount((data.friends || []).length);
       })
       .catch(() => {
@@ -136,7 +155,7 @@ const ProfileDesk = () => {
     }
   };
 
-  const initial = (displayName || handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(displayName || handle || 'R');
   const viewingOther = Boolean(routeHandle) && routeHandle !== user?.handle;
 
   if (viewingOther) {
@@ -155,13 +174,19 @@ const ProfileDesk = () => {
       </div>
 
       {guest ? (
-        <div className="mt-space-lg flex flex-col items-center gap-space-sm">
+        <div className="mt-space-lg flex flex-col items-center gap-space-sm border-b-2 border-primary pb-space-lg">
+          <div
+            aria-hidden="true"
+            className="portrait flex h-20 w-20 items-center justify-center border border-primary bg-background font-masthead text-headline-md text-primary"
+          >
+            {portraitInitial('Guest')}
+          </div>
           <Link to="/login" data-track="Log In" className={`${inkButtonClass} w-44 justify-center`}>Log In</Link>
           <Link to="/register" data-track="Create account" className={`${ruleButtonClass} w-44 justify-center`}>Create account</Link>
         </div>
       ) : (
         <>
-          <div className="mt-space-lg flex flex-col items-center gap-space-sm">
+          <div className="mt-space-lg flex flex-col items-center gap-space-sm border-b-2 border-primary pb-space-lg">
             {portraitUrl ? (
               <img src={portraitUrl} alt="" className="portrait h-20 w-20 border border-primary object-cover" />
             ) : (
@@ -172,23 +197,28 @@ const ProfileDesk = () => {
                 {initial}
               </div>
             )}
-            <button type="button" data-track="Edit Profile" onClick={() => setEditOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
-              Edit Profile
-            </button>
-            <button type="button" data-track="Friends" onClick={() => setFriendsOpen(true)} className={`${ruleButtonClass} w-44 justify-center`}>
-              {`Friends (${friendCount})`}
-            </button>
+            {handle ? (
+              <p className="font-mono text-caption text-muted">{`@${handle}`}</p>
+            ) : null}
+            <div className="grid w-full grid-cols-2 gap-space-sm">
+              <button type="button" data-track="Edit Profile" onClick={() => setEditOpen(true)} className={`${ruleButtonClass} w-full justify-center`}>
+                Edit Profile
+              </button>
+              <button type="button" data-track="Friends" onClick={() => setFriendsOpen(true)} className={`${ruleButtonClass} w-full justify-center`}>
+                {`Friends (${friendCount})`}
+              </button>
+            </div>
             <TrophyCase trophies={trophies} empty />
           </div>
 
           {archived.length ? (
             <div className="mt-space-lg">
               <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Archived</p>
-              <ul className="mt-space-sm">
+              <ul className="mt-space-sm border border-border">
                 {archived.map((group) => (
                   <li
                     key={group.group_id}
-                    className="flex items-center justify-between gap-space-md border-b border-border py-space-sm"
+                    className="flex items-center justify-between gap-space-md border-b border-border px-space-sm py-space-sm last:border-b-0"
                   >
                     <span className="font-sans text-body-md text-primary">{group.name}</span>
                     <button
@@ -213,29 +243,27 @@ const ProfileDesk = () => {
       )}
 
       <div className="mt-space-lg">
-        <nav aria-label="Stats period" className="flex gap-space-lg">
-          {[
-            { id: 'today', label: 'Today' },
-            { id: 'week', label: 'Weekly' },
-            { id: 'month', label: 'Monthly' },
-            { id: 'all', label: 'All time' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={span === item.id}
-              data-track={`Stats · ${item.label}`}
-              onClick={() => setSpan(item.id)}
-              className={tabClass(span === item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-space-sm">
+          <h2 className="font-masthead text-headline-md text-primary">Stats</h2>
+          <nav aria-label="Stats period" className="inline-flex max-w-full flex-nowrap overflow-x-auto border border-border-strong">
+            {PERIODS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={span === item.id}
+                data-track={`Stats · ${item.label}`}
+                onClick={() => setSpan(item.id)}
+                className={`${periodChipClass(span === item.id)} shrink-0`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        </div>
         <ScoreChart span={span} timeZone={user?.timezone || clientTimezone()} />
         {stats.length ? (
-          <div className="mt-space-md">
-            <div className="grid grid-cols-4 gap-space-md border-b border-border py-space-sm">
+          <div className="mt-space-md overflow-x-auto border border-border">
+            <div className="grid grid-cols-4 gap-space-md border-b-2 border-primary px-space-sm py-space-sm">
               <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Game</span>
               <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Best Score</span>
               <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Average Score</span>
@@ -251,7 +279,7 @@ const ProfileDesk = () => {
                     : '',
                 ].filter(Boolean).join(' · ');
                 return (
-                  <li key={game.slug} className="border-b border-border py-space-sm">
+                  <li key={game.slug} className="border-b border-border px-space-sm py-space-sm last:border-b-0">
                     <div className="grid grid-cols-4 items-baseline gap-space-md">
                       <span className="flex min-w-0 items-center gap-space-sm font-sans text-body-md text-primary">
                         <GameLogo slug={game.slug} />
@@ -280,7 +308,7 @@ const ProfileDesk = () => {
       </div>
 
       <div className="mt-space-lg min-w-0">
-        <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Games</p>
+        <h2 className="font-masthead text-headline-md text-primary">Games</h2>
         <GameArchive timeZone={user?.timezone} />
       </div>
 

@@ -26,7 +26,7 @@ const ResetPassword = () => {
   return (
     <AuthPageLayout title="New password">
       {done ? (
-        <Link to="/login" className="font-sans text-body-md underline decoration-primary underline-offset-2">
+        <Link to="/login" className="font-sans text-body-md underline decoration-primary underline-offset-2 hover:text-secondary">
           Sign in
         </Link>
       ) : (

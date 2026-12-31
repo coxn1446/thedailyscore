@@ -4,14 +4,17 @@ import GameLogo from '../Brand/GameLogo';
 import { PlusMark } from '../Brand/Marks';
 import PasteModal from '../Home/PasteModal';
 import { gameHref } from '../../helpers/gameCatalog';
+import { groupByRank } from '../../helpers/boardHelpers';
 import openGame from '../../helpers/openGame';
+import { portraitInitial } from '../../helpers/portrait';
 import { formatBestGuesses, formatGuesses, formatScore, weightExplanation } from '../../helpers/scoreHelpers';
+import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import WeightTip from '../Groups/WeightTip';
 import { formatPuzzleDay } from '../../utils/relativeTime';
 import { ordinal } from '../../utils/ordinal';
 
 const Portrait = ({ entry }) => {
-  const initial = (entry.display_name || entry.handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(entry.display_name || entry.handle || 'R');
   if (entry.portrait_url) {
     return <img src={entry.portrait_url} alt="" className="portrait h-8 w-8 shrink-0 border border-primary object-cover" />;
   }
@@ -65,6 +68,7 @@ const shownScore = (value, slug) => (slug === 'fermi' ? (formatScore(value) || '
 
 const scoreLabel = (entry, board) => {
   if (board?.rank_basis === 'guesses') return formatGuesses(entry.guesses, entry.solved, board.guess_cap);
+  if (board?.slug === 'travle' && entry.solved === false) return 'X';
   return shownScore(entry.score, board?.slug);
 };
 
@@ -93,6 +97,33 @@ const rankOf = (standing, period) => {
   return standing.daily_rank;
 };
 
+const groupMine = (players) => players.some((entry) => entry.mine);
+
+const TiedPeople = ({ players, suffixFor }) => (
+  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-space-sm">
+    {players.map((entry) => (
+      <span key={`${entry.user_id}-${entry.score_id ?? 'row'}`} className="flex min-w-0 items-center gap-space-sm">
+        {entry.handle && !entry.local ? (
+          <Link
+            to={entry.mine ? '/profile' : `/profile/${entry.handle}`}
+            aria-label={entry.display_name || entry.handle}
+            className="shrink-0"
+          >
+            <Portrait entry={entry} />
+          </Link>
+        ) : entry.mine || entry.local ? (
+          <Link to="/profile" aria-label={entry.display_name || 'Guest'} className="shrink-0">
+            <Portrait entry={entry} />
+          </Link>
+        ) : (
+          <Portrait entry={entry} />
+        )}
+        <PlayerIdentity entry={entry} suffix={suffixFor ? suffixFor(entry) : undefined} />
+      </span>
+    ))}
+  </span>
+);
+
 const SummaryBoard = ({ entries, guessCap, game }) => (
   <div className="mt-space-md">
     <div className="grid grid-cols-4 gap-space-sm border-b border-border py-space-sm">
@@ -102,20 +133,29 @@ const SummaryBoard = ({ entries, guessCap, game }) => (
       <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">Played</span>
     </div>
     <ol>
-      {entries.map((entry) => {
-        const note = entry.possible != null ? `${entry.solves ?? 0}/${entry.possible} solved` : '';
+      {groupByRank(entries).map((group) => {
+        const entry = group.players[0];
+        const note = group.players.length === 1 && entry.possible != null
+          ? `${entry.solves ?? 0}/${entry.possible} solved`
+          : '';
         return (
           <li
-            key={`${entry.user_id}-${entry.score_id}`}
-            className={`grid grid-cols-4 items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}
+            key={`${group.rank}-${group.players.map((player) => player.user_id).join('-')}`}
+            className={`grid grid-cols-4 items-center gap-space-sm border-b border-border py-space-sm ${groupMine(group.players) ? 'bg-inset' : ''}`}
           >
             <span className="flex min-w-0 items-center gap-space-sm">
-              <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(entry.rank)}</span>
-              <Portrait entry={entry} />
-              <span className="min-w-0">
-                <PlayerIdentity entry={entry} />
-                {note ? <span className="block font-mono text-caption text-muted">{note}</span> : null}
-              </span>
+              <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(group.rank)}</span>
+              {group.players.length === 1 ? (
+                <>
+                  <Portrait entry={entry} />
+                  <span className="min-w-0">
+                    <PlayerIdentity entry={entry} />
+                    {note ? <span className="block font-mono text-caption text-muted">{note}</span> : null}
+                  </span>
+                </>
+              ) : (
+                <TiedPeople players={group.players} />
+              )}
             </span>
             <span className="text-right font-mono text-body-md text-primary">{formatBestGuesses(entry.best, guessCap)}</span>
             <span className="inline-flex items-center justify-end gap-space-xs text-right font-mono text-body-md text-primary">
@@ -132,15 +172,16 @@ const SummaryBoard = ({ entries, guessCap, game }) => (
 
 const BoardEntries = ({ entries, board }) => (
   <ol className="mt-space-md">
-    {entries.map((entry) => {
+    {groupByRank(entries).map((group) => {
+      const entry = group.players[0];
       const when = formatPuzzleDay(entry.played_on);
       const postId = entry.layout === 'summary' || !entry.score_id ? null : entry.score_id;
       const mark = scoreLabel(entry, board);
-      const openPost = postId && !entry.local;
+      const openPost = group.players.length === 1 && postId && !entry.local;
       return (
-        <li key={`${entry.score_id ?? entry.user_id}-${entry.puzzle_number ?? 'mark'}-${entry.score ?? entry.guesses ?? ''}`}>
-          <div className={`flex items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}>
-            <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(entry.rank)}</span>
+        <li key={`${group.rank}-${group.players.map((player) => `${player.score_id ?? player.user_id}-${player.puzzle_number ?? 'mark'}`).join('-')}`}>
+          <div className={`flex items-center gap-space-sm border-b border-border py-space-sm hover:bg-inset ${groupMine(group.players) ? 'bg-inset' : ''}`}>
+            <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(group.rank)}</span>
             {openPost ? (
               <Link
                 to={`/post/${postId}`}
@@ -154,7 +195,7 @@ const BoardEntries = ({ entries, board }) => (
                   {mark}
                 </span>
               </Link>
-            ) : (
+            ) : group.players.length === 1 ? (
               <>
                 {entry.handle && !entry.local ? (
                   <Link
@@ -176,6 +217,36 @@ const BoardEntries = ({ entries, board }) => (
                 </span>
                 <span className="font-mono text-body-md text-primary">{mark}</span>
               </>
+            ) : (
+              <>
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-space-sm">
+                  {group.players.map((player) => {
+                    const playerPost = player.layout === 'summary' || !player.score_id || player.local
+                      ? null
+                      : player.score_id;
+                    const label = (
+                      <>
+                        <Portrait entry={player} />
+                        <PlayerIdentity entry={player} suffix={formatPuzzleDay(player.played_on)} linked={!playerPost} />
+                      </>
+                    );
+                    return playerPost ? (
+                      <Link
+                        key={`${player.user_id}-${player.score_id}`}
+                        to={`/post/${playerPost}`}
+                        className="flex min-w-0 items-center gap-space-sm text-primary"
+                      >
+                        {label}
+                      </Link>
+                    ) : (
+                      <span key={`${player.user_id}-${player.score_id ?? 'row'}`} className="flex min-w-0 items-center gap-space-sm">
+                        {label}
+                      </span>
+                    );
+                  })}
+                </span>
+                <span className="font-mono text-body-md text-primary">{mark}</span>
+              </>
             )}
           </div>
         </li>
@@ -191,17 +262,26 @@ const TotalBoard = ({ entries }) => (
       <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Total</span>
     </div>
     <ol>
-      {entries.map((entry) => (
-        <li
-          key={`${entry.user_id}-${entry.score_id}`}
-          className={`flex items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}
-        >
-          <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(entry.rank)}</span>
-          <Portrait entry={entry} />
-          <span className="min-w-0 flex-1"><PlayerIdentity entry={entry} /></span>
-          <span className="font-mono text-body-md text-primary">{formatStat(entry.total ?? entry.score)}</span>
-        </li>
-      ))}
+      {groupByRank(entries).map((group) => {
+        const entry = group.players[0];
+        return (
+          <li
+            key={`${group.rank}-${group.players.map((player) => player.user_id).join('-')}`}
+            className={`flex items-center gap-space-sm border-b border-border py-space-sm ${groupMine(group.players) ? 'bg-inset' : ''}`}
+          >
+            <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(group.rank)}</span>
+            {group.players.length === 1 ? (
+              <>
+                <Portrait entry={entry} />
+                <span className="min-w-0 flex-1"><PlayerIdentity entry={entry} /></span>
+              </>
+            ) : (
+              <TiedPeople players={group.players} />
+            )}
+            <span className="font-mono text-body-md text-primary">{formatStat(entry.total ?? entry.score)}</span>
+          </li>
+        );
+      })}
     </ol>
   </div>
 );
@@ -226,15 +306,23 @@ const AllTimeBoard = ({ entries, game, mark = 'All time' }) => {
         <span className="text-right font-sans text-kicker uppercase tracking-kicker text-muted">{mark}</span>
       </div>
       <ol>
-        {entries.map((entry) => (
+        {groupByRank(entries).map((group) => {
+          const entry = group.players[0];
+          return (
           <li
-            key={`${entry.user_id}-${entry.score_id}`}
-            className={`${columns} grid items-center gap-space-sm border-b border-border py-space-sm ${entry.mine ? 'bg-inset' : ''}`}
+            key={`${group.rank}-${group.players.map((player) => player.user_id).join('-')}`}
+            className={`${columns} grid items-center gap-space-sm border-b border-border py-space-sm ${groupMine(group.players) ? 'bg-inset' : ''}`}
           >
             <span className="flex min-w-0 items-center gap-space-sm">
-              <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(entry.rank)}</span>
-              <Portrait entry={entry} />
-              <PlayerIdentity entry={entry} />
+              <span className="w-10 shrink-0 font-mono text-body-md text-primary">{ordinal(group.rank)}</span>
+              {group.players.length === 1 ? (
+                <>
+                  <Portrait entry={entry} />
+                  <PlayerIdentity entry={entry} />
+                </>
+              ) : (
+                <TiedPeople players={group.players} />
+              )}
             </span>
             <span className="text-right font-mono text-body-md text-primary">{shownScore(entry.average, game?.slug)}</span>
             {solvedShare ? (
@@ -247,21 +335,60 @@ const AllTimeBoard = ({ entries, game, mark = 'All time' }) => {
               <WeightTip text={allTimeTip(game, entry)} />
             </span>
           </li>
-        ))}
+          );
+        })}
       </ol>
     </div>
   );
 };
 
-const playClass =
-  'inline-flex shrink-0 items-center justify-center gap-space-xs bg-primary px-space-sm py-space-sm font-sans text-caption font-bold uppercase tracking-kicker text-on-primary hover:bg-secondary';
+const GAME_TOP_RULE = {
+  'map-tap': 'border-t-game-map-tap',
+  krillion: 'border-t-game-krillion',
+  'size-it-up': 'border-t-game-size-it-up',
+  wordle: 'border-t-game-wordle',
+  redactle: 'border-t-game-redactle',
+  'time-guesser': 'border-t-game-time-guesser',
+  semantle: 'border-t-game-semantle',
+  farflung: 'border-t-game-farflung',
+  eraly: 'border-t-game-eraly',
+  fermi: 'border-t-game-fermi',
+  noillirk: 'border-t-game-noillirk',
+  'world-warp': 'border-t-game-world-warp',
+  travle: 'border-t-game-travle',
+  medrare: 'border-t-game-medrare',
+  blird: 'border-t-game-blird',
+  'krillion-nyc': 'border-t-game-krillion-nyc',
+  songless: 'border-t-game-songless',
+  'closest-to-the-pin': 'border-t-game-closest-to-the-pin',
+  scorillion: 'border-t-game-scorillion',
+  'deep-sleeper': 'border-t-game-deep-sleeper',
+  glyph: 'border-t-game-glyph',
+  globle: 'border-t-game-globle',
+  flagle: 'border-t-game-flagle',
+  'paint-swirl': 'border-t-game-paint-swirl',
+  cinenerdle: 'border-t-game-cinenerdle',
+};
+
+const pasteClass = `${inkButtonClass} shrink-0 items-center justify-center gap-space-xs`;
+
+const playClass = `${ruleButtonClass} shrink-0 items-center justify-center gap-space-xs`;
 
 const tabClass = (active) =>
-  `border-b-2 py-space-sm font-sans text-kicker uppercase tracking-kicker ${
-    active ? 'border-secondary text-primary' : 'border-transparent text-muted hover:text-primary'
+  `px-space-sm py-space-xs font-sans text-caption font-bold uppercase tracking-kicker ${
+    active ? 'bg-primary text-on-primary' : 'bg-background text-muted hover:text-primary'
   }`;
 
-const BoardRegister = ({ board, standing, period, view = '', onView }) => {
+const BoardRegister = ({
+  board,
+  standing,
+  period,
+  view = '',
+  onView,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
+}) => {
   const leaderboardPeriod = period === 'week' || period === 'all';
   const defaultView = board?.rank_basis === 'guesses' ? 'board' : 'scores';
   const activeView = view === 'scores' || view === 'board' ? view : defaultView;
@@ -276,7 +403,10 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
   const [pasteOpen, setPasteOpen] = useState(false);
 
   return (
-    <section data-testid="board-register" className="mt-space-lg max-w-measure">
+    <section
+      data-testid="board-register"
+      className={`mt-space-lg max-w-measure border-t-2 pt-space-md ${GAME_TOP_RULE[board?.slug] || 'border-t-primary'}`}
+    >
       <div className="flex flex-wrap items-center gap-space-sm">
         <GameLogo slug={board?.slug} className="h-8 w-8" />
         <h1 className="min-w-0 font-masthead text-headline-lg text-primary text-balance">{board?.name || 'Board'}</h1>
@@ -285,7 +415,7 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
             type="button"
             data-track="Paste Score"
             onClick={() => setPasteOpen(true)}
-            className={playClass}
+            className={pasteClass}
           >
             Paste Score
           </button>
@@ -306,7 +436,7 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
         {periodKicker(period)}
       </p>
       {leaderboardPeriod ? (
-        <nav aria-label="Board" className="mt-space-md flex gap-space-lg">
+        <nav aria-label="Board" className="mt-space-md inline-flex border border-border-strong">
           {[{ id: 'scores', label: 'Scores' }, { id: 'board', label: 'Leaderboard' }].map((item) => (
             <button
               key={item.id}
@@ -329,6 +459,16 @@ const BoardRegister = ({ board, standing, period, view = '', onView }) => {
       ) : (
         <h2 className="mt-space-sm font-masthead text-headline-md text-primary">{emptyBoardTitle(period)}</h2>
       )}
+      {period === 'all' && hasMore ? (
+        <button
+          type="button"
+          onClick={onLoadMore}
+          disabled={loadingMore}
+          className={`mt-space-lg ${ruleButtonClass}`}
+        >
+          {loadingMore ? 'Loading' : 'Load more'}
+        </button>
+      ) : null}
     </section>
   );
 };

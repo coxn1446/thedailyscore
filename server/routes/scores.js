@@ -42,6 +42,15 @@ module.exports = () => {
     }
   });
 
+  router.get('/usual', requireAuth, async (req, res, next) => {
+    try {
+      const payload = await scoreService.usualToday(req.user.user_id, req.user.timezone || 'UTC');
+      return res.json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.get('/recap', requireAuth, async (req, res, next) => {
     try {
       const period = req.query.period === 'week' ? 'week' : 'today';

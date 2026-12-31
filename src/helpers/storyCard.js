@@ -7,34 +7,26 @@ export const STORY_HEIGHT = 1920;
 export const STORY_FOOTER = 'thedailyscore.site';
 
 export const STORY_STYLES = {
-  paper: {
-    label: 'Paper',
+  day: {
+    label: 'Day',
     background: '#FBF9F5',
     ink: '#111111',
     kicker: '#9E2A2B',
     muted: '#4A4A4A',
     rule: '#111111',
   },
-  ink: {
-    label: 'Ink',
+  night: {
+    label: 'Night',
     background: '#111111',
     ink: '#FBF9F5',
     kicker: '#C45C5C',
     muted: '#B0ACA4',
-    rule: '#C45C5C',
-  },
-  carmine: {
-    label: 'Carmine',
-    background: '#9E2A2B',
-    ink: '#FBF9F5',
-    kicker: '#FBF9F5',
-    muted: '#F4F0E8',
     rule: '#FBF9F5',
   },
 };
 
-export const storySpec = (recap, styleId = 'paper') => {
-  const style = STORY_STYLES[styleId] ? styleId : 'paper';
+export const storySpec = (recap, styleId = 'day') => {
+  const style = STORY_STYLES[styleId] ? styleId : 'day';
   const games = Array.isArray(recap?.games) ? recap.games : [];
   return {
     style,
@@ -74,21 +66,24 @@ export const drawStory = async (canvas, spec) => {
   ctx.fillStyle = colors.background;
   ctx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
   const pad = 96;
-  ctx.fillStyle = colors.kicker;
-  ctx.font = '700 28px Inter';
-  ctx.fillText(spec.kicker.toUpperCase(), pad, 160);
-  ctx.fillStyle = colors.ink;
-  ctx.font = '700 84px Newsreader';
-  ctx.fillText(spec.title, pad, 270);
+  const mid = STORY_WIDTH / 2;
+  ctx.textAlign = 'center';
   ctx.fillStyle = colors.muted;
   ctx.font = '500 32px "JetBrains Mono"';
-  if (spec.edition) ctx.fillText(spec.edition, pad, 330);
+  if (spec.edition) ctx.fillText(spec.edition, mid, 180);
+  ctx.fillStyle = colors.ink;
+  ctx.font = '700 84px Newsreader';
+  ctx.fillText(spec.title, mid, 280);
+  ctx.fillStyle = colors.kicker;
+  ctx.font = '700 28px Inter';
+  ctx.fillText(spec.kicker.toUpperCase(), mid, 340);
   ctx.strokeStyle = colors.rule;
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(pad, 380);
   ctx.lineTo(STORY_WIDTH - pad, 380);
   ctx.stroke();
+  ctx.textAlign = 'left';
   const rankX = STORY_WIDTH - pad;
   if (spec.rankHeader) {
     ctx.fillStyle = colors.kicker;
@@ -101,7 +96,7 @@ export const drawStory = async (canvas, spec) => {
   for (const line of spec.lines) {
     const logo = await loadImage(gameLogo(line.slug));
     if (logo) {
-      const lightMark = line.slug === 'semantle' && spec.style !== 'paper';
+      const lightMark = spec.style !== 'day' && (line.slug === 'semantle' || line.slug === 'songless' || line.slug === 'glyph');
       if (lightMark) {
         ctx.save();
         ctx.filter = 'brightness(0) invert(1)';
@@ -125,7 +120,9 @@ export const drawStory = async (canvas, spec) => {
   }
   ctx.fillStyle = colors.ink;
   ctx.font = '700 36px Inter';
-  ctx.fillText(spec.footer, pad, STORY_HEIGHT - 120);
+  ctx.textAlign = 'center';
+  ctx.fillText(spec.footer, mid, STORY_HEIGHT - 120);
+  ctx.textAlign = 'left';
   return canvas;
 };
 

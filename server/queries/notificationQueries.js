@@ -1,6 +1,6 @@
 const insertNotification = `
-  INSERT INTO notifications (user_id, actor_id, kind, score_id, friendship_id, comment_id)
-  VALUES ($1, $2, $3, $4, $5, $6)
+  INSERT INTO notifications (user_id, actor_id, kind, score_id, friendship_id, comment_id, body)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)
   RETURNING notification_id
 `;
 
@@ -11,6 +11,7 @@ const listNotifications = `
     n.score_id,
     n.friendship_id,
     n.comment_id,
+    n.body,
     n.read_at,
     n.created_at,
     a.user_id AS actor_id,
@@ -38,6 +39,18 @@ const countUnread = `
     AND read_at IS NULL
 `;
 
+const findPrefs = `
+  SELECT
+    notifications,
+    alert_likes,
+    alert_comments,
+    alert_mentions,
+    alert_friends,
+    alert_top_story
+  FROM users
+  WHERE user_id = $1
+`;
+
 const markRead = `
   UPDATE notifications
   SET read_at = NOW()
@@ -49,5 +62,6 @@ module.exports = {
   insertNotification,
   listNotifications,
   countUnread,
+  findPrefs,
   markRead,
 };

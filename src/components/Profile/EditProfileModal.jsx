@@ -1,10 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { fieldClass, inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogBodyClass,
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+  fieldClass,
+  inkButtonClass,
+  labelClass,
+  ruleButtonClass,
+} from '../Auth/AuthPageLayout';
 import { CloseMark } from '../Brand/Marks';
 import UploadMeter from '../Loading/UploadMeter';
 import { updateProfile, uploadPortrait } from '../../helpers/profileHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { selectUser, setUser } from '../../store/auth.reducer';
 
 const EditProfileModal = ({ open, onClose }) => {
@@ -37,7 +49,7 @@ const EditProfileModal = ({ open, onClose }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const initial = (displayName || handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(displayName || handle || 'R');
 
   const handlePortrait = async (file) => {
     if (!file) return;
@@ -109,21 +121,21 @@ const EditProfileModal = ({ open, onClose }) => {
     || (portraitUrl || '') !== (user?.portrait_url || '');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset px-margin" onClick={onClose}>
+    <div className={dialogOverlayClass} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-profile-title"
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto border border-primary bg-background p-space-lg"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-space-md">
-          <h2 id="edit-profile-title" className="font-masthead text-headline-md text-primary">Edit Profile</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="edit-profile-title" className={dialogTitleClass}>Edit Profile</h2>
+          <button type="button" aria-label="Close" onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
-        <form onSubmit={handleSave} className="mt-space-lg space-y-space-md">
+        <form onSubmit={handleSave} className={`${dialogBodyClass} space-y-space-md`}>
           <div className="flex flex-col items-center gap-space-sm">
             {portraitUrl ? (
               <img src={portraitUrl} alt="" className="portrait h-16 w-16 border border-primary object-cover" />

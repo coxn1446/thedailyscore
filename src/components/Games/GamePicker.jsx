@@ -1,7 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { inkButtonClass } from '../Auth/AuthPageLayout';
+import {
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+  inkButtonClass,
+} from '../Auth/AuthPageLayout';
 import { CloseMark, GripMark } from '../Brand/Marks';
 import GameLogo from '../Brand/GameLogo';
 import { gamesByGenre } from '../../helpers/gameCatalog';
@@ -9,7 +16,8 @@ import { guestGameList, saveGuestGames } from '../../helpers/guestCache';
 import { sendBeacon } from '../../helpers/beacon';
 import { fetchMyGames, saveMyGames } from '../../helpers/profileHelpers';
 import { fetchBoardGlance } from '../../helpers/boardHelpers';
-import { selectIsAuthenticated } from '../../store/auth.reducer';
+import { selectIsAuthenticated, selectUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 export const reorderGames = (games, fromSlug, toSlug) => {
   const from = games.findIndex((game) => game.slug === fromSlug);
@@ -25,8 +33,11 @@ const groupedOrder = (games, popularity) => gamesByGenre(games, popularity).flat
 
 const GamePicker = ({ onClose, onSaved }) => {
   const signedIn = useSelector(selectIsAuthenticated);
-  const [games, setGames] = useState([]);
-  const [popularity, setPopularity] = useState([]);
+  const user = useSelector(selectUser);
+  const cachedGames = visitRead(user?.user_id, 'games');
+  const cachedGlance = visitRead(user?.user_id, 'glance');
+  const [games, setGames] = useState(() => cachedGames?.games || []);
+  const [popularity, setPopularity] = useState(() => cachedGlance?.popularity || cachedGlance?.rows || []);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState('');
   const [ghost, setGhost] = useState(null);
@@ -49,6 +60,7 @@ const GamePicker = ({ onClose, onSaved }) => {
     let cancelled = false;
     fetchBoardGlance()
       .then((data) => {
+        if (data) visitWrite(user?.user_id, 'glance', '', data);
         if (!cancelled) setPopularity(data?.popularity || data?.rows || []);
       })
       .catch(() => {});
@@ -60,6 +72,7 @@ const GamePicker = ({ onClose, onSaved }) => {
     }
     fetchMyGames()
       .then((data) => {
+        visitWrite(user.user_id, 'games', '', data);
         if (!cancelled) setGames(data.games || []);
       })
       .catch((err) => {
@@ -68,7 +81,7 @@ const GamePicker = ({ onClose, onSaved }) => {
     return () => {
       cancelled = true;
     };
-  }, [signedIn]);
+  }, [signedIn, user?.user_id]);
 
   const publish = (next) => {
     setGames(next);
@@ -179,31 +192,31 @@ const GamePicker = ({ onClose, onSaved }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset p-4" onClick={onClose}>
+    <div className={dialogOverlayClass} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="select-games-title"
-        className="flex max-h-[70dvh] min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-space-md p-space-lg">
-          <h2 id="select-games-title" className="font-masthead text-headline-md text-primary">Select Your Games</h2>
-          <button type="button" aria-label="Close" data-track="Select Your Games · Close" onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="select-games-title" className={dialogTitleClass}>Select Your Games</h2>
+          <button type="button" aria-label="Close" data-track="Select Your Games · Close" onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
-        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-space-lg">
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-space-lg py-space-lg">
           {gamesByGenre(games, popularity).map((genre) => (
-            <div key={genre.id} className="mt-space-lg first:mt-0">
-              <p className="font-sans text-kicker uppercase tracking-kicker text-muted">{genre.name}</p>
-              <ul className="mt-space-sm space-y-space-sm">
+            <div key={genre.id} className="mt-space-lg first:mt-0 border border-border">
+              <p className="border-b border-border bg-inset px-space-sm py-space-xs font-sans text-kicker uppercase tracking-kicker text-muted">{genre.name}</p>
+              <ul className="divide-y divide-border">
                 {genre.games.map((game) => (
                   <li
                     key={game.slug}
                     data-slug={game.slug}
                     data-genre={genre.id}
-                    className={`flex items-center gap-space-md ${dragging === game.slug ? 'bg-inset' : ''}`}
+                    className={`flex items-center gap-space-md px-space-sm py-space-sm ${dragging === game.slug ? 'bg-inset' : ''}`}
                   >
                     <button
                       type="button"

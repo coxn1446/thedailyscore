@@ -84,6 +84,8 @@ export function buildPayload(input = {}) {
   if (input.comment_id) payload.comment_id = Number(input.comment_id);
   if (input.friendship_id) payload.friendship_id = Number(input.friendship_id);
   if (input.gate) payload.gate = input.gate;
+  if (input.source) payload.source = String(input.source).slice(0, 253);
+  else if (input.element === 'Score Posted' || input.event === 'score_posted') payload.source = 'daily_score';
   if (pendingEntry) {
     payload.arrival = pendingEntry.arrival;
     if (pendingEntry.arrival_path) payload.arrival_path = pendingEntry.arrival_path;

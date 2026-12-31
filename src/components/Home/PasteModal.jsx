@@ -4,7 +4,16 @@ import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { CheckMark, CloseMark } from '../Brand/Marks';
-import { inkButtonClass, labelClass } from '../Auth/AuthPageLayout';
+import {
+  dialogBodyClass,
+  dialogCloseClass,
+  dialogHeaderClass,
+  dialogOverlayClass,
+  dialogShellClass,
+  dialogTitleClass,
+  inkButtonClass,
+  labelClass,
+} from '../Auth/AuthPageLayout';
 import CaptionField from './CaptionField';
 import { sendBeacon } from '../../helpers/beacon';
 import { fileGuestScore } from '../../helpers/guestCache';
@@ -134,17 +143,17 @@ const PasteModal = ({ onClose, onPosted }) => {
   const canPost = hasPaste && !pending;
 
   const dialog = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-inset p-4" onClick={onClose}>
+    <div className={dialogOverlayClass} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="paste-score-title"
-        className="flex max-h-full min-h-0 w-full max-w-md flex-col overflow-hidden border border-primary bg-background"
+        className={`${dialogShellClass} max-w-md`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-space-md p-space-lg">
-          <h2 id="paste-score-title" className="font-masthead text-headline-md text-primary">Paste Score</h2>
-          <button type="button" aria-label="Close" data-track="Paste Score · Close" onClick={onClose} className="text-primary">
+        <div className={dialogHeaderClass}>
+          <h2 id="paste-score-title" className={dialogTitleClass}>Paste Score</h2>
+          <button type="button" aria-label="Close" data-track="Paste Score · Close" onClick={onClose} className={dialogCloseClass}>
             <CloseMark />
           </button>
         </div>
@@ -155,7 +164,7 @@ const PasteModal = ({ onClose, onPosted }) => {
             post();
           }}
         >
-          <div className="min-h-0 overflow-y-auto overscroll-contain px-space-lg pb-space-lg">
+          <div className={dialogBodyClass}>
             <div className="border border-border-strong bg-background focus-within:border-primary">
               <textarea
                 id="board-result-paste"
@@ -174,7 +183,7 @@ const PasteModal = ({ onClose, onPosted }) => {
                 autoCapitalize="off"
                 rows={4}
                 placeholder="copy and paste your score from any daily game here."
-                className="w-full resize-none bg-background px-space-sm pt-space-sm font-mono text-base text-primary outline-none"
+                className="w-full resize-none bg-inset px-space-sm pt-space-sm font-mono text-base text-primary outline-none"
               />
               {hasPaste && captionOpen ? (
                 <div className="border-t border-border px-space-sm py-space-sm">

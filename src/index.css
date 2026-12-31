@@ -14,26 +14,51 @@
   --color-secondary: #9e2a2b;
   --color-muted: #4a4a4a;
   --color-border: #e5e2dc;
-  --color-border-strong: #d8d4cc;
+  --color-border-strong: #111111;
   --color-error: #ba1a1a;
-  --color-trophy-gold: #a4842a;
-  --color-trophy-silver: #7a7a7a;
-  --color-trophy-bronze: #8a5a32;
+  --color-trophy-gold: #b8860b;
+  --color-trophy-silver: #6e737b;
+  --color-trophy-bronze: #8c522b;
+  --color-game-map-tap: #1f7a6b;
+  --color-game-krillion: #e85a7a;
+  --color-game-size-it-up: #e07a6a;
+  --color-game-wordle: #6aaa64;
+  --color-game-redactle: #5c6b7a;
+  --color-game-time-guesser: #c45c4a;
+  --color-game-semantle: #7b5ea7;
+  --color-game-farflung: #c45c4a;
+  --color-game-eraly: #8a5a32;
+  --color-game-fermi: #e85a3a;
+  --color-game-noillirk: #e85a9a;
+  --color-game-world-warp: #6b5ce0;
+  --color-game-travle: #2e7d4f;
+  --color-game-medrare: #c45c7a;
+  --color-game-blird: #c4a035;
+  --color-game-krillion-nyc: #e07a2a;
+  --color-game-songless: #111111;
+  --color-game-closest-to-the-pin: #2e7d4f;
+  --color-game-scorillion: #9e2a2b;
+  --color-game-deep-sleeper: #c4a035;
+  --color-game-glyph: #111111;
+  --color-game-globle: #c4452d;
+  --color-game-flagle: #2f6fad;
+  --color-game-paint-swirl: #c45c4a;
+  --color-game-cinenerdle: #6ebf8b;
 
-  --text-masthead: 56px;
-  --text-masthead--line-height: 60px;
-  --text-masthead--letter-spacing: -0.03em;
+  --text-masthead: 48px;
+  --text-masthead--line-height: 52px;
+  --text-masthead--letter-spacing: -0.02em;
   --text-masthead--font-weight: 700;
-  --text-masthead-mobile: 36px;
-  --text-masthead-mobile--line-height: 40px;
+  --text-masthead-mobile: 30px;
+  --text-masthead-mobile--line-height: 34px;
   --text-masthead-mobile--letter-spacing: -0.02em;
   --text-masthead-mobile--font-weight: 700;
-  --text-headline-xl: 44px;
-  --text-headline-xl--line-height: 48px;
+  --text-headline-xl: 40px;
+  --text-headline-xl--line-height: 44px;
   --text-headline-xl--letter-spacing: -0.02em;
   --text-headline-xl--font-weight: 600;
-  --text-headline-xl-mobile: 30px;
-  --text-headline-xl-mobile--line-height: 34px;
+  --text-headline-xl-mobile: 28px;
+  --text-headline-xl-mobile--line-height: 32px;
   --text-headline-xl-mobile--letter-spacing: -0.015em;
   --text-headline-xl-mobile--font-weight: 600;
   --text-headline-lg: 32px;
@@ -44,10 +69,11 @@
   --text-headline-lg-mobile--line-height: 30px;
   --text-headline-lg-mobile--letter-spacing: -0.01em;
   --text-headline-lg-mobile--font-weight: 600;
-  --text-headline-md: 22px;
+  --text-headline-md: 24px;
   --text-headline-md--line-height: 28px;
-  --text-headline-md--font-weight: 500;
-  --text-kicker: 11px;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-headline-md--font-weight: 600;
+  --text-kicker: 12px;
   --text-kicker--line-height: 14px;
   --text-kicker--letter-spacing: 0.12em;
   --text-kicker--font-weight: 700;
@@ -58,7 +84,7 @@
   --text-body-lg--line-height: 30px;
   --text-body-lg--font-weight: 400;
   --text-body-md: 15px;
-  --text-body-md--line-height: 24px;
+  --text-body-md--line-height: 22px;
   --text-body-md--font-weight: 400;
   --text-caption: 12px;
   --text-caption--line-height: 16px;
@@ -97,6 +123,7 @@
 
   --animate-fade-up: fade-up 0.55s ease-out both;
   --animate-soft-pulse: soft-pulse 2.4s ease-in-out infinite;
+  --animate-logo-marquee: logo-marquee 36s linear infinite;
 
   @keyframes fade-up {
     0% {
@@ -118,6 +145,15 @@
       opacity: 0.72;
     }
   }
+
+  @keyframes logo-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
 }
 
 html {
@@ -130,18 +166,20 @@ html.night {
   color-scheme: dark;
   --color-background: #111111;
   --color-surface: #111111;
-  --color-inset: #1a1916;
+  --color-inset: #1c1b19;
   --color-module: #22211e;
   --color-primary: #fbf9f5;
   --color-on-primary: #111111;
   --color-secondary: #c45c5c;
-  --color-muted: #b0aca4;
-  --color-border: #2c2a26;
-  --color-border-strong: #322f2b;
-  --color-error: #e07070;
+  --color-muted: #b8b4ac;
+  --color-border: #2e2c28;
+  --color-border-strong: #fbf9f5;
+  --color-error: #e06c6c;
   --color-trophy-gold: #d4b45a;
   --color-trophy-silver: #c0c0c0;
   --color-trophy-bronze: #c48a5a;
+  --color-game-songless: #fbf9f5;
+  --color-game-glyph: #fbf9f5;
 }
 
 *,
@@ -149,6 +187,11 @@ html.night {
 *::after {
   box-sizing: border-box;
   border-radius: 0;
+}
+
+.gsi-material-button,
+.gsi-material-button * {
+  border-radius: 4px;
 }
 
 .portrait {
@@ -186,6 +229,11 @@ html.night {
   transform-origin: center center;
 }
 
+.feed-snippet {
+  transform: scale(var(--feed-snippet-scale, 1));
+  transform-origin: center center;
+}
+
 .chart-pill {
   border-radius: 9999px;
 }
@@ -195,43 +243,196 @@ html.night {
   background: #fbf9f5;
 }
 
-html.night .semantle-logo {
+html.night .semantle-logo,
+html.night .songless-logo,
+html.night .glyph-logo {
   filter: brightness(0) invert(1);
 }
 
-html.night [data-story='ink'] .semantle-logo {
+.logo-marquee {
+  animation: var(--animate-logo-marquee);
+}
+
+.logo-marquee:hover,
+.logo-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-marquee {
+    animation: none;
+  }
+
+  .logo-marquee-viewport {
+    overflow-x: auto;
+  }
+}
+
+/* Story cards keep their own Day/Night grounds. App night mode must not swap the marks. */
+html [data-story='day'] .semantle-logo,
+html [data-story='day'] .songless-logo,
+html [data-story='day'] .glyph-logo,
+html.night [data-story='day'] .semantle-logo,
+html.night [data-story='day'] .songless-logo,
+html.night [data-story='day'] .glyph-logo {
   filter: none;
 }
 
-/* Story cards keep their own ground. Night mode must not swap Paper and Ink. */
-.story-paper {
+html [data-story='night'] .semantle-logo,
+html [data-story='night'] .songless-logo,
+html [data-story='night'] .glyph-logo,
+html.night [data-story='night'] .semantle-logo,
+html.night [data-story='night'] .songless-logo,
+html.night [data-story='night'] .glyph-logo {
+  filter: brightness(0) invert(1);
+}
+
+/* Story cards keep their own Day/Night grounds. App night mode must not swap them. */
+.story-day {
   background: #fbf9f5;
   color: #111111;
   border-color: #111111;
 }
 
-.story-paper .story-kicker {
+.story-day .story-kicker {
   color: #9e2a2b;
 }
 
-.story-ink {
+.story-night {
   background: #111111;
   color: #fbf9f5;
   border-color: #fbf9f5;
 }
 
-.story-ink .story-kicker {
+.story-night .story-kicker {
   color: #c45c5c;
 }
 
-.story-carmine {
-  background: #9e2a2b;
-  color: #fbf9f5;
-  border-color: #fbf9f5;
+.story-preview {
+  aspect-ratio: 9 / 16;
 }
 
-.story-carmine .story-kicker {
-  color: #fbf9f5;
+html.night .apple-mark {
+  filter: brightness(0) invert(1);
+}
+
+/* Official Google sign-in button. Colors and Roboto are Google branding, not theme tokens. */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: #fff;
+  background-image: none;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #1f1f1f;
+  cursor: pointer;
+  display: block;
+  font-family: 'Roboto', arial, sans-serif;
+  font-size: 14px;
+  height: 40px;
+  letter-spacing: 0.25px;
+  outline: none;
+  overflow: hidden;
+  padding: 0 12px;
+  position: relative;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.218s, border-color 0.218s, box-shadow 0.218s;
+  vertical-align: middle;
+  white-space: nowrap;
+  width: 100%;
+  max-width: 400px;
+  min-width: min-content;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.oauth-apple-button {
+  width: 100%;
+  max-width: 400px;
+}
+
+.gsi-material-button .gsi-material-button-icon {
+  height: 20px;
+  margin-right: 10px;
+  min-width: 20px;
+  width: 20px;
+}
+
+.gsi-material-button .gsi-material-button-icon svg {
+  display: block;
+}
+
+.gsi-material-button .gsi-material-button-content-wrapper {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  height: 100%;
+  justify-content: space-between;
+  position: relative;
+  width: 100%;
+}
+
+.gsi-material-button .gsi-material-button-contents {
+  flex-grow: 1;
+  font-family: 'Roboto', arial, sans-serif;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.gsi-material-button .gsi-material-button-state {
+  transition: opacity 0.218s;
+  bottom: 0;
+  left: 0;
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.gsi-material-button:disabled {
+  cursor: default;
+  background-color: #ffffff61;
+  border-color: #1f1f1f1f;
+}
+
+.gsi-material-button:disabled .gsi-material-button-contents,
+.gsi-material-button:disabled .gsi-material-button-icon {
+  opacity: 38%;
+}
+
+.gsi-material-button:not(:disabled):active .gsi-material-button-state,
+.gsi-material-button:not(:disabled):focus .gsi-material-button-state {
+  background-color: #303030;
+  opacity: 12%;
+}
+
+.gsi-material-button:not(:disabled):hover {
+  box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+}
+
+.gsi-material-button:not(:disabled):hover .gsi-material-button-state {
+  background-color: #303030;
+  opacity: 8%;
+}
+
+html.night .gsi-material-button {
+  background-color: #131314;
+  border-color: #8e918f;
+  color: #e3e3e3;
+}
+
+html.night .gsi-material-button:not(:disabled):active .gsi-material-button-state,
+html.night .gsi-material-button:not(:disabled):focus .gsi-material-button-state,
+html.night .gsi-material-button:not(:disabled):hover .gsi-material-button-state {
+  background-color: #e3e3e3;
 }
 
 html.capacitor-native,
@@ -337,7 +538,7 @@ html.capacitor-native #root {
   width: 1rem;
   height: 1rem;
   flex-shrink: 0;
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--color-border-strong);
   background-color: var(--color-background);
   display: inline-grid;
   place-content: center;
@@ -420,4 +621,12 @@ body {
   content: '';
   display: block;
   border-top: 1px solid var(--color-primary);
+}
+
+.toast-host {
+  font-family: var(--font-sans);
+  font-size: var(--text-body-md);
+  line-height: var(--text-body-md--line-height);
+  border-radius: 0;
+  box-shadow: none;
 }

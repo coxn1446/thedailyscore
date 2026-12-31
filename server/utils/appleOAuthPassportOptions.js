@@ -6,10 +6,13 @@
  * be the `*.run.app` hostname instead of qa.harborhands.co / harborhands.co.
  */
 
+const { clientUrlForRequest } = require('./developersHost');
+
 const APPLE_CALLBACK_PATH = '/api/auth/apple/callback';
 
 function getAppleCallbackURL(options = {}) {
-  const raw = options.defaultClientUrl == null ? process.env.DEFAULT_CLIENT_URL : options.defaultClientUrl;
+  const fallback = options.defaultClientUrl == null ? process.env.DEFAULT_CLIENT_URL : options.defaultClientUrl;
+  const raw = options.req ? clientUrlForRequest(options.req, fallback) : fallback;
   const base = String(raw == null ? 'http://localhost:3000' : raw)
     .trim()
     .replace(/\/$/, '');

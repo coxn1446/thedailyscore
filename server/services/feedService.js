@@ -66,31 +66,41 @@ const presentUser = (row) => ({
   portrait_url: row.portrait_url || null,
 });
 
-const presentPost = (row, extras = {}) => ({
-  score_id: Number(row.score_id),
-  puzzle_number: Number(row.puzzle_number),
-  snippet: row.snippet || '',
-  score: row.score == null ? null : Number(row.score),
-  guesses: row.guesses == null ? null : Number(row.guesses),
-  solved: row.solved !== false && row.solved !== 'f',
-  played_on: row.played_on,
-  image_url: row.image_url || null,
-  caption: row.caption ? String(row.caption) : '',
-  created_at: loggedAt(row.created_at),
-  like_count: Number(row.like_count) || 0,
-  liked: flagged(row.liked),
-  comment_count: Number(row.comment_count) || 0,
-  user: presentUser(row),
-  game: {
-    slug: row.slug,
-    name: row.game_name,
-    rank_basis: row.rank_basis,
-    guess_cap: row.guess_cap == null ? null : Number(row.guess_cap),
-  },
-  featured_trophies: Array.isArray(extras.featured_trophies) ? extras.featured_trophies : [],
-  earned_trophies: Array.isArray(extras.earned_trophies) ? extras.earned_trophies : [],
-  viewer_played: flagged(row.viewer_played),
-});
+const songlessPoints = (row) => {
+  if (!row || row.slug !== 'songless') return null;
+  return songless.tallyRow(row).points;
+};
+
+const presentPost = (row, extras = {}) => {
+  const points = songlessPoints(row);
+  return {
+    score_id: Number(row.score_id),
+    puzzle_number: Number(row.puzzle_number),
+    snippet: row.snippet || '',
+    score: points != null ? points : (row.score == null ? null : Number(row.score)),
+    guesses: row.guesses == null ? null : Number(row.guesses),
+    solved: row.solved !== false && row.solved !== 'f',
+    played_on: row.played_on,
+    image_url: row.image_url || null,
+    caption: row.caption ? String(row.caption) : '',
+    source: row.source || 'daily_score',
+    created_at: loggedAt(row.created_at),
+    like_count: Number(row.like_count) || 0,
+    liked: flagged(row.liked),
+    comment_count: Number(row.comment_count) || 0,
+    user: presentUser(row),
+    game: {
+      slug: row.slug,
+      name: row.game_name,
+      rank_basis: row.rank_basis,
+      guess_cap: row.guess_cap == null ? null : Number(row.guess_cap),
+    },
+    featured_trophies: Array.isArray(extras.featured_trophies) ? extras.featured_trophies : [],
+    earned_trophies: Array.isArray(extras.earned_trophies) ? extras.earned_trophies : [],
+    viewer_played: flagged(row.viewer_played),
+    ...(points != null ? { songless_total: true } : {}),
+  };
+};
 
 const presentComment = (row) => ({
   comment_id: Number(row.comment_id),
@@ -108,7 +118,12 @@ const requireScore = async (scoreId) => {
   return score;
 };
 
-const readScope = async (userId) => {
+const readScope = async (userId, requested) => {
+  if (requested === 'friends') {
+    if (!userId) httpError(401, 'Not authenticated');
+    return 'friends';
+  }
+  if (requested === 'global' || requested === 'everyone') return 'everyone';
   if (!userId) return 'everyone';
   const row = await one(feedQueries.findScope, [userId]);
   return row?.feed_scope === 'friends' ? 'friends' : 'everyone';
@@ -119,15 +134,17 @@ const presentDayAverage = (row, game) => ({
   guesses: row?.average_guesses == null ? null : Number(row.average_guesses),
   solved: true,
   game,
+  ...(game?.slug === 'songless' ? { songless_total: true } : {}),
 });
 
 const presentViewerScore = (row, extras = {}) => {
   if (!row) return null;
+  const points = songlessPoints(row);
   return {
     score_id: Number(row.score_id),
     puzzle_number: Number(row.puzzle_number),
     snippet: row.snippet || '',
-    score: row.score == null ? null : Number(row.score),
+    score: points != null ? points : (row.score == null ? null : Number(row.score)),
     guesses: row.guesses == null ? null : Number(row.guesses),
     solved: row.solved !== false && row.solved !== 'f',
     played_on: row.played_on,
@@ -139,6 +156,7 @@ const presentViewerScore = (row, extras = {}) => {
     },
     featured_trophies: Array.isArray(extras.featured_trophies) ? extras.featured_trophies : [],
     earned_trophies: Array.isArray(extras.earned_trophies) ? extras.earned_trophies : [],
+    ...(points != null ? { songless_total: true } : {}),
   };
 };
 
@@ -169,9 +187,9 @@ const decoratePosts = async (rows) => {
   });
 };
 
-const list = async (userId) => {
+const list = async (userId, queryParams = {}) => {
   requireDb();
-  const scope = await readScope(userId);
+  const scope = await readScope(userId, queryParams.scope);
   const listed = await query(scope === 'friends' ? feedQueries.listFriendsFeed : feedQueries.listFeed, [userId]);
   return { scope, played: await playedSlugs(userId), posts: await decoratePosts(listed.rows) };
 };
@@ -196,7 +214,17 @@ const get = async (userId, scoreId) => {
   };
   const post = presentPost(row, trophiesFor(row.score_id));
   const viewerScore = presentViewerScore(viewerRow, viewerRow ? trophiesFor(viewerRow.score_id) : {});
-  const average = await one(feedQueries.dayAverage, [scoreId]);
+  let average;
+  if (post.game?.slug === 'songless') {
+    const peers = await query(feedQueries.listSonglessPeers, [scoreId]);
+    const points = peers.rows.map((peer) => songless.tallyRow(peer).points);
+    const mean = points.length
+      ? Math.round((points.reduce((sum, value) => sum + value, 0) / points.length) * 100) / 100
+      : null;
+    average = { average_score: mean, average_guesses: null };
+  } else {
+    average = await one(feedQueries.dayAverage, [scoreId]);
+  }
   post.global_rank = post.game?.slug === 'songless'
     ? await songlessPodiumRank(scoreId)
     : await puzzlePlace(scoreId);

@@ -15,7 +15,9 @@ import { sendBeacon } from '../../helpers/beacon';
 import { guestFeedPosts, guestFiledPuzzle, updateGuestCaption } from '../../helpers/guestCache';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
+import { portraitInitial } from '../../helpers/portrait';
 import { SCORE_POSTED, formatResult, formatScoreShare } from '../../helpers/scoreHelpers';
+import { snippetFitScale } from '../../helpers/snippetFit';
 import { relativeTime } from '../../utils/relativeTime';
 import { copyText } from '../../utils/copyText';
 import { useKeyboardInputClearance } from '../../hooks/useKeyboardInputClearance';
@@ -34,7 +36,7 @@ import {
   unlikeScore,
   uploadPicture,
 } from '../../helpers/feedHelpers';
-import { fetchFriends } from '../../helpers/friendHelpers';
+import { fetchFriends, FRIENDS_EVENT } from '../../helpers/friendHelpers';
 import {
   filterFriends,
   insertMention,
@@ -43,6 +45,7 @@ import {
 } from '../../helpers/commentMentions';
 import CaptionField from './CaptionField';
 import FlagComment from './FlagComment';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const linkClass =
   'font-sans text-body-md text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary';
@@ -50,14 +53,14 @@ const linkClass =
 const nameOf = (user) => user?.display_name || user?.handle || 'Reader';
 
 export const Portrait = ({ user, className = 'h-8 w-8' }) => {
-  const initial = nameOf(user).trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(nameOf(user));
   if (user?.portrait_url) {
-    return <img src={user.portrait_url} alt="" className={`portrait ${className} border border-primary object-cover`} />;
+    return <img src={user.portrait_url} alt="" className={`portrait ${className} shrink-0 border border-primary object-cover`} />;
   }
   return (
     <span
       aria-hidden="true"
-      className={`portrait flex ${className} items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary`}
+      className={`portrait flex ${className} shrink-0 items-center justify-center border border-primary bg-background font-masthead text-body-md text-primary`}
     >
       {initial}
     </span>
@@ -87,7 +90,11 @@ const CommentBody = ({ body }) => (
 );
 
 const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost = null }) => {
-  const [comments, setComments] = useState(null);
+  const reader = useSelector(selectUser);
+  const cachedComments = visitRead(viewerId, 'comments', String(post.score_id));
+  const [comments, setComments] = useState(() => (
+    Array.isArray(cachedComments?.comments) ? cachedComments.comments : null
+  ));
   const [draft, setDraft] = useState('');
   const [picture, setPicture] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -125,9 +132,17 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
 
   useEffect(() => {
     let cancelled = false;
+    const cached = visitRead(viewerId, 'comments', String(post.score_id));
+    if (cached) setComments(Array.isArray(cached.comments) ? cached.comments : []);
     fetchComments(post.score_id)
       .then((data) => {
-        if (!cancelled) setComments(Array.isArray(data?.comments) ? data.comments : []);
+        const next = Array.isArray(data?.comments) ? data.comments : [];
+        visitWrite(viewerId, 'comments', String(post.score_id), { comments: next });
+        if (cancelled) return;
+        setComments((current) => {
+          const pendingRows = (current || []).filter((row) => Number(row.comment_id) < 0);
+          return pendingRows.length ? [...next, ...pendingRows] : next;
+        });
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'Could not load comments');
@@ -135,7 +150,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
     return () => {
       cancelled = true;
     };
-  }, [post.score_id]);
+  }, [post.score_id, viewerId]);
 
   useEffect(() => {
     if (!viewerId) return undefined;
@@ -223,31 +238,65 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
     inputRef.current?.focus();
   };
 
+  const rememberComments = (next) => {
+    visitWrite(viewerId, 'comments', String(post.score_id), {
+      comments: (next || []).filter((row) => Number(row.comment_id) > 0),
+    });
+    return next;
+  };
+
   const send = async (event) => {
     event.preventDefault();
-    if (pending) return;
+    const body = draft;
+    const file = picture;
+    const gif = gifUrl;
+    const preview = previewUrl;
+    if (!body.trim() && !file && !gif) return;
     sendingRef.current = true;
     keepComposerFocus();
-    setPending(true);
     setError('');
-    if (picture) setUploadProgress(0);
+    const tempId = -Date.now();
+    const localImage = file && typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(file)
+      : (gif || preview || null);
+    const local = {
+      comment_id: tempId,
+      body,
+      image_url: localImage,
+      like_count: 0,
+      liked: false,
+      user: reader || { user_id: viewerId },
+    };
+    setComments((current) => rememberComments([...(current || []), local]));
+    setDraft('');
+    setPicture(null);
+    setPreviewUrl('');
+    setGifUrl('');
+    onCount(1);
+    revealCommentRef.current = true;
+    if (file) setUploadProgress(0);
+    setPending(true);
     try {
-      let imageUrl = gifUrl || '';
-      if (picture) {
-        imageUrl = await uploadPicture(picture, setUploadProgress);
+      let imageUrl = gif || '';
+      if (file) {
+        imageUrl = await uploadPicture(file, setUploadProgress);
         if (!imageUrl) throw new Error('Could not upload picture');
       }
-      const saved = await postComment(post.score_id, draft, imageUrl);
-      revealCommentRef.current = true;
-      setComments((current) => [...(current || []), saved.comment]);
-      setDraft('');
-      setPicture(null);
-      setPreviewUrl('');
-      setGifUrl('');
-      onCount(1);
+      const saved = await postComment(post.score_id, body, imageUrl);
+      setComments((current) => rememberComments((current || []).map((row) => (
+        row.comment_id === tempId ? saved.comment : row
+      ))));
     } catch (err) {
+      setComments((current) => rememberComments((current || []).filter((row) => row.comment_id !== tempId)));
+      onCount(-1);
+      setDraft(body);
+      setPicture(file);
+      setGifUrl(gif);
       setError(err.message || 'Could not comment');
     } finally {
+      if (file && localImage && String(localImage).startsWith('blob:')) {
+        URL.revokeObjectURL(localImage);
+      }
       restoreFocus.current = true;
       setPending(false);
       setUploadProgress(null);
@@ -266,24 +315,25 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
       notifyLoginRequired('like');
       return;
     }
+    if (Number(comment.comment_id) < 0) return;
     const liked = !comment.liked;
     const previous = comment;
-    setComments((current) => (current || []).map((row) => (
+    setComments((current) => rememberComments((current || []).map((row) => (
       row.comment_id === comment.comment_id
         ? { ...row, liked, like_count: Math.max(0, (Number(row.like_count) || 0) + (liked ? 1 : -1)) }
         : row
-    )));
+    ))));
     try {
       const next = liked ? await likeComment(comment.comment_id) : await unlikeComment(comment.comment_id);
-      setComments((current) => (current || []).map((row) => (
+      setComments((current) => rememberComments((current || []).map((row) => (
         row.comment_id === comment.comment_id
           ? { ...row, liked: next.liked, like_count: next.like_count }
           : row
-      )));
+      ))));
     } catch (err) {
-      setComments((current) => (current || []).map((row) => (
+      setComments((current) => rememberComments((current || []).map((row) => (
         row.comment_id === comment.comment_id ? previous : row
-      )));
+      ))));
       toast.error(err.message || 'Could not like');
     }
   };
@@ -303,16 +353,18 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
   };
 
   const remove = async (commentId) => {
-    if (pending) return;
-    setPending(true);
+    const previous = comments || [];
+    const removed = previous.find((comment) => comment.comment_id === commentId);
+    setComments(rememberComments(previous.filter((comment) => comment.comment_id !== commentId)));
+    onCount(-1);
+    if (Number(commentId) < 0) return;
     try {
       await deleteComment(commentId);
-      setComments((current) => (current || []).filter((comment) => comment.comment_id !== commentId));
-      onCount(-1);
     } catch (err) {
+      setComments(rememberComments(previous));
+      onCount(1);
       toast.error(err.message || 'Could not delete comment');
-    } finally {
-      setPending(false);
+      if (!removed) return;
     }
   };
 
@@ -443,7 +495,6 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
         </button>
         <button
           type="submit"
-          disabled={pending}
           onPointerDown={keepKeyboardForPointerSelect}
           onMouseDown={keepKeyboardForPointerSelect}
           className={`${inkButtonClass} ml-auto`}
@@ -464,8 +515,12 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
 
   return (
     <>
-      <div className={pinned ? 'mt-space-sm' : 'mt-space-sm'}>
-        {error ? <p role="alert" className="font-sans text-body-md text-error">{error}</p> : null}
+      <div className="mt-space-lg">
+        <div className="flex items-baseline justify-between border-b-2 border-primary pb-space-xs">
+          <h2 className="font-masthead text-headline-md text-primary">Comments</h2>
+          <span className="font-mono text-caption tabular-nums text-muted">{(comments || []).length}</span>
+        </div>
+        {error ? <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p> : null}
         {(comments || []).map((comment) => {
           const mine = Number(comment.user?.user_id) === Number(viewerId);
           const liked = Boolean(comment.liked);
@@ -473,7 +528,7 @@ const CommentList = ({ post, viewerId, onCount, scrollRef = null, composerHost =
           const likeLabel = `${liked ? 'Liked' : 'Like'} ${likeCount}`;
           const profile = comment.user?.handle ? `/profile/${comment.user.handle}` : '';
           return (
-            <div key={comment.comment_id} className="flex gap-space-sm border-t border-border py-space-sm">
+            <div key={comment.comment_id} className="flex gap-space-sm border-b border-border py-space-sm">
               <Portrait user={comment.user} className="h-8 w-8 shrink-0" />
               <div className="min-w-0 flex-1">
                 {profile ? (
@@ -548,6 +603,90 @@ const scoreOf = (result) => {
   if (!result) return '—';
   const text = formatResult(result);
   return text || '—';
+};
+
+const LEFT_SNIPPET_SLUGS = new Set(['songless', 'time-guesser', 'closest-to-the-pin']);
+
+const GAME_TOP_RULE = {
+  'map-tap': 'border-t-game-map-tap',
+  krillion: 'border-t-game-krillion',
+  'size-it-up': 'border-t-game-size-it-up',
+  wordle: 'border-t-game-wordle',
+  redactle: 'border-t-game-redactle',
+  'time-guesser': 'border-t-game-time-guesser',
+  semantle: 'border-t-game-semantle',
+  farflung: 'border-t-game-farflung',
+  eraly: 'border-t-game-eraly',
+  fermi: 'border-t-game-fermi',
+  noillirk: 'border-t-game-noillirk',
+  'world-warp': 'border-t-game-world-warp',
+  travle: 'border-t-game-travle',
+  medrare: 'border-t-game-medrare',
+  blird: 'border-t-game-blird',
+  'krillion-nyc': 'border-t-game-krillion-nyc',
+  songless: 'border-t-game-songless',
+  'closest-to-the-pin': 'border-t-game-closest-to-the-pin',
+  scorillion: 'border-t-game-scorillion',
+  'deep-sleeper': 'border-t-game-deep-sleeper',
+  glyph: 'border-t-game-glyph',
+  globle: 'border-t-game-globle',
+  flagle: 'border-t-game-flagle',
+  'paint-swirl': 'border-t-game-paint-swirl',
+  cinenerdle: 'border-t-game-cinenerdle',
+};
+
+const gameTopRule = (slug) => GAME_TOP_RULE[slug] || 'border-t-primary';
+
+const FeedSnippet = ({ text, href, className, slug }) => {
+  const boxRef = useRef(null);
+  const textRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const node = textRef.current;
+    if (!box || !node) return undefined;
+
+    let cancelled = false;
+    const fit = () => {
+      if (cancelled) return;
+      node.style.setProperty('--feed-snippet-scale', '1');
+      const style = window.getComputedStyle(box);
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const scale = snippetFitScale(
+        box.clientWidth - padX,
+        box.clientHeight - padY,
+        node.offsetWidth,
+        node.offsetHeight
+      );
+      node.style.setProperty('--feed-snippet-scale', String(scale));
+    };
+
+    fit();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    observer?.observe(box);
+    document.fonts?.ready?.then(fit);
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
+  }, [text]);
+
+  const paste = (
+    <pre ref={textRef} className={`feed-snippet max-w-full whitespace-pre-wrap ${LEFT_SNIPPET_SLUGS.has(slug) ? 'text-left' : 'text-center'} font-mono text-body-md text-primary`}>
+      {text}
+    </pre>
+  );
+
+  return (
+    <div ref={boxRef} className={className}>
+      {href ? (
+        <Link to={href} className="max-w-full text-primary">
+          {paste}
+        </Link>
+      ) : paste}
+    </div>
+  );
 };
 
 const SealStrip = ({ trophies = [] }) => {
@@ -694,18 +833,11 @@ const CompareTable = ({ post, viewer, viewerScore, dayAverage, caption = null })
     <ul className="mt-space-md space-y-space-md">
       {rows.map((row) => (
         <li key={row.key} className="border-b border-border pb-space-md">
-          {row.key === 'author' ? (
-            <>
-              <div className="flex items-center gap-space-md">{who(row)}</div>
-              {caption}
-              <p className="mt-space-sm font-mono text-headline-md text-primary">{scoreOf(row.result)}</p>
-            </>
-          ) : (
-            <div className="flex items-center justify-between gap-space-md">
-              {who(row)}
-              <p className="shrink-0 font-mono text-body-md text-primary">{scoreOf(row.result)}</p>
-            </div>
-          )}
+          <div className="flex items-center justify-between gap-space-md">
+            {who(row)}
+            <p className="shrink-0 text-right font-mono text-headline-md text-primary">{scoreOf(row.result)}</p>
+          </div>
+          {row.key === 'author' ? caption : null}
           {row.result?.snippet ? (
             <pre className="mt-space-sm whitespace-pre-wrap font-mono text-caption text-primary">{row.result.snippet}</pre>
           ) : null}
@@ -805,15 +937,19 @@ export const ScoreCard = ({
     />
   );
   const person = post.local ? (
-    <span className="font-sans text-body-md text-primary">{nameOf(post.user)}</span>
+    <span className="block truncate text-center font-sans text-caption text-primary">{nameOf(post.user)}</span>
   ) : (
-    <Link to={`/post/${post.score_id}`} className={linkClass} onClick={(event) => event.stopPropagation()}>
+    <Link
+      to={`/post/${post.score_id}`}
+      className="block truncate text-center font-sans text-caption text-primary underline decoration-primary underline-offset-2 hover:text-secondary hover:decoration-secondary"
+      onClick={(event) => event.stopPropagation()}
+    >
       {nameOf(post.user)}
     </Link>
   );
 
   const face = post.local ? (
-    <Portrait user={post.user} className="h-8 w-8 shrink-0" />
+    <Portrait user={post.user} className={`${detail ? 'h-8 w-8' : 'h-12 w-12'} shrink-0`} />
   ) : (
     <Link
       to={`/post/${post.score_id}`}
@@ -821,10 +957,13 @@ export const ScoreCard = ({
       className="inline-flex shrink-0"
       onClick={(event) => event.stopPropagation()}
     >
-      <Portrait user={post.user} className="h-8 w-8 shrink-0" />
+      <Portrait user={post.user} className={`${detail ? 'h-8 w-8' : 'h-12 w-12'} shrink-0`} />
     </Link>
   );
   const feedName = slug === 'closest-to-the-pin' ? 'CTTP' : post.game?.name;
+  const boardHref = `/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today${
+    post.game?.slug === 'redactle' || post.game?.slug === 'semantle' ? '&hints=none' : ''
+  }${post.game?.slug === 'songless' ? '&category=all' : ''}`;
 
   const likeLabel = `${post.liked ? 'Liked' : 'Like'} ${post.like_count}`;
   const commentLabel = `Comment ${post.comment_count}`;
@@ -838,12 +977,102 @@ export const ScoreCard = ({
     />
   ) : null;
 
-  const body = (
+  const likeButton = (
+    <button
+      type="button"
+      aria-label={likeLabel}
+      data-track="Like"
+      data-track-score={post.score_id}
+      aria-pressed={post.liked}
+      onClick={toggleLike}
+      className={`inline-flex items-center justify-center gap-space-xs ${
+        detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+      } ${post.liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
+    >
+      <LikeMark filled={post.liked} className={detail ? undefined : 'h-6 w-6'} />
+      {post.like_count}
+    </button>
+  );
+  const commentControl = detail || post.local ? (
+    <span className={`inline-flex items-center justify-center gap-space-xs text-muted ${
+      detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+    }`}
+    >
+      <CommentMark className={detail ? undefined : 'h-6 w-6'} />
+      {post.comment_count}
+    </span>
+  ) : (
+    <Link
+      to={`/post/${post.score_id}`}
+      aria-label={commentLabel}
+      data-track="Comment"
+      data-track-score={post.score_id}
+      className={`inline-flex items-center justify-center gap-space-xs text-muted hover:text-primary ${
+        detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+      }`}
+    >
+      <CommentMark className={detail ? undefined : 'h-6 w-6'} />
+      {post.comment_count}
+    </Link>
+  );
+  const copyButton = post.local ? null : (
+    <button
+      type="button"
+      aria-label="Copy score"
+      data-track="Copy score"
+      data-track-game={post.game?.slug || post.slug || undefined}
+      data-track-score={post.score_id}
+      onClick={shareScore}
+      className={`inline-flex items-center justify-center gap-space-xs text-muted hover:text-primary ${
+        detail ? 'font-mono text-caption' : 'flex-1 py-space-sm font-mono text-body-md'
+      }`}
+    >
+      <CopyMark className={detail ? undefined : 'h-6 w-6'} />
+    </button>
+  );
+  const trophyMarks = featured.length ? (
+    <div className="flex flex-col items-end gap-space-sm">
+      <p className="font-sans text-kicker uppercase tracking-kicker text-muted">Achievements</p>
+      <div className="flex flex-wrap items-center justify-end gap-space-sm">
+        {featured.map((row) => (
+          <TrophyTip
+            key={`${row.trophy_id}:${row.game_id || 0}:${row.source_score_id || 0}`}
+            trophyId={row.trophy_id}
+            title={row.title}
+            description={row.description}
+            className="h-8 w-8"
+          />
+        ))}
+      </div>
+    </div>
+  ) : null;
+
+  const feedScore = (
+    <p className="font-mono text-headline-xl text-primary">{formatResult(post)}</p>
+  );
+  const snippetClass = 'feed-snippet-box flex min-h-32 min-w-0 items-center justify-center border border-border bg-inset p-space-xs';
+  const feedResult = (
+    <div className="mt-space-md">
+      {post.snippet ? (
+        <FeedSnippet
+          text={post.snippet}
+          href={post.local ? null : `/post/${post.score_id}`}
+          className={snippetClass}
+          slug={slug}
+        />
+      ) : null}
+      {trophyMarks ? (
+        <div className="mt-space-sm mb-space-md flex justify-end">
+          {trophyMarks}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const body = detail ? (
     <>
       <div className="flex items-start justify-between gap-space-md">
         <div className="flex items-center gap-space-md whitespace-nowrap">
-          {detail ? null : face}
-          {detail ? null : person}
           {when ? (
             <time dateTime={post.created_at} className="font-mono text-caption text-muted">
               {when}
@@ -852,9 +1081,7 @@ export const ScoreCard = ({
         </div>
         <div className="flex shrink-0 items-center gap-space-sm">
           <Link
-            to={`/board?game=${encodeURIComponent(post.game?.slug || '')}&period=today${
-              post.game?.slug === 'redactle' || post.game?.slug === 'semantle' ? '&hints=none' : ''
-            }${post.game?.slug === 'songless' ? '&category=all' : ''}`}
+            to={boardHref}
             onClick={(event) => event.stopPropagation()}
             className="inline-flex items-center gap-space-sm text-secondary underline decoration-secondary underline-offset-2 hover:text-primary"
           >
@@ -866,112 +1093,83 @@ export const ScoreCard = ({
           </Link>
         </div>
       </div>
-      {detail ? (
-        <div className="mt-space-md">
-          <CompareTable
-            post={post}
-            viewer={viewer}
-            viewerScore={viewerScore}
-            dayAverage={dayAverage}
-            caption={caption}
-          />
-        </div>
-      ) : post.local ? (
-        <>
-          {caption}
-          <div className="mt-space-md">
-            <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
-            {post.snippet ? (
-              <pre className="mt-space-md whitespace-pre-wrap font-mono text-caption text-primary">
-                {post.snippet}
-              </pre>
-            ) : null}
-          </div>
-        </>
-      ) : (
-        <>
-          {caption}
-          <Link to={`/post/${post.score_id}`} className="mt-space-md block text-primary">
-            <p className="font-mono text-headline-md text-primary">{formatResult(post)}</p>
-            {post.snippet ? (
-              <pre className="mt-space-md whitespace-pre-wrap font-mono text-caption text-primary">
-                {post.snippet}
-              </pre>
-            ) : null}
-          </Link>
-        </>
-      )}
-      <div className="mt-space-md flex items-center justify-between gap-space-md">
-        <div className="flex items-center gap-space-lg">
-          <button
-            type="button"
-            aria-label={likeLabel}
-            data-track="Like"
-            data-track-score={post.score_id}
-            aria-pressed={post.liked}
-            onClick={toggleLike}
-            className={`inline-flex items-center gap-space-xs font-mono text-caption ${post.liked ? 'text-secondary' : 'text-muted hover:text-primary'}`}
-          >
-            <LikeMark filled={post.liked} />
-            {post.like_count}
-          </button>
-          {detail || post.local ? (
-            <span className="inline-flex items-center gap-space-xs font-mono text-caption text-muted">
-              <CommentMark />
-              {post.comment_count}
-            </span>
-          ) : (
-            <Link to={`/post/${post.score_id}`} aria-label={commentLabel} data-track="Comment" data-track-score={post.score_id} className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary">
-              <CommentMark />
-              {post.comment_count}
-            </Link>
-          )}
-          {post.local ? null : (
-            <button
-              type="button"
-              aria-label="Copy score"
-              data-track="Copy score"
-              data-track-game={post.game?.slug || post.slug || undefined}
-              data-track-score={post.score_id}
-              onClick={shareScore}
-              className="inline-flex items-center gap-space-xs font-mono text-caption text-muted hover:text-primary"
-            >
-              <CopyMark />
-            </button>
-          )}
-        </div>
-        {detail ? null : featured.length ? (
-          <div className="flex shrink-0 items-center gap-space-sm">
-            {featured.map((row) => (
-              <TrophyTip
-                key={`${row.trophy_id}:${row.game_id || 0}:${row.source_score_id || 0}`}
-                trophyId={row.trophy_id}
-                title={row.title}
-                description={row.description}
-                gameSlug={row.game_slug}
-                className="h-8 w-8"
-              />
-            ))}
-          </div>
-        ) : null}
+      <div className="mt-space-md">
+        <CompareTable
+          post={post}
+          viewer={viewer}
+          viewerScore={viewerScore}
+          dayAverage={dayAverage}
+          caption={caption}
+        />
+      </div>
+      <div className="mt-space-md flex items-center gap-space-lg">
+        {likeButton}
+        {commentControl}
+        {copyButton}
       </div>
       {thread}
+    </>
+  ) : (
+    <>
+      <div className="grid grid-cols-3 items-start gap-space-sm">
+        <div className="flex min-w-0 flex-col items-center gap-space-xs">
+          <div className="flex h-12 w-full items-center justify-center">
+            {face}
+          </div>
+          <div className="min-w-0 w-full">
+            {person}
+          </div>
+        </div>
+        <Link
+          to={boardHref}
+          onClick={(event) => event.stopPropagation()}
+          className="flex min-w-0 flex-col items-center gap-space-xs text-primary"
+        >
+          <span className="flex h-12 w-full items-center justify-center">
+            <GameLogo slug={post.game?.slug} className="h-12 w-12" />
+          </span>
+          <span className="w-full truncate text-center font-sans text-caption text-primary">{feedName}</span>
+        </Link>
+        <div className="flex min-w-0 flex-col items-center gap-space-xs">
+          <div className="flex h-12 w-full items-center justify-center">
+            {post.local ? (
+              feedScore
+            ) : (
+              <Link to={`/post/${post.score_id}`} className="text-primary">
+                {feedScore}
+              </Link>
+            )}
+          </div>
+          {when ? (
+            <time dateTime={post.created_at} className="block w-full text-center font-mono text-caption text-muted">
+              {when}
+            </time>
+          ) : null}
+        </div>
+      </div>
+      {caption}
+      {feedResult}
+      <div className="flex w-full items-stretch">
+        {likeButton}
+        {commentControl}
+        {copyButton}
+      </div>
     </>
   );
 
   if (detail) {
     return (
-      <article className="flex min-h-0 flex-1 flex-col border-t border-border" onClick={openPost}>
+      <article className={`flex min-h-0 flex-1 flex-col border-t-2 ${gameTopRule(slug)}`} onClick={openPost}>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto py-space-md">
           {body}
         </div>
-        <div ref={setComposerHost} className="shrink-0" />
+        <div ref={setComposerHost} className="shrink-0 border-t-2 border-primary pt-space-sm" />
       </article>
     );
   }
 
   return (
-    <article className="border-t border-border py-space-md" onClick={openPost}>
+    <article className={`border-b border-border border-t-2 py-space-lg ${gameTopRule(slug)}`} onClick={openPost}>
       {body}
     </article>
   );
@@ -984,16 +1182,31 @@ const mergePosts = (serverPosts, includeLocal) => {
 
 const ScoreFeed = ({ feedScope = 'everyone' }) => {
   const user = useSelector(selectUser);
-  const [posts, setPosts] = useState(null);
-  const [error, setError] = useState('');
   const activeScope = feedScope === 'friends' ? 'friends' : 'everyone';
+  const [posts, setPosts] = useState(() => {
+    const cached = visitRead(user?.user_id, 'feed');
+    if (!cached) return null;
+    const cachedScope = cached.scope === 'friends' ? 'friends' : 'everyone';
+    const wanted = feedScope === 'friends' ? 'friends' : 'everyone';
+    if (cachedScope !== wanted) return null;
+    return mergePosts(Array.isArray(cached.posts) ? cached.posts : [], !user?.user_id);
+  });
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     const includeLocal = !user?.user_id;
+    const cached = visitRead(user?.user_id, 'feed');
+    const cachedScope = cached?.scope === 'friends' ? 'friends' : 'everyone';
+    if (cached && cachedScope === activeScope) {
+      setPosts(mergePosts(Array.isArray(cached.posts) ? cached.posts : [], includeLocal));
+    } else if (cached) {
+      setPosts(null);
+    }
     const load = () => {
-      fetchFeed()
+      fetchFeed({ scope: activeScope === 'friends' ? 'friends' : 'global' })
         .then((data) => {
+          visitWrite(user?.user_id, 'feed', '', data);
           if (!cancelled) {
             setPosts(mergePosts(Array.isArray(data?.posts) ? data.posts : [], includeLocal));
             setError('');
@@ -1001,21 +1214,33 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
         })
         .catch((err) => {
           if (!cancelled) {
-            setPosts(includeLocal ? guestFeedPosts() : []);
+            setPosts((current) => current || (includeLocal ? guestFeedPosts() : []));
             setError(err.message || 'Could not load the feed');
           }
         });
     };
     load();
     window.addEventListener(SCORE_POSTED, load);
+    window.addEventListener(FRIENDS_EVENT, load);
     return () => {
       cancelled = true;
       window.removeEventListener(SCORE_POSTED, load);
+      window.removeEventListener(FRIENDS_EVENT, load);
     };
   }, [activeScope, user?.user_id]);
 
   const replace = (next) => {
-    setPosts((current) => (current || []).map((post) => (post.score_id === next.score_id ? next : post)));
+    setPosts((current) => {
+      const updated = (current || []).map((post) => (post.score_id === next.score_id ? next : post));
+      const cached = visitRead(user?.user_id, 'feed');
+      if (cached) {
+        visitWrite(user?.user_id, 'feed', '', {
+          ...cached,
+          posts: (cached.posts || []).map((post) => (post.score_id === next.score_id ? next : post)),
+        });
+      }
+      return updated;
+    });
   };
 
   return (

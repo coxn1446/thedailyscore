@@ -6,15 +6,34 @@ import { SCORE_POSTED, fetchArchive } from '../../helpers/scoreHelpers';
 import { fetchMyGames } from '../../helpers/profileHelpers';
 import { buildScoreLines, chartDay, inChartSpan, orderSeries } from '../../helpers/scoreChart';
 import { selectUser } from '../../store/auth.reducer';
+import { visitRead, visitWrite } from '../../utils/visitCache';
 
 const SERIES = {
-  'map-tap': { stroke: 'stroke-primary', fill: 'fill-primary', dash: undefined },
-  krillion: { stroke: 'stroke-secondary', fill: 'fill-secondary', dash: undefined },
-  'size-it-up': { stroke: 'stroke-muted', fill: 'fill-muted', dash: undefined },
-  wordle: { stroke: 'stroke-primary', fill: 'fill-primary', dash: '7 4' },
-  redactle: { stroke: 'stroke-secondary', fill: 'fill-secondary', dash: '7 4' },
-  'time-guesser': { stroke: 'stroke-muted', fill: 'fill-muted', dash: '2 3' },
-  fermi: { stroke: 'stroke-secondary', fill: 'fill-secondary', dash: '2 3' },
+  'map-tap': { stroke: 'stroke-game-map-tap', fill: 'fill-game-map-tap' },
+  krillion: { stroke: 'stroke-game-krillion', fill: 'fill-game-krillion' },
+  'size-it-up': { stroke: 'stroke-game-size-it-up', fill: 'fill-game-size-it-up' },
+  wordle: { stroke: 'stroke-game-wordle', fill: 'fill-game-wordle' },
+  redactle: { stroke: 'stroke-game-redactle', fill: 'fill-game-redactle' },
+  'time-guesser': { stroke: 'stroke-game-time-guesser', fill: 'fill-game-time-guesser' },
+  semantle: { stroke: 'stroke-game-semantle', fill: 'fill-game-semantle' },
+  farflung: { stroke: 'stroke-game-farflung', fill: 'fill-game-farflung' },
+  eraly: { stroke: 'stroke-game-eraly', fill: 'fill-game-eraly' },
+  fermi: { stroke: 'stroke-game-fermi', fill: 'fill-game-fermi' },
+  noillirk: { stroke: 'stroke-game-noillirk', fill: 'fill-game-noillirk' },
+  'world-warp': { stroke: 'stroke-game-world-warp', fill: 'fill-game-world-warp' },
+  travle: { stroke: 'stroke-game-travle', fill: 'fill-game-travle' },
+  medrare: { stroke: 'stroke-game-medrare', fill: 'fill-game-medrare' },
+  blird: { stroke: 'stroke-game-blird', fill: 'fill-game-blird' },
+  'krillion-nyc': { stroke: 'stroke-game-krillion-nyc', fill: 'fill-game-krillion-nyc' },
+  songless: { stroke: 'stroke-game-songless', fill: 'fill-game-songless' },
+  'closest-to-the-pin': { stroke: 'stroke-game-closest-to-the-pin', fill: 'fill-game-closest-to-the-pin' },
+  scorillion: { stroke: 'stroke-game-scorillion', fill: 'fill-game-scorillion' },
+  'deep-sleeper': { stroke: 'stroke-game-deep-sleeper', fill: 'fill-game-deep-sleeper' },
+  glyph: { stroke: 'stroke-game-glyph', fill: 'fill-game-glyph' },
+  globle: { stroke: 'stroke-game-globle', fill: 'fill-game-globle' },
+  flagle: { stroke: 'stroke-game-flagle', fill: 'fill-game-flagle' },
+  'paint-swirl': { stroke: 'stroke-game-paint-swirl', fill: 'fill-game-paint-swirl' },
+  cinenerdle: { stroke: 'stroke-game-cinenerdle', fill: 'fill-game-cinenerdle' },
 };
 
 const styleOf = (slug) => SERIES[slug] || SERIES.krillion;
@@ -27,9 +46,11 @@ const PAD_BOTTOM = 28;
 
 const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   const user = useSelector(selectUser);
-  const [rows, setRows] = useState(null);
-  const [order, setOrder] = useState([]);
+  const cachedChart = visitRead(user?.user_id, 'chart');
+  const [rows, setRows] = useState(() => cachedChart?.scores || null);
+  const [order, setOrder] = useState(() => cachedChart?.order || []);
   const [hidden, setHidden] = useState(() => new Set());
+  const [hiddenKey, setHiddenKey] = useState('');
   const [focus, setFocus] = useState(null);
   const [active, setActive] = useState(null);
   const [tip, setTip] = useState(null);
@@ -50,11 +71,13 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
       }
       Promise.all([fetchArchive({ view: 'chart' }), fetchMyGames().catch(() => ({ games: [] }))])
         .then(([archive, games]) => {
-          if (cancelled) return;
           const enabled = new Set((games.games || []).filter((game) => game.enabled).map((game) => game.slug));
           const scores = (archive.scores || []).filter((row) => !enabled.size || enabled.has(row.game?.slug));
+          const nextOrder = (games.games || []).map((game) => game.slug);
+          visitWrite(user.user_id, 'chart', '', { scores, order: nextOrder });
+          if (cancelled) return;
           setRows(scores);
-          setOrder((games.games || []).map((game) => game.slug));
+          setOrder(nextOrder);
         })
         .catch(() => {
           if (!cancelled) {
@@ -112,7 +135,15 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   }, [active, chart]);
 
   if (!chart?.series.length) return null;
-  const visible = chart.series.filter((series) => !hidden.has(series.slug));
+  const seriesKey = chart.series.map((series) => series.slug).join('|');
+  if (seriesKey !== hiddenKey) {
+    setHiddenKey(seriesKey);
+    setHidden(new Set(chart.series.slice(1).map((series) => series.slug)));
+  }
+  const hiddenSlugs = seriesKey !== hiddenKey
+    ? new Set(chart.series.slice(1).map((series) => series.slug))
+    : hidden;
+  const visible = chart.series.filter((series) => !hiddenSlugs.has(series.slug));
 
   const plotWidth = WIDTH - PAD_X * 2;
   const plotHeight = HEIGHT - PAD_TOP - PAD_BOTTOM;
@@ -122,8 +153,8 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
   });
 
   return (
-    <section aria-label="Scores over time" className="mt-space-lg">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full border border-border bg-inset" role="img">
+    <section aria-label="Scores over time" className="mt-space-md border border-border bg-inset p-space-sm">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full" role="img">
         <line x1={PAD_X} y1={PAD_TOP + plotHeight} x2={WIDTH - PAD_X} y2={PAD_TOP + plotHeight} className="stroke-border" />
         {visible.map((series) => {
           const look = styleOf(series.slug);
@@ -144,7 +175,6 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
                   points={line}
                   fill="none"
                   strokeWidth="2"
-                  strokeDasharray={look.dash}
                   className={look.stroke}
                 />
               ) : null}
@@ -180,18 +210,19 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
           </g>
         ) : null}
       </svg>
-      <ul className="mt-space-sm flex gap-space-md overflow-x-auto">
+      <ul className="mt-space-sm flex flex-wrap gap-space-sm">
         {chart.series.map((series) => {
-          const shown = !hidden.has(series.slug);
+          const shown = !hiddenSlugs.has(series.slug);
           return (
-            <li key={series.slug} className="shrink-0">
+            <li key={series.slug}>
               <button
                 type="button"
+                aria-label={series.name}
                 aria-pressed={shown}
                 data-track={`Chart · ${series.name}`}
                 onClick={() => {
                   setHidden((current) => {
-                    const next = new Set(current);
+                    const next = new Set(hiddenSlugs);
                     if (next.has(series.slug)) next.delete(series.slug);
                     else next.add(series.slug);
                     return next;
@@ -200,12 +231,11 @@ const ScoreChart = ({ span = 'all', timeZone = 'UTC' }) => {
                 }}
                 onMouseEnter={() => setFocus(series.slug)}
                 onMouseLeave={() => setFocus(null)}
-                className={`chart-pill inline-flex items-center gap-space-xs whitespace-nowrap border px-space-sm py-space-xs font-sans text-caption ${
-                  shown ? 'border-primary bg-inset text-primary' : 'border-border bg-background text-muted'
+                className={`border p-space-xs ${
+                  shown ? 'border-primary bg-inset' : 'border-transparent hover:border-border hover:bg-surface'
                 } ${focus && focus !== series.slug ? 'opacity-20' : ''}`}
               >
-                <GameLogo slug={series.slug} className="h-4 w-4" />
-                {series.name}
+                <GameLogo slug={series.slug} className="h-8 w-8" />
               </button>
             </li>
           );

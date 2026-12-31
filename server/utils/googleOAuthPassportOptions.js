@@ -5,10 +5,23 @@
  * does not silently reuse the last session account (common in in-app browsers).
  */
 
+const { clientUrlForRequest } = require('./developersHost');
+
+const GOOGLE_CALLBACK_PATH = '/api/auth/google/callback';
+
 const GOOGLE_PASSPORT_AUTHENTICATE_DEFAULTS = Object.freeze({
   scope: ['profile', 'email'],
   prompt: 'select_account',
 });
+
+function getGoogleCallbackURL(options = {}) {
+  const fallback = options.defaultClientUrl == null ? process.env.DEFAULT_CLIENT_URL : options.defaultClientUrl;
+  const raw = options.req ? clientUrlForRequest(options.req, fallback) : fallback;
+  const base = String(raw == null ? 'http://localhost:3000' : raw)
+    .trim()
+    .replace(/\/$/, '');
+  return `${base || 'http://localhost:3000'}${GOOGLE_CALLBACK_PATH}`;
+}
 
 function buildGoogleAuthenticateOptions(overrides = {}) {
   return {
@@ -18,6 +31,8 @@ function buildGoogleAuthenticateOptions(overrides = {}) {
 }
 
 module.exports = {
+  GOOGLE_CALLBACK_PATH,
   GOOGLE_PASSPORT_AUTHENTICATE_DEFAULTS,
   buildGoogleAuthenticateOptions,
+  getGoogleCallbackURL,
 };

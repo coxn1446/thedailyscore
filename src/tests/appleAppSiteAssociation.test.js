@@ -26,6 +26,7 @@ describe('apple app site association', () => {
     ]);
     expect(detail.components).toEqual(expect.arrayContaining([
       { '/': '/api/*', exclude: true },
+      { '/': '/oauth/*', exclude: true },
       { '/': '/*' },
     ]));
   });

@@ -7,6 +7,14 @@ const { normalizeImageUrl } = require('../utils/imageUrl');
 
 const DB_REQUIRED = 'Database is unavailable. Start Postgres and apply server/db/schema.sql.';
 const PASTE_LIMIT = 8000;
+const DAILY_SCORE_SOURCE = 'daily_score';
+const SOURCE_PATTERN = /^[a-z0-9._:-]{1,253}$/;
+
+const readSource = (value) => {
+  if (typeof value !== 'string') return DAILY_SCORE_SOURCE;
+  const trimmed = value.trim().toLowerCase();
+  return SOURCE_PATTERN.test(trimmed) ? trimmed : DAILY_SCORE_SOURCE;
+};
 
 const httpError = (status, message) => {
   const err = new Error(message);
@@ -71,13 +79,17 @@ const readPaste = (paste) => {
 const recognizeParsed = async (client, userId, trimmed, parsed) => {
   requireDb();
   const game = await one(client, scoreQueries.findGameBySlug, [parsed.slug]);
-  if (!game) httpError(400, 'Unrecognized result');
+  if (!game || game.active === false || game.active === 'f') httpError(400, 'Unrecognized result');
   if (game.rank_basis === 'score') {
-    const score = Number(parsed.score);
-    const hundredths = Math.round(score * 100);
-    const wholeHundredths = Number.isFinite(score) && Math.abs(score * 100 - hundredths) < 1e-6;
-    if (!wholeHundredths || score < 0 || parsed.guesses != null || !parsed.solved) {
-      httpError(400, 'Unrecognized result');
+    if (parsed.slug === 'travle' && parsed.solved === false) {
+      if (parsed.score != null || parsed.guesses != null) httpError(400, 'Unrecognized result');
+    } else {
+      const score = Number(parsed.score);
+      const hundredths = Math.round(score * 100);
+      const wholeHundredths = Number.isFinite(score) && Math.abs(score * 100 - hundredths) < 1e-6;
+      if (!wholeHundredths || score < 0 || parsed.guesses != null || !parsed.solved) {
+        httpError(400, 'Unrecognized result');
+      }
     }
   } else if (game.rank_basis === 'guesses') {
     if (parsed.score != null) httpError(400, 'Unrecognized result');
@@ -255,6 +267,7 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
       parsed.hints ?? null,
       parsed.category || '',
       '[]',
+      readSource(options.source),
     ]);
     if (!row) httpError(409, "you've already uploaded this score");
     if (picture) {
@@ -290,6 +303,7 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
   posted.score_id = Number(saved.row.score_id);
   posted.image_url = picture;
   posted.caption = saved.row.caption || null;
+  posted.source = saved.row.source || readSource(options.source);
   posted.personal = personalRecord(
     { ...saved.row, played_on: playedOn, score: parsed.score, guesses: parsed.guesses, solved: parsed.solved },
     saved.history.filter((row) => Number(row.score_id) !== Number(saved.row.score_id)),
@@ -344,6 +358,11 @@ const confirmOne = async (userId, recognized, now, groupIds, timezone, picture, 
     }
   }
   if (options.notify !== false) {
+    try {
+      await require('./newsService').refreshGlobalTopNotice();
+    } catch (err) {
+      console.error('Top story notice failed:', err.message);
+    }
     try {
       const pushService = require('./pushService');
       await pushService.notifyScore({
@@ -449,6 +468,7 @@ const confirmSongless = async (userId, recognized, trimmed, now, groupIds, timez
         null,
         '',
         JSON.stringify(incoming),
+        readSource(options.source),
       ]);
       if (!row) {
         row = await one(client, scoreQueries.findSonglessScore, [userId, game.game_id, parsed.puzzle_number]);
@@ -500,6 +520,7 @@ const confirmSongless = async (userId, recognized, trimmed, now, groupIds, timez
   posted.score_id = Number(saved.row.score_id);
   posted.image_url = picture;
   posted.caption = saved.row.caption || null;
+  posted.source = saved.row.source || readSource(options.source);
   posted.updated = saved.updated;
   posted.snippet = saved.row.snippet;
   posted.score = primary.score;
@@ -573,6 +594,11 @@ const confirmSongless = async (userId, recognized, trimmed, now, groupIds, timez
     return true;
   });
   if (!saved.updated && options.notify !== false) {
+    try {
+      await require('./newsService').refreshGlobalTopNotice();
+    } catch (err) {
+      console.error('Top story notice failed:', err.message);
+    }
     try {
       const pushService = require('./pushService');
       await pushService.notifyScore({
@@ -1044,11 +1070,31 @@ const weightedAllTime = (rows, possible, direction, valueOf) => {
   const span = Math.max(1, Number(possible) || 1);
   const byUser = new Map();
   for (const row of rows) {
+    const day = isoDay(row.played_on);
+    const missedTravle = row.slug === 'travle' && (row.solved === false || row.solved === 'f');
+    if (missedTravle) {
+      const key = Number(row.user_id);
+      const current = byUser.get(key);
+      if (!current) {
+        const days = new Set();
+        if (day) days.add(day);
+        byUser.set(key, {
+          row,
+          sum: 0,
+          count: 0,
+          days,
+          best: null,
+          updated_at: row.updated_at,
+        });
+      } else if (day) {
+        current.days.add(day);
+      }
+      continue;
+    }
     const value = valueOf(row);
     if (value == null || Number.isNaN(Number(value))) continue;
     const numeric = Number(value);
     const key = Number(row.user_id);
-    const day = isoDay(row.played_on);
     const current = byUser.get(key);
     const keepBest = direction !== 'lower'
       || isSolvedGuess(row)
@@ -1079,7 +1125,7 @@ const weightedAllTime = (rows, possible, direction, valueOf) => {
       }
     }
   }
-  return [...byUser.values()].map((item) => {
+  return [...byUser.values()].filter((item) => item.count > 0).map((item) => {
     const average = item.sum / item.count;
     const filed = item.days.size || item.count;
     const ratio = Math.min(1, filed / span);
@@ -1136,15 +1182,15 @@ const withRanks = (players, direction, viewerId, basis) => {
       handle: player.handle,
       display_name: player.display_name,
       rank: ranks.get(`${Number(player.group_id)}:${Number(player.score_id)}`) ?? null,
-      score: basis === 'score' ? player.value : null,
+      score: basis === 'score'
+        ? ((player.solved === false || player.solved === 'f') && player.layout !== 'summary' ? null : player.value)
+        : null,
       guesses: basis !== 'guesses' || player.layout === 'summary' || player.guesses == null
         ? null
         : Number(player.guesses),
-      solved: basis !== 'guesses'
-        ? true
-        : player.layout === 'summary'
-          ? player.best != null
-          : player.solved !== false && player.solved !== 'f',
+      solved: player.layout === 'summary'
+        ? (basis !== 'guesses' ? (direction === 'lower' ? player.best != null : true) : player.best != null)
+        : player.solved !== false && player.solved !== 'f',
       layout: player.layout || 'score',
       played: player.played == null ? null : Number(player.played),
       solves: player.solves == null ? null : Number(player.solves),
@@ -1196,9 +1242,18 @@ const buildStandings = (rows, viewerId, range) => {
     const basis = sample.rank_basis;
     const today = list.filter(isToday);
     const week = list.filter(inWeek);
+    const missedTravle = (row) => (
+      row.slug === 'travle' && (row.solved === false || row.solved === 'f')
+    );
     const scoreRows = (source) => source
-      .filter((row) => row.score != null && !Number.isNaN(Number(row.score)))
-      .map((row) => ({ ...row, value: Number(row.score) }));
+      .filter((row) => (
+        (row.score != null && !Number.isNaN(Number(row.score)))
+        || missedTravle(row)
+      ))
+      .map((row) => ({
+        ...row,
+        value: missedTravle(row) ? GIVE_UP_RANK : Number(row.score),
+      }));
     let registerDaily;
     let registerWeek;
     let registerAll;
@@ -1221,7 +1276,7 @@ const buildStandings = (rows, viewerId, range) => {
       scoreWeek = week.map((row) => ({ ...row, value: filingValue(row) }));
       scoreAll = list.map((row) => ({ ...row, value: filingValue(row) }));
     } else {
-      registerDaily = bestByUser(today, direction, pointValue);
+      registerDaily = bestByUser(today, direction, entryValue);
       registerWeek = scoreRows(week);
       registerAll = scoreRows(list);
       summaryWeek = direction === 'lower'
@@ -1276,7 +1331,9 @@ const buildStandings = (rows, viewerId, range) => {
       dailyScore: basis === 'guesses'
         ? (mineDaily?.guesses ?? null)
         : (mineDaily?.score ?? null),
-      dailySolved: basis === 'guesses' && mineDaily ? mineDaily.solved !== false : null,
+      dailySolved: mineDaily && (basis === 'guesses' || sample.slug === 'travle')
+        ? mineDaily.solved !== false
+        : null,
       weeklyRank: mineWeek?.rank ?? null,
       weeklyScore: basis === 'guesses' ? (mineWeek?.best ?? null) : (mineWeek?.score ?? null),
       weeklyAverage: mineWeek?.average ?? null,
@@ -1474,6 +1531,9 @@ const entryValue = (row) => {
     if (row.solved === false || row.solved === 'f') return missGuesses(row);
     return null;
   }
+  if ((row.solved === false || row.solved === 'f') && (row.slug === 'travle' || row.score == null)) {
+    return GIVE_UP_RANK;
+  }
   if (row.score == null) return null;
   return Number(row.score);
 };
@@ -1613,6 +1673,124 @@ const todayScores = async (userId, timezone = 'UTC') => {
       snippet: row.snippet || '',
     })),
   };
+};
+
+const numberOrNull = (value) => {
+  if (value == null || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
+const solvedFlag = (value) => value !== false && value !== 'f';
+
+const songlessValues = (row) => {
+  const genres = Array.isArray(row?.genres) ? row.genres : [];
+  return genres.map((genre) => Number(genre?.score)).filter((value) => Number.isFinite(value));
+};
+
+const todayUsualValue = (row) => {
+  if (row.rank_basis === 'guesses') {
+    if (!solvedFlag(row.solved) || row.guesses == null || Number.isNaN(Number(row.guesses))) {
+      const cap = row.guess_cap == null ? null : Number(row.guess_cap);
+      return cap == null ? null : cap + 1;
+    }
+    return Number(row.guesses);
+  }
+  if (row.slug === 'songless') {
+    const values = songlessValues(row);
+    if (values.length) return values.reduce((sum, value) => sum + value, 0) / values.length;
+  }
+  return numberOrNull(row.score);
+};
+
+const usualOf = (row) => (
+  row.rank_basis === 'guesses' ? numberOrNull(row.usual_guesses) : numberOrNull(row.usual_score)
+);
+
+const bestOf = (row) => (
+  row.rank_basis === 'guesses' ? numberOrNull(row.best_guesses) : numberOrNull(row.best_score)
+);
+
+const lowerBetter = (row) => row.rank_basis === 'guesses' || row.sort_direction === 'lower';
+
+const beatsUsual = (today, usual, lower) => (lower ? today < usual : today > usual);
+
+const barOf = (today, usual) => {
+  if (today == null || usual == null) return 0;
+  const span = Math.abs(usual) || 1;
+  return Math.min(1, Math.abs(today - usual) / span);
+};
+
+const presentUsualRow = (row) => {
+  const usual = usualOf(row);
+  const today = todayUsualValue(row);
+  const prior = Number(row.prior_played) || 0;
+  const solved = solvedFlag(row.solved);
+  const first = prior < 1 || usual == null;
+  const lower = lowerBetter(row);
+  let outcome = 'first';
+  let personalBest = false;
+  let bar = 0;
+  let delta = null;
+  if (!first && (today != null || (!solved && (row.rank_basis === 'guesses' || row.slug === 'travle')))) {
+    delta = today == null ? null : round1(Math.abs(today - usual));
+    if (!solved && (row.rank_basis === 'guesses' || row.slug === 'travle')) {
+      outcome = 'worse';
+      bar = 1;
+    } else if (today === usual) {
+      outcome = 'even';
+    } else if (beatsUsual(today, usual, lower)) {
+      outcome = 'better';
+      bar = barOf(today, usual);
+    } else {
+      outcome = 'worse';
+      bar = barOf(today, usual);
+    }
+    const best = bestOf(row);
+    personalBest = solved && best != null && today != null && beatsUsual(today, best, lower);
+  }
+  const displayScore = row.slug === 'songless' ? todayUsualValue(row) : numberOrNull(row.score);
+  return {
+    slug: row.slug,
+    name: row.name,
+    rank_basis: row.rank_basis,
+    guess_cap: row.guess_cap == null ? null : Number(row.guess_cap),
+    sort_direction: row.sort_direction === 'lower' ? 'lower' : 'higher',
+    score: displayScore,
+    guesses: row.guesses == null ? null : Number(row.guesses),
+    solved,
+    usual,
+    today_value: today,
+    best: bestOf(row),
+    prior_played: prior,
+    outcome,
+    personal_best: personalBest,
+    bar,
+    delta,
+  };
+};
+
+const round1 = (value) => Math.round(Number(value) * 10) / 10;
+
+const usualToday = async (userId, timezone = 'UTC') => {
+  requireDb();
+  const listed = await query(scoreQueries.listUsualToday, [userId]);
+  let games = listed.rows.map(presentUsualRow);
+  try {
+    const enabled = await require('./profileService').enabledSlugSet(userId);
+    if (enabled) games = games.filter((game) => enabled.has(game.slug));
+    const { slugOrder, sortWith } = require('./gameOrder');
+    games = sortWith(games, await slugOrder(userId), (game) => game.slug);
+  } catch (err) {
+    console.error('Game filter failed:', err.message);
+  }
+  const rawToday = listed.rows[0]?.today;
+  const on = rawToday instanceof Date && !Number.isNaN(rawToday.getTime())
+    ? rawToday.toISOString().slice(0, 10)
+    : (typeof rawToday === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawToday)
+      ? rawToday.slice(0, 10)
+      : localIso(timezone));
+  return { on, games };
 };
 
 const standingsForGroups = async (viewerId, groupIds, range) => {
@@ -1786,6 +1964,11 @@ const todayLine = (row) => {
     const mark = numberLine(row.daily_score);
     if (!mark) return '';
     return cap ? `${mark}/${cap}` : mark;
+  }
+  if (row.slug === 'travle') {
+    if (row.daily_solved === false) return 'X';
+    const mark = numberLine(row.daily_score);
+    return mark !== '' ? `+${mark}` : '';
   }
   if (row.slug === 'fermi') return fermiLine(row.daily_score);
   if (row.slug === 'noillirk') {
@@ -1968,6 +2151,7 @@ module.exports = {
   gazette,
   loggedToday,
   todayScores,
+  usualToday,
   wordleWeekValues,
   standingsForGroups,
   personalBests,

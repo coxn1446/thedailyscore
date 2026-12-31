@@ -91,9 +91,30 @@ const trace = (step, detail) => {
   console.log('[push]', step, detail);
 };
 
+const KIND_FLAG = {
+  like: 'alert_likes',
+  comment: 'alert_comments',
+  comment_like: 'alert_likes',
+  mention: 'alert_mentions',
+  friend: 'alert_friends',
+  reminder: 'remind_daily',
+  crown: 'alert_crown',
+  top_story: 'alert_top_story',
+};
+
+const filterByPref = async (userIds, type) => {
+  const flag = KIND_FLAG[type];
+  if (!flag || !userIds.length) return userIds;
+  const listed = await query(pushQueries.listAlertPrefs, [userIds]);
+  return listed.rows
+    .filter((row) => isFlag(row.notifications) && isFlag(row[flag]))
+    .map((row) => Number(row.user_id));
+};
+
 const sendTo = async (userIds, message) => {
   const type = message?.data?.type || 'push';
-  const ids = [...new Set(userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+  const requested = [...new Set(userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+  const ids = await filterByPref(requested, type);
   if (!ids.length) {
     trace('stop', { type, reason: 'no recipients' });
     return { sent: 0, users: 0 };
@@ -350,6 +371,15 @@ const notifyMention = async ({ userId, scoreId, actor, gameName, puzzleNumber })
   );
 };
 
+const notifyTopStory = async ({ userIds, headline }) => sendTo(
+  userIds || [],
+  {
+    title: 'The Daily Score',
+    body: headline || 'A new Top Story is up.',
+    data: { type: 'top_story', path: '/' },
+  }
+);
+
 const notifyFriendRequest = async ({ addresseeId, actor }) => sendTo(
   [addresseeId],
   {
@@ -373,6 +403,7 @@ const ADMIN_COPY = {
   feature_request: 'requested a feature.',
   bug_report: 'reported a bug.',
   comment_flag: 'flagged a comment.',
+  developer_support: 'asked for developer help.',
 };
 
 const notifyAdminRequest = async ({ adminIds, actor, kind }) => {
@@ -382,6 +413,24 @@ const notifyAdminRequest = async ({ adminIds, actor, kind }) => {
     title: 'The Daily Score',
     body: `${labelOf(actor)} ${line}`,
     data: { type: kind, path: '/admin' },
+  });
+};
+
+const REPLY_COPY = {
+  game_request_reply: 'replied to your game request.',
+  feature_request_reply: 'replied to your feature request.',
+  bug_report_reply: 'replied to your bug report.',
+  developer_support_reply: 'replied to your developer support request.',
+};
+
+const notifyRequestReply = async ({ userId, actor, kind, body }) => {
+  const line = REPLY_COPY[kind];
+  if (!line || !userId) return { sent: 0 };
+  const note = typeof body === 'string' ? body.trim() : '';
+  return sendTo([userId], {
+    title: 'The Daily Score',
+    body: note ? `${labelOf(actor)} ${line} ${note}` : `${labelOf(actor)} ${line}`,
+    data: { type: kind, path: '/notifications' },
   });
 };
 
@@ -397,8 +446,10 @@ module.exports = {
   notifyCommentLike,
   notifyComment,
   notifyMention,
+  notifyTopStory,
   notifyFriendRequest,
   notifyFriendAccept,
   notifyAdminRequest,
+  notifyRequestReply,
   sendReminders,
 };

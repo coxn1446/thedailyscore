@@ -83,20 +83,23 @@ describe('BoardOverview', () => {
     });
   });
 
-  test('shows the game table with top portrait and ranks', async () => {
+  test('shows the game table with global and friends ranks', async () => {
     const onPeriod = jest.fn();
     const user = userEvent.setup();
     renderOverview('today', onPeriod);
     const table = await screen.findByTestId('board-overview-table');
-    expect(within(table).getByRole('columnheader', { name: 'Leader' })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: 'Leader' })).not.toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Global' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Friends' })).toBeInTheDocument();
     expect(within(table).getByText('Words')).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: 'Ace' })).toHaveAttribute('href', '/post/10');
+    expect(within(table).queryByRole('link', { name: 'Ace' })).not.toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'Wordle' })).toHaveAttribute(
       'href',
       '/board?game=wordle&period=today'
     );
     expect(within(table).getByText('3rd/12')).toBeInTheDocument();
     expect(within(table).getByText('1st/2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveClass('bg-primary');
 
     await user.click(screen.getByRole('button', { name: 'Week' }));
     expect(onPeriod).toHaveBeenCalledWith('week');
@@ -118,5 +121,27 @@ describe('BoardOverview', () => {
     renderOverview('today');
     expect(await screen.findByText('No games on.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Wordle' })).not.toBeInTheDocument();
+  });
+
+  test('paints the last overview before the next visit finishes loading', async () => {
+    const first = renderOverview('today');
+    expect(await screen.findByTestId('board-overview-table')).toBeInTheDocument();
+    first.unmount();
+
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        await gate;
+        return { ok: true, status: 200, json: async () => glancePayload };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    renderOverview('today');
+    expect(screen.getByTestId('board-overview-table')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Wordle' })).toBeInTheDocument();
+    release();
   });
 });

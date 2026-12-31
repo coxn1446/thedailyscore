@@ -1,4 +1,4 @@
-import { buildScoreLines, inChartSpan } from '../helpers/scoreChart';
+import { buildScoreLines, inChartSpan, orderSeries } from '../helpers/scoreChart';
 
 const score = (overrides) => ({
   score_id: 1,
@@ -55,5 +55,21 @@ describe('score chart', () => {
     expect(inChartSpan('2026-12-01', 'month', zone, now)).toBe(true);
     expect(inChartSpan('2026-11-30', 'month', zone, now)).toBe(false);
     expect(inChartSpan('2026-01-01', 'all', zone, now)).toBe(true);
+  });
+
+  test('orders series by the reader game list', () => {
+    const chart = buildScoreLines([
+      score({ score_id: 1, score: 100 }),
+      score({
+        score_id: 2,
+        score: null,
+        guesses: 3,
+        game: { slug: 'wordle', name: 'Wordle', rank_basis: 'guesses', guess_cap: 6 },
+      }),
+    ]);
+    expect(orderSeries(chart.series, ['wordle', 'krillion']).map((series) => series.slug)).toEqual([
+      'wordle',
+      'krillion',
+    ]);
   });
 });

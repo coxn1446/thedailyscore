@@ -4,6 +4,11 @@ jest.mock('../../server/services/adminService', () => ({
   unseenCount: jest.fn(),
   markSeen: jest.fn(),
   setHidden: jest.fn(),
+  replyTo: jest.fn(),
+}));
+
+jest.mock('../../server/services/developerSupportService', () => ({
+  addMessage: jest.fn(),
 }));
 
 const adminService = require('../../server/services/adminService');
@@ -101,5 +106,16 @@ describe('admin routes', () => {
     });
     expect(hidden.body).toEqual({ hidden: true });
     expect(adminService.setHidden).toHaveBeenCalledWith('game', '3', true);
+  });
+
+  test('replies to a bug report for an admin', async () => {
+    adminService.replyTo.mockResolvedValue({ reply: 'Size It Up is fixed.', replied_at: '2026-12-24T18:00:00.000Z' });
+    const replied = await invoke('POST', '/bugs/9/reply', {
+      authenticated: true,
+      user: { user_id: 1, is_admin: true },
+      body: { body: 'Size It Up is fixed.' },
+    });
+    expect(replied.body).toEqual({ reply: 'Size It Up is fixed.', replied_at: '2026-12-24T18:00:00.000Z' });
+    expect(adminService.replyTo).toHaveBeenCalledWith('bug', '9', 1, { body: 'Size It Up is fixed.' });
   });
 });

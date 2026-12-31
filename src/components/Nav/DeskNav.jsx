@@ -5,6 +5,7 @@ import { BoardMark, HomeMark, AdminMark, AlertMark } from '../Brand/Marks';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { fetchUnreadNotifications, NOTIFICATIONS_EVENT } from '../../helpers/notificationHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { ADMIN_EVENT, fetchUnseenRequests } from '../../helpers/adminHelpers';
 
 export const HOME_TOP_EVENT = 'ds:home-top';
@@ -30,19 +31,20 @@ const guardSignedIn = (event, signedIn) => {
 export const DESK_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/board', label: 'Board', end: false },
+  { to: '/feed', label: 'Feed', end: false },
   { to: '/notifications', label: 'Notifications', end: false },
   { to: '/profile', label: 'Profile', end: false },
 ];
 
 const MOBILE_LINKS = [
-  { ...DESK_LINKS[0], Icon: HomeMark },
-  { ...DESK_LINKS[1], Icon: BoardMark },
-  { ...DESK_LINKS[2], Icon: AlertMark },
-  { ...DESK_LINKS[3], Icon: null },
+  { to: '/', label: 'Home', end: true, Icon: HomeMark },
+  { to: '/board', label: 'Board', end: false, Icon: BoardMark },
+  { to: '/notifications', label: 'Notifications', end: false, Icon: AlertMark },
+  { to: '/profile', label: 'Profile', end: false, Icon: null },
 ];
 
 const NavPortrait = ({ user }) => {
-  const initial = (user?.display_name || user?.handle || 'Guest').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(user?.display_name || user?.handle || 'Guest');
   if (user?.portrait_url) {
     return <img src={user.portrait_url} alt="" className="portrait h-6 w-6 border border-primary object-cover" />;
   }

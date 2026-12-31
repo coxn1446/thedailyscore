@@ -43,8 +43,8 @@ const LegalPage = ({ title, children }) => {
       <BackBar sticky fallback={fallback} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-margin pb-safe-bottom">
         <div className="py-space-lg">
-          <h1 className="font-masthead text-headline-lg text-primary text-balance">{title}</h1>
-          <p className="mt-space-sm font-sans text-caption text-muted">Effective {POLICY_EFFECTIVE}</p>
+          <p className="font-sans text-kicker uppercase tracking-kicker text-secondary">Effective {POLICY_EFFECTIVE}</p>
+          <h1 className="mt-space-sm font-masthead text-headline-lg-mobile text-primary text-balance md:text-headline-lg">{title}</h1>
           <div className="mt-space-lg space-y-space-lg font-sans text-body-md text-primary">{children}</div>
           <p className="mt-space-lg font-sans text-body-md text-primary">
             {PAGES.filter((page) => page.title !== title).map((page, index) => (
@@ -112,6 +112,14 @@ export const TermsOfService = () => (
       <p>
         You can delete one score from your archive, export your scores as a CSV from Settings, or delete the account
         as described in <Link to="/account-deletion" className={linkClass}>Account Deletion</Link>.
+      </p>
+    </Section>
+    <Section title="Partner games">
+      <p>
+        You can connect a partner game and sign in there with The Daily Score. After you
+        allow it, that game can read your handle, display name, and portrait, and it can post that game’s paste to
+        your Daily Score account. The partner does not receive your email, friends, or other games. You can
+        disconnect the game in Settings. Disconnecting stops that game from reading your profile or posting scores.
       </p>
     </Section>
     <Section title="Games you paste from">
@@ -238,10 +246,14 @@ export const Privacy = () => (
           Scores: the raw paste, the parsed score or guess count, the puzzle number and date, and duration or hints
           when the share includes them.
         </li>
-        <li>The catalog games you turn on or off, and night mode and notification preferences.</li>
+        <li>The catalog games you turn on or off, night mode, and notification choices, including which kinds of notices you leave on.</li>
         <li>Friend requests, acceptances, declines, and removals.</li>
         <li>Comments and captions you write, and pictures attached to a comment.</li>
-        <li>Likes on a score or a comment.</li>
+        <li>Likes on a score, a comment, or a news story, and comments on a news story.</li>
+        <li>
+          A partner-game grant: the partner name, the scopes you allowed, and hashed authorization codes and tokens.
+          A paste the partner submits is stored like a Home paste.
+        </li>
         <li>
           A flag on a comment: the comment, the reason you chose, any note you add, and that you filed
           the flag.
@@ -267,7 +279,9 @@ export const Privacy = () => (
         <li>
           A first-party measurement of how the site and the iOS app are used. We store a random client id on the
           device, not in a cookie, and your account number after you sign in. We store a session id, the screen
-          route, and the game slug when a screen or an action is about one game.
+          route, and the game slug when a screen or an action is about one game. From the IP address of the request
+          we store an approximate country and city on that measurement session. We do not keep the IP address on
+          those rows.
         </li>
         <li>
           How you arrived, when the browser or the app can tell: a direct open, the referring site’s host, a campaign
@@ -306,7 +320,7 @@ export const Privacy = () => (
         <li>Show your name, handle, portrait, scores, captions, and comments to other readers.</li>
         <li>Review a flag, remove content that breaks the Terms, and suspend an account that does.</li>
         <li>Tell you when someone likes your comment, and tell an administrator when a comment is flagged.</li>
-        <li>Send a friend request, a friend acceptance, a rank-1 notice, or the 8pm reminder when those notices are on.</li>
+        <li>Send a friend request, a friend acceptance, a rank-1 notice, a Top Story notice, or the 8pm reminder when those notices are on.</li>
         <li>Remember the games you play, your night mode, and your notification choices.</li>
         <li>Respond to support mail and to game requests.</li>
         <li>Detect abuse, keep the service reliable, and comply with law.</li>
@@ -336,6 +350,11 @@ export const Privacy = () => (
       <p>
         We may disclose information if the law requires it, or if we need to protect the rights, safety, and security
         of readers and the service.
+      </p>
+      <p>
+        If you connect a partner game, that partner receives your handle, display name, and portrait. A paste the
+        partner submits is stored like a Home paste. We keep the grant records until you disconnect that game or
+        delete the account.
       </p>
     </Section>
     <Section title="Cookies">
@@ -368,6 +387,7 @@ export const Privacy = () => (
         <li>Choose which catalog games appear.</li>
         <li>Export your scores as a CSV from Settings before you delete anything.</li>
         <li>Delete one score from the archive, or delete the account.</li>
+        <li>Disconnect a connected partner game in Settings.</li>
         <li>
           Email <MailLink subject="Privacy request" /> to ask for a copy, a correction, or deletion if you cannot do
           it in the app.
@@ -440,6 +460,7 @@ export const AccountDeletion = () => (
         <li>Device tokens used for notifications.</li>
         <li>Game requests you filed.</li>
         <li>Your session.</li>
+        <li>Partner-game grants and the hashed tokens for those grants.</li>
         <li>Measurement rows that carry your account number: the client id linked to that account, its sessions, and its events.</li>
       </ul>
       <p>

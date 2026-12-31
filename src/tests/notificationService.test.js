@@ -5,6 +5,7 @@ jest.mock('../../server/db', () => ({
 
 jest.mock('../../server/services/pushService', () => ({
   notifyAdminRequest: jest.fn().mockResolvedValue({ sent: 0 }),
+  notifyRequestReply: jest.fn().mockResolvedValue({ sent: 0 }),
 }));
 
 const { isDbHealthy, query } = require('../../server/db');
@@ -20,7 +21,12 @@ describe('notification service', () => {
   });
 
   test('stores a like for the author and skips a self notice', async () => {
-    query.mockResolvedValue({ rows: [{ notification_id: 3 }] });
+    query.mockImplementation(async (sql) => {
+      if (sql === notificationQueries.findPrefs) {
+        return { rows: [{ notifications: true, alert_likes: true }] };
+      }
+      return { rows: [{ notification_id: 3 }] };
+    });
     const saved = await notificationService.record({
       userId: 4,
       actorId: 8,
@@ -28,7 +34,7 @@ describe('notification service', () => {
       scoreId: 9,
     });
     expect(saved.notification_id).toBe(3);
-    expect(query).toHaveBeenCalledWith(notificationQueries.insertNotification, [4, 8, 'like', 9, null, null]);
+    expect(query).toHaveBeenCalledWith(notificationQueries.insertNotification, [4, 8, 'like', 9, null, null, null]);
     await expect(notificationService.record({ userId: 4, actorId: 4, kind: 'like', scoreId: 9 })).resolves.toBeNull();
   });
 
@@ -155,6 +161,7 @@ describe('notification service', () => {
     query
       .mockResolvedValueOnce({ rows: [{ user_id: 4, handle: 'ada', display_name: 'Ada' }] })
       .mockResolvedValueOnce({ rows: [{ user_id: 4 }, { user_id: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ notifications: true }] })
       .mockResolvedValueOnce({ rows: [{ notification_id: 9 }] });
     const saved = await notificationService.notifyStaff({ actorId: 4, kind: 'game_request' });
     expect(saved).toEqual({ notified: 1 });
@@ -162,12 +169,36 @@ describe('notification service', () => {
     expect(query).toHaveBeenCalledWith(userQueries.listAdminIds);
     expect(query).toHaveBeenCalledWith(
       notificationQueries.insertNotification,
-      [1, 4, 'game_request', null, null, null]
+      [1, 4, 'game_request', null, null, null, null]
     );
     expect(pushService.notifyAdminRequest).toHaveBeenCalledWith({
       adminIds: [1],
       actor: expect.objectContaining({ handle: 'ada' }),
       kind: 'game_request',
+    });
+  });
+
+  test('notifies the filer about an admin reply', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [{ notifications: true }] })
+      .mockResolvedValueOnce({ rows: [{ notification_id: 11 }] })
+      .mockResolvedValueOnce({ rows: [{ user_id: 1, handle: 'will', display_name: 'Will' }] });
+    const saved = await notificationService.notifyReply({
+      userId: 4,
+      actorId: 1,
+      kind: 'bug_report_reply',
+      body: 'Size It Up is fixed.',
+    });
+    expect(saved.notification_id).toBe(11);
+    expect(query).toHaveBeenCalledWith(
+      notificationQueries.insertNotification,
+      [4, 1, 'bug_report_reply', null, null, null, 'Size It Up is fixed.']
+    );
+    expect(pushService.notifyRequestReply).toHaveBeenCalledWith({
+      userId: 4,
+      actor: expect.objectContaining({ handle: 'will' }),
+      kind: 'bug_report_reply',
+      body: 'Size It Up is fixed.',
     });
   });
 });

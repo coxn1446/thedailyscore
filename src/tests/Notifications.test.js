@@ -1,8 +1,21 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Notifications from '../routes/Notifications';
+import rootReducer from '../store/rootReducer';
+
+const renderNotes = (ui) => {
+  const store = configureStore({
+    reducer: rootReducer,
+    preloadedState: {
+      auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false },
+    },
+  });
+  return render(<Provider store={store}>{ui}</Provider>);
+};
 
 jest.mock('../helpers/notificationHelpers', () => ({
   fetchNotifications: jest.fn(),
@@ -14,6 +27,7 @@ jest.mock('../helpers/friendHelpers', () => ({
   acceptFriend: jest.fn(),
   declineFriend: jest.fn(),
   notifyFriendsChanged: jest.fn(),
+  FRIENDS_EVENT: 'ds:friends',
 }));
 
 const { fetchNotifications } = require('../helpers/notificationHelpers');
@@ -51,7 +65,7 @@ describe('Notifications', () => {
       ],
     });
 
-    render(
+    renderNotes(
       <MemoryRouter>
         <Notifications />
       </MemoryRouter>
@@ -87,7 +101,7 @@ describe('Notifications', () => {
       ],
     });
 
-    render(
+    renderNotes(
       <MemoryRouter>
         <Notifications />
       </MemoryRouter>
@@ -123,7 +137,7 @@ describe('Notifications', () => {
       ],
     });
 
-    render(
+    renderNotes(
       <MemoryRouter>
         <Notifications />
       </MemoryRouter>
@@ -150,7 +164,7 @@ describe('Notifications', () => {
       ],
     });
 
-    render(
+    renderNotes(
       <MemoryRouter initialEntries={['/notifications']}>
         <Routes>
           <Route path="/notifications" element={<Notifications />} />
@@ -162,5 +176,71 @@ describe('Notifications', () => {
     expect(await screen.findByText(/requested a game/)).toBeInTheDocument();
     await user.click(screen.getByText(/requested a game/));
     expect(await screen.findByRole('heading', { name: 'Admin desk' })).toBeInTheDocument();
+  });
+
+  test('shows an admin reply and stays on Notifications', async () => {
+    const user = userEvent.setup();
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 12,
+          kind: 'bug_report_reply',
+          body: 'Size It Up is fixed.',
+          created_at: new Date().toISOString(),
+          read: true,
+          actor: { user_id: 1, handle: 'will', display_name: 'Will', portrait_url: null },
+        },
+      ],
+    });
+
+    renderNotes(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <Routes>
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/admin" element={<h1>Admin desk</h1>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/replied to your bug report/)).toBeInTheDocument();
+    expect(screen.getByText('Size It Up is fixed.')).toBeInTheDocument();
+    await user.click(screen.getByText(/replied to your bug report/));
+    expect(screen.queryByRole('heading', { name: 'Admin desk' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
+  });
+
+  test('accepts a friend request before the server answers', async () => {
+    const user = userEvent.setup();
+    const { acceptFriend } = require('../helpers/friendHelpers');
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    acceptFriend.mockImplementation(async () => {
+      await gate;
+      return { friendship_id: 9, status: 'accepted' };
+    });
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 6,
+          kind: 'friend_request',
+          friendship_id: 9,
+          friendship_status: 'pending',
+          created_at: new Date().toISOString(),
+          read: true,
+          actor: { user_id: 8, handle: 'bea', display_name: 'Bea', portrait_url: null },
+        },
+      ],
+    });
+    renderNotes(
+      <MemoryRouter>
+        <Notifications />
+      </MemoryRouter>
+    );
+    await user.click(await screen.findByRole('button', { name: 'Accept' }));
+    expect(screen.getByText(/is a friend/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    release();
   });
 });

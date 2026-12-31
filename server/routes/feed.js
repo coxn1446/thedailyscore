@@ -18,7 +18,10 @@ module.exports = () => {
   router.get('/', async (req, res, next) => {
     try {
       const viewerId = req.isAuthenticated?.() && req.user ? req.user.user_id : null;
-      const payload = await feedService.list(viewerId);
+      if (req.query?.scope === 'friends' && !viewerId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+      const payload = await feedService.list(viewerId, req.query || {});
       return res.json(payload);
     } catch (err) {
       return next(err);

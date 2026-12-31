@@ -11,6 +11,7 @@ import {
   ThumbsUpMark,
 } from '../Brand/Marks';
 import { fetchParlor, postParlorMessage, reactToMessage } from '../../helpers/parlorHelpers';
+import { portraitInitial } from '../../helpers/portrait';
 import { getSocket } from '../../helpers/socketHelpers';
 import { useKeyboardInputClearance } from '../../hooks/useKeyboardInputClearance';
 import { composerBottom, keepKeyboardForPointerSelect } from '../../utils/keyboardInputClearance';
@@ -48,7 +49,7 @@ const dayLabel = (value) => {
 };
 
 const Portrait = ({ message }) => {
-  const initial = (message.display_name || message.handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(message.display_name || message.handle || 'R');
   if (message.portrait_url) {
     return <img src={message.portrait_url} alt="" className="portrait h-8 w-8 shrink-0 border border-primary object-cover" />;
   }

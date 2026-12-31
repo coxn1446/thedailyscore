@@ -4,7 +4,8 @@ export const KEYBOARD_SLIDE_ENTRY_FOCUS_GUARD_MS = 100;
 export const MOBILE_KEYBOARD_MEDIA_QUERY = '(max-width: 767px)';
 
 export function isKeyboardField(target) {
-  return target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement;
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) return true;
+  return target instanceof HTMLElement && target.isContentEditable;
 }
 
 export function composerBottom(form, keyboardHeight = 0) {

@@ -4,12 +4,13 @@ import { CloseMark, UnreadMark } from '../components/Brand/Marks';
 import GroupParlor from '../components/Groups/GroupParlor';
 import { gameMark } from '../helpers/gameCatalog';
 import { fetchConversations, markParlorRead } from '../helpers/parlorHelpers';
+import { portraitInitial } from '../helpers/portrait';
 import Loading from '../components/Loading/Loading';
 
 const iconButtonClass = 'inline-flex shrink-0 border border-primary p-space-sm text-primary hover:bg-primary hover:text-on-primary';
 
 const Chatter = ({ chatter }) => {
-  const initial = (chatter.display_name || chatter.handle || 'R').trim().charAt(0).toUpperCase();
+  const initial = portraitInitial(chatter.display_name || chatter.handle || 'R');
   if (chatter.portrait_url) {
     return (
       <img

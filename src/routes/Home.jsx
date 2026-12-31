@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import PasteDesk from '../components/Home/PasteDesk';
 import BoardGlance from '../components/Home/BoardGlance';
-import ScoreFeed from '../components/Home/ScoreFeed';
+import { HomeFold } from '../components/Home/NewsDesk';
 import { GAME_LINKS } from '../helpers/gameCatalog';
 import openGame from '../helpers/openGame';
 import {
@@ -12,10 +12,12 @@ import {
   markGuestImportTried,
 } from '../helpers/guestCache';
 import { importGuestIntoAccount } from '../helpers/guestImport';
-import { fetchFeed, saveFeedScope } from '../helpers/feedHelpers';
+import { saveFeedScope } from '../helpers/feedHelpers';
+import { fetchNews } from '../helpers/newsHelpers';
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import { fetchMyGames } from '../helpers/profileHelpers';
 import { selectUser } from '../store/auth.reducer';
+import { visitRead, visitWrite } from '../utils/visitCache';
 
 const HOME_GAMES_KEY = 'ds:home-games';
 const HOME_SCROLL_KEY = 'ds:home-scroll';
@@ -49,12 +51,25 @@ const gamesFromPayload = (data) => {
   return games;
 };
 
+const cachedFeedScope = (user) => {
+  const data = visitRead(user?.user_id, 'news');
+  if (data?.scope === 'friends') return 'friends';
+  if (data?.scope === 'everyone' || data?.scope === 'global') return 'global';
+  return user?.feed_scope === 'friends' ? 'friends' : 'global';
+};
+
 const Home = () => {
   const user = useSelector(selectUser);
-  const [games, setGames] = useState(cachedHomeGames);
-  const [scope, setScope] = useState('global');
+  const [games, setGames] = useState(() => {
+    const cached = visitRead(user?.user_id, 'games');
+    if (cached) return gamesFromPayload(cached);
+    return cachedHomeGames();
+  });
+  const [scope, setScope] = useState(() => (user?.user_id ? cachedFeedScope(user) : 'global'));
   const [scopePending, setScopePending] = useState(false);
   const scrollerRef = useRef(null);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
 
   const chooseScope = useCallback(async (next) => {
     if (next === scope || scopePending) return;
@@ -64,14 +79,16 @@ const Home = () => {
     }
     const previous = scope;
     setScopePending(true);
+    scopeRef.current = next;
     try {
       if (user?.user_id) {
         await saveFeedScope(next === 'friends' ? 'friends' : 'everyone');
       }
       setScope(next);
     } catch (err) {
+      scopeRef.current = previous;
       setScope(previous);
-      toast.error(err.message || 'Could not save the feed');
+      toast.error(err.message || 'Could not save the scope');
     } finally {
       setScopePending(false);
     }
@@ -83,9 +100,12 @@ const Home = () => {
       return undefined;
     }
     let cancelled = false;
-    fetchFeed()
+    const started = scopeRef.current;
+    fetchNews({ scope: started === 'friends' ? 'friends' : 'global' })
       .then((data) => {
-        if (!cancelled) setScope(data?.scope === 'friends' ? 'friends' : 'global');
+        if (cancelled || scopeRef.current !== started) return;
+        visitWrite(user.user_id, 'news', '', data);
+        setScope(data?.scope === 'friends' ? 'friends' : 'global');
       })
       .catch(() => {});
     return () => {
@@ -150,6 +170,7 @@ const Home = () => {
       }
       fetchMyGames()
         .then((data) => {
+          visitWrite(user.user_id, 'games', '', data);
           if (!cancelled) setGames(gamesFromPayload(data));
         })
         .catch(() => {
@@ -181,16 +202,14 @@ const Home = () => {
     <div className="relative h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden">
       <div ref={scrollerRef} data-testid="home-scroller" className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain">
         <div className="mx-auto w-full min-w-0 max-w-full">
-          <div className="mx-auto w-full min-w-0 max-w-full lg:max-w-measure">
+          <div className="mx-auto flex w-full min-w-0 max-w-full flex-col gap-space-lg lg:max-w-measure">
             <PasteDesk
               games={games || []}
               onOpenGame={openGame}
             />
           </div>
           <BoardGlance scope={scope} onScopeChange={chooseScope} />
-          <div className="mx-auto w-full min-w-0 max-w-full lg:max-w-measure">
-            <ScoreFeed feedScope={scope === 'friends' ? 'friends' : 'everyone'} />
-          </div>
+          <HomeFold scope={scope} games={games} />
         </div>
       </div>
     </div>

@@ -101,7 +101,11 @@ const shareLine = (row) => {
     const altitude = mark ? `${mark}m` : '';
     return snippet && altitude ? `${snippet}\n${altitude}` : altitude || snippet;
   }
-  if ((row?.slug === 'krillion' || row?.slug === 'krillion-nyc' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind' || row?.slug === 'world-warp' || row?.slug === 'medrare' || row?.slug === 'songless' || row?.slug === 'closest-to-the-pin' || row?.slug === 'scorillion' || row?.slug === 'deep-sleeper') && snippet) {
+  if (row?.slug === 'travle' && snippet) {
+    const extra = formatResult(row);
+    return extra ? `${snippet}\n${extra}` : snippet;
+  }
+  if ((row?.slug === 'krillion' || row?.slug === 'krillion-nyc' || row?.slug === 'map-tap' || row?.slug === 'time-guesser' || row?.slug === 'farflung' || row?.slug === 'eraly' || row?.slug === 'fermi' || row?.slug === 'hivemind' || row?.slug === 'world-warp' || row?.slug === 'medrare' || row?.slug === 'songless' || row?.slug === 'closest-to-the-pin' || row?.slug === 'scorillion' || row?.slug === 'deep-sleeper' || row?.slug === 'factoroid' || row?.slug === 'paint-swirl' || row?.slug === 'cinenerdle') && snippet) {
     return `${snippet}\n${mark}`;
   }
   return mark;
@@ -140,13 +144,21 @@ export const formatScoreShare = (post, rank) => {
 export const formatGlanceCopy = ({ name, scope, entries, url } = {}) => {
   const title = name ? `The Daily Score | ${name}` : 'The Daily Score';
   const who = scope === 'friends' ? 'Friends' : 'Global';
-  const blocks = (Array.isArray(entries) ? entries : []).map((entry) => {
-    const person = authorLine(entry);
-    const rank = entry?.rank != null ? ordinal(entry.rank) : '';
-    const head = [rank, person].filter(Boolean).join(' ');
-    const result = typeof entry?.result === 'string' ? entry.result.trim() : '';
-    const snippet = typeof entry?.snippet === 'string' ? entry.snippet.trim() : '';
-    return [head, result, snippet && snippet !== result ? snippet : ''].filter(Boolean).join('\n');
+  const groups = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const last = groups[groups.length - 1];
+    if (last && Number(last.rank) === Number(entry?.rank)) last.players.push(entry);
+    else groups.push({ rank: entry?.rank, players: [entry] });
+  }
+  const blocks = groups.map((group) => {
+    const people = group.players.map((entry) => authorLine(entry)).filter(Boolean).join(' and ');
+    const rank = group.rank != null ? ordinal(group.rank) : '';
+    const head = [rank, people].filter(Boolean).join(' ');
+    const result = typeof group.players[0]?.result === 'string' ? group.players[0].result.trim() : '';
+    const snippets = [...new Set(group.players
+      .map((entry) => (typeof entry?.snippet === 'string' ? entry.snippet.trim() : ''))
+      .filter((snippet) => snippet && snippet !== result))];
+    return [head, result, snippets.join('\n')].filter(Boolean).join('\n');
   }).filter(Boolean);
   return concealLinkPreviews([title, `Today · ${who}`, ...blocks, url].filter(Boolean).join('\n\n'));
 };
@@ -223,6 +235,9 @@ export const weightExplanation = (game = {}, entry = null) => {
   if (game.slug === 'fermi') {
     return 'Average multiple. Lower is better. Above 75% of days multiplies by 1, from 50% through 75% by 1.25, from 25% up to 50% by 1.5, and under 25% by 2.';
   }
+  if (game.slug === 'travle') {
+    return 'Average extra guesses. Lower is better. Above 75% of days multiplies by 1, from 50% through 75% by 1.25, from 25% up to 50% by 1.5, and under 25% by 2.';
+  }
   if (game.slug === 'wordle' || game.rank_basis === 'guesses') {
     const cap = Number(game.guess_cap);
     const miss = Number.isInteger(cap) && cap > 0 ? cap + 1 : 7;
@@ -238,6 +253,10 @@ export const formatResult = (result) => {
   const slug = result?.game?.slug || result?.slug;
   if (slug === 'noillirk') return mark ? `${mark}m` : '';
   if (slug === 'world-warp') return mark ? `${mark}/5` : '';
+  if (slug === 'travle') {
+    if (result?.solved === false) return 'X';
+    return mark !== '' ? `+${mark}` : '';
+  }
   if (slug === 'songless') {
     if (result?.songless_total) return mark;
     return mark ? `${mark}s` : '';

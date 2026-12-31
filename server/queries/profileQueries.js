@@ -106,6 +106,22 @@ const updateNotifications = `
   RETURNING ${USER_FIELDS}
 `;
 
+const updateNotificationPrefs = `
+  UPDATE users
+  SET
+    notifications = COALESCE($2, notifications),
+    remind_daily = COALESCE($3, remind_daily),
+    alert_crown = COALESCE($4, alert_crown),
+    alert_likes = COALESCE($5, alert_likes),
+    alert_comments = COALESCE($6, alert_comments),
+    alert_mentions = COALESCE($7, alert_mentions),
+    alert_friends = COALESCE($8, alert_friends),
+    alert_top_story = COALESCE($9, alert_top_story),
+    updated_at = NOW()
+  WHERE user_id = $1
+  RETURNING ${USER_FIELDS}
+`;
+
 const updateNightMode = `
   UPDATE users
   SET
@@ -224,6 +240,7 @@ module.exports = {
   updateProfile,
   updateAlerts,
   updateNotifications,
+  updateNotificationPrefs,
   updateNightMode,
   updateFeedScope,
   deleteOwnPublications,

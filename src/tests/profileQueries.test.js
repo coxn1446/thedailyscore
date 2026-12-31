@@ -19,6 +19,8 @@ describe('profile sql', () => {
     expect(schema).toContain('alert_crown BOOLEAN NOT NULL DEFAULT TRUE');
     expect(schema).toContain('alert_new_member BOOLEAN NOT NULL DEFAULT FALSE');
     expect(schema).toContain('notifications BOOLEAN NOT NULL DEFAULT TRUE');
+    expect(schema).toContain('alert_likes BOOLEAN NOT NULL DEFAULT TRUE');
+    expect(schema).toContain('alert_top_story BOOLEAN NOT NULL DEFAULT TRUE');
     expect(schema).toContain('night_mode BOOLEAN NOT NULL DEFAULT FALSE');
     expect(nightMode).toContain('ADD COLUMN IF NOT EXISTS night_mode BOOLEAN NOT NULL DEFAULT FALSE');
     expect(profileQueries.updateNightMode).toMatch(/night_mode = \$2/);

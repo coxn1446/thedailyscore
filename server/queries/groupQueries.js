@@ -20,12 +20,14 @@ const GAME_FIELDS = `
   ga.board,
   ga.min_entries,
   ga.resets_at,
-  ga.sort_order
+  ga.sort_order,
+  ga.active
 `;
 
 const listGames = `
   SELECT ${GAME_FIELDS}
   FROM games ga
+  WHERE ga.active = TRUE
   ORDER BY ga.sort_order ASC, ga.game_id ASC
 `;
 
@@ -36,6 +38,7 @@ const gamePopularity = `
     COUNT(s.score_id)::int AS plays
   FROM games ga
   LEFT JOIN scores s ON s.game_id = ga.game_id
+  WHERE ga.active = TRUE
   GROUP BY ga.slug
 `;
 

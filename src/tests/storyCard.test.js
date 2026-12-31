@@ -13,7 +13,7 @@ const recap = {
 describe('story cards', () => {
   test('puts the recap and the site on every style', () => {
     for (const style of Object.keys(STORY_STYLES)) {
-      const spec = storySpec(style === 'ink' ? { ...recap, period: 'week' } : recap, style);
+      const spec = storySpec(style === 'night' ? { ...recap, period: 'week' } : recap, style);
       expect(spec.footer).toBe('thedailyscore.site');
       expect(spec.title).toBe('The Daily Score');
       expect(spec.lines.map((line) => line.text).join(' ')).toContain('Krillion 355');
@@ -22,12 +22,14 @@ describe('story cards', () => {
       expect(spec.colors.background).toBeTruthy();
     }
     expect(storySpec({ period: 'today', games: [{ slug: 'wordle', name: 'Wordle', line: '3/6' }] }).rankHeader).toBe('');
-    expect(storySpec(recap, 'paper').colors.background).toBe('#FBF9F5');
-    expect(storySpec(recap, 'paper').colors.ink).toBe('#111111');
-    expect(storySpec(recap, 'ink').colors.background).toBe('#111111');
-    expect(storySpec(recap, 'ink').colors.ink).toBe('#FBF9F5');
-    expect(storySpec(recap, 'paper').kicker).toBe('Today');
-    expect(storySpec({ ...recap, period: 'week' }, 'carmine').kicker).toBe('This week');
+    expect(storySpec(recap, 'day').colors.background).toBe('#FBF9F5');
+    expect(storySpec(recap, 'day').colors.ink).toBe('#111111');
+    expect(storySpec(recap, 'night').colors.background).toBe('#111111');
+    expect(storySpec(recap, 'night').colors.ink).toBe('#FBF9F5');
+    expect(storySpec(recap, 'day').kicker).toBe('Today');
+    expect(storySpec({ ...recap, period: 'week' }, 'night').kicker).toBe('This week');
+    expect(STORY_STYLES.carmine).toBeUndefined();
+    expect(STORY_STYLES.paper).toBeUndefined();
   });
 });
 

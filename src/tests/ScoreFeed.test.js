@@ -39,6 +39,34 @@ const Where = () => {
   return <div data-testid="where">{`${location.pathname}${location.search}`}</div>;
 };
 
+const layoutDescriptor = (name) => {
+  let proto = HTMLElement.prototype;
+  while (proto && !Object.getOwnPropertyDescriptor(proto, name)) {
+    proto = Object.getPrototypeOf(proto);
+  }
+  return { proto, descriptor: Object.getOwnPropertyDescriptor(proto, name) };
+};
+
+const mockSnippetLayout = ({ boxWidth, boxHeight, snippetWidth, snippetHeight }) => {
+  const specs = [
+    ['clientWidth', (node) => node.classList?.contains('feed-snippet-box'), boxWidth],
+    ['clientHeight', (node) => node.classList?.contains('feed-snippet-box'), boxHeight],
+    ['offsetWidth', (node) => node.classList?.contains('feed-snippet'), snippetWidth],
+    ['offsetHeight', (node) => node.classList?.contains('feed-snippet'), snippetHeight],
+  ];
+  const restores = specs.map(([name, match, value]) => {
+    const { proto, descriptor } = layoutDescriptor(name);
+    Object.defineProperty(proto, name, {
+      configurable: true,
+      get() {
+        return match(this) ? value : descriptor.get.call(this);
+      },
+    });
+    return () => Object.defineProperty(proto, name, descriptor);
+  });
+  return () => restores.forEach((restore) => restore());
+};
+
 const renderFeed = (user = { user_id: 4, handle: 'ada' }) => {
   const store = configureStore({
     reducer: rootReducer,
@@ -83,6 +111,18 @@ describe('ScoreFeed', () => {
     expect(await screen.findByText('CTTP')).toBeInTheDocument();
     expect(screen.queryByText('Closest To The Pin')).not.toBeInTheDocument();
     expect(document.querySelector('.portrait')).toHaveClass('shrink-0');
+    expect(document.querySelector('.portrait')).toHaveTextContent('B');
+  });
+
+  test('uses an emoji display name as the missing portrait', async () => {
+    const llama = {
+      ...post,
+      user: { user_id: 42, handle: 'fmwilson', display_name: '🦙', portrait_url: null },
+    };
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [llama] }) });
+    renderFeed();
+    expect(await screen.findByText('Krillion')).toBeInTheDocument();
+    expect(document.querySelector('.portrait')).toHaveTextContent('🦙');
   });
 
   test('reloads and puts a newly posted score at the top', async () => {
@@ -95,7 +135,7 @@ describe('ScoreFeed', () => {
     };
     let feeds = 0;
     global.fetch.mockImplementation(async (url) => {
-      if (String(url) === '/api/feed') {
+      if (String(url) === '/api/feed' || String(url).startsWith('/api/feed?')) {
         feeds += 1;
         return {
           ok: true,
@@ -121,7 +161,7 @@ describe('ScoreFeed', () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url, options = {}) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path.endsWith('/like') && options.method === 'POST') {
         return { ok: true, status: 200, json: async () => ({ liked: true, like_count: 2 }) };
       }
@@ -149,6 +189,190 @@ describe('ScoreFeed', () => {
     expect(await screen.findByRole('button', { name: 'Liked 2' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Comment 0' })).toHaveAttribute('href', '/post/3');
     expect(screen.getByRole('link', { name: /355/ })).toHaveAttribute('href', '/post/3');
+    expect(screen.getByText('355')).toHaveClass('text-headline-xl');
+    expect(screen.getByRole('button', { name: 'Liked 2' }).parentElement).toHaveClass('w-full');
+    expect(screen.getByRole('button', { name: 'Liked 2' }).parentElement).not.toHaveClass('border-t');
+    expect(screen.queryByText('#74')).not.toBeInTheDocument();
+    expect(screen.getByText('🐟').closest('.feed-snippet-box')).toBeTruthy();
+    expect(screen.getByText('🐟').closest('.feed-snippet-box')).toHaveClass('p-space-xs', 'items-center', 'justify-center', 'min-h-32', 'bg-inset', 'border');
+    expect(screen.getByText('355').closest('.grid-cols-3')).toBeTruthy();
+    expect(screen.getByText('355').closest('article')).toHaveClass('border-t-2', 'border-t-game-krillion');
+  });
+
+  test('scales a short paste to 75% of the previous fill', async () => {
+    const restore = mockSnippetLayout({
+      boxWidth: 233,
+      boxHeight: 110,
+      snippetWidth: 105,
+      snippetHeight: 24,
+    });
+    try {
+      global.fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          posts: [{
+            ...post,
+            snippet: '🐟🦑🦑⬛🦑🦑🦑',
+            featured_trophies: [{
+              trophy_id: 'podium_gold',
+              title: 'Gold Podium · Krillion',
+              description: 'Finished first globally for a day.',
+              game_slug: 'krillion',
+            }],
+          }],
+        }),
+      });
+      renderFeed();
+      const paste = await screen.findByText('🐟🦑🦑⬛🦑🦑🦑');
+      expect(paste).toHaveClass('feed-snippet', 'text-body-md');
+      expect(Number(paste.style.getPropertyValue('--feed-snippet-scale'))).toBeCloseTo(1.664);
+      expect(screen.getByText('355')).toHaveClass('text-headline-xl');
+    } finally {
+      restore();
+    }
+  });
+
+  test('leaves a paste that already fills the feed column unscaled', async () => {
+    const restore = mockSnippetLayout({
+      boxWidth: 233,
+      boxHeight: 120,
+      snippetWidth: 102,
+      snippetHeight: 120,
+    });
+    try {
+      global.fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          posts: [{
+            ...post,
+            snippet: '🟥🟥⬜⬜⬜ 38\n🟥🟥🟥⬜⬜ 67\n🟥🟥🟥⬜⬜ 60\n🟥🟥🟥🟥🟥 96\n🟥🟥🟥🟥🟥 91',
+            score: 352,
+            game: { slug: 'size-it-up', name: 'Size it Up', rank_basis: 'score', guess_cap: null },
+          }],
+        }),
+      });
+      renderFeed();
+      const paste = await screen.findByText(/🟥🟥⬜⬜⬜ 38/);
+      expect(paste.style.getPropertyValue('--feed-snippet-scale')).toBe('1');
+    } finally {
+      restore();
+    }
+  });
+
+  test('keeps feed paste smaller than the overall score', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        posts: [{
+          ...post,
+          snippet: 'top 65% · niche 59/100\n📦🚇📦🥯🧳📦📸',
+          score: 145,
+          game: { slug: 'krillion-nyc', name: 'Krillion (NYC)', rank_basis: 'score', guess_cap: null },
+        }],
+      }),
+    });
+    renderFeed();
+    const paste = await screen.findByText(/top 65%/);
+    const score = screen.getByText('145');
+    expect(paste).toHaveClass('feed-snippet', 'text-body-md');
+    expect(score).toHaveClass('text-headline-xl');
+    expect(paste).not.toHaveClass('text-headline-xl');
+  });
+
+  test('puts portrait, game icon, and score above the name, game, and time', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        posts: [{
+          ...post,
+          caption: 'Shelf of shrimp',
+          viewer_played: true,
+          featured_trophies: [{
+            trophy_id: 'podium_gold',
+            title: 'Gold Podium · Krillion',
+            description: 'Finished first globally for a day.',
+            game_slug: 'krillion',
+          }],
+        }],
+      }),
+    });
+    renderFeed();
+    const game = await screen.findByRole('link', { name: 'Krillion' });
+    const portrait = screen.getAllByRole('link', { name: 'Bea' })[0];
+    const name = screen.getAllByRole('link', { name: 'Bea' })[1];
+    const score = screen.getByText('355');
+    const when = screen.getByText('5m ago');
+    const caption = screen.getByText('Shelf of shrimp');
+    const paste = screen.getByText('🐟');
+    const seal = screen.getByRole('button', { name: 'Gold Podium · Krillion' });
+    const header = score.closest('.grid-cols-3');
+    expect(header).toContainElement(portrait);
+    expect(header).toContainElement(game);
+    expect(header).toContainElement(name);
+    expect(header).toContainElement(when);
+    expect(header).not.toContainElement(paste);
+    expect(header).not.toContainElement(seal);
+    expect(portrait.compareDocumentPosition(game) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(game.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(portrait.parentElement).toHaveClass('h-12', 'items-center', 'justify-center');
+    expect(game.querySelector('.h-12.w-12')).toBeTruthy();
+    expect(score.parentElement.parentElement).toHaveClass('h-12', 'items-center', 'justify-center');
+    expect(name).toHaveClass('text-caption', 'text-center');
+    expect(game).toHaveTextContent('Krillion');
+    expect(when).toHaveClass('text-caption', 'text-center');
+    expect(portrait.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(score.compareDocumentPosition(when) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(when.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(caption.compareDocumentPosition(paste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(paste.compareDocumentPosition(seal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(paste.closest('.feed-snippet-box')).toHaveClass('items-center', 'justify-center');
+    expect(paste).toHaveClass('text-center');
+    expect(screen.getByText('Achievements')).toBeInTheDocument();
+    expect(seal.querySelector('img')).toBeNull();
+    expect(screen.getByText('Achievements').parentElement.parentElement).toHaveClass('justify-end', 'mb-space-md');
+    expect(screen.getByRole('button', { name: 'Like 1' }).compareDocumentPosition(seal) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  test('left-aligns Songless, Time Guesser, and CTTP paste text and keeps the block centered', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        posts: [
+          {
+            ...post,
+            score_id: 11,
+            snippet: '⬜⬜🟥⬜⬜ [Top Hits]\n⬜⬜⬜⬜⬜ [Pop]',
+            game: { slug: 'songless', name: 'Songless', rank_basis: 'score', guess_cap: null },
+          },
+          {
+            ...post,
+            score_id: 12,
+            snippet: '1️⃣ 🏆5,153 · 📅 0y · 🌍 3462.0mi\n2️⃣ 🏆7,004 · 📅 10y · 🌍 215.3mi',
+            game: { slug: 'time-guesser', name: 'Time Guesser', rank_basis: 'score', guess_cap: null },
+          },
+          {
+            ...post,
+            score_id: 13,
+            snippet: '🏈 NFL: 83\n🏀 NBA: 42\n⚾ MLB: 0',
+            game: { slug: 'closest-to-the-pin', name: 'Closest To The Pin', rank_basis: 'score', guess_cap: null },
+          },
+        ],
+      }),
+    });
+    renderFeed();
+    const songless = await screen.findByText(/Top Hits/);
+    const timeGuesser = screen.getByText(/3462.0mi/);
+    const pin = screen.getByText(/NFL: 83/);
+    [songless, timeGuesser, pin].forEach((paste) => {
+      expect(paste).toHaveClass('feed-snippet', 'text-left');
+      expect(paste).not.toHaveClass('text-center');
+      expect(paste.closest('.feed-snippet-box')).toHaveClass('items-center', 'justify-center');
+    });
   });
 
   test('updates a like before the server answers', async () => {
@@ -159,7 +383,7 @@ describe('ScoreFeed', () => {
     });
     global.fetch.mockImplementation(async (url, options = {}) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path.endsWith('/like') && options.method === 'POST') {
         await gate;
         return { ok: true, status: 200, json: async () => ({ liked: true, like_count: 4 }) };
@@ -178,7 +402,7 @@ describe('ScoreFeed', () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       return { ok: false, status: 500, json: async () => ({ error: 'Could not like' }) };
     });
 
@@ -207,7 +431,7 @@ describe('ScoreFeed', () => {
     toast.success = jest.fn();
     global.fetch.mockImplementation(async (url) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path === '/api/feed/3') {
         return {
           ok: true,
@@ -384,7 +608,7 @@ describe('ScoreFeed', () => {
     const user = userEvent.setup();
     global.fetch.mockImplementation(async (url) => {
       const path = String(url);
-      if (path === '/api/feed') return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+      if (path === '/api/feed' || path.startsWith('/api/feed?')) return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
       if (path.endsWith('/comments')) {
         return {
           ok: true,
@@ -447,7 +671,7 @@ describe('ScoreFeed', () => {
     expect(await screen.findByRole('button', { name: 'Liked 1' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Flag' }));
     const dialog = await screen.findByRole('dialog', { name: 'Flag comment' });
-    expect(dialog).toHaveClass('max-h-[70dvh]');
+    expect(dialog).toHaveClass('max-h-full');
     expect(within(dialog).getByRole('radiogroup')).toHaveClass('overflow-y-auto');
     expect(within(dialog).getByRole('button', { name: 'Submit' })).toBeDisabled();
     await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
@@ -548,5 +772,58 @@ describe('ScoreFeed', () => {
     renderFeed();
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the feed');
     expect(screen.queryByText('No scores yet.')).not.toBeInTheDocument();
+  });
+
+  test('paints the last feed before the next visit finishes loading', async () => {
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [post] }) });
+    const first = renderFeed();
+    expect(await screen.findByText('355')).toBeInTheDocument();
+    first.unmount();
+
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch.mockImplementation(async () => {
+      await gate;
+      return { ok: true, status: 200, json: async () => ({ posts: [post] }) };
+    });
+    renderFeed();
+    expect(screen.getByText('355')).toBeInTheDocument();
+    release();
+  });
+
+  test('asks for the friends feed when that scope is on', async () => {
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [post], scope: 'friends' }) });
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: {
+        auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <ScoreFeed feedScope="friends" />
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(await screen.findByText('Bea')).toBeInTheDocument();
+    expect(global.fetch.mock.calls.some((call) => String(call[0]).includes('/api/feed?scope=friends'))).toBe(true);
+  });
+
+  test('shows a Songless point total instead of clip seconds', async () => {
+    const songlessPost = {
+      ...post,
+      score: 81,
+      songless_total: true,
+      snippet: 'Songless',
+      game: { slug: 'songless', name: 'Songless', rank_basis: 'score', guess_cap: null },
+    };
+    global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ posts: [songlessPost] }) });
+    renderFeed();
+    expect(await screen.findByText('81')).toBeInTheDocument();
+    expect(screen.queryByText('0.1s')).not.toBeInTheDocument();
+    expect(screen.queryByText('81s')).not.toBeInTheDocument();
   });
 });

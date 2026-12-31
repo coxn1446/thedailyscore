@@ -279,6 +279,8 @@ describe('BoardGlance', () => {
     const user = userEvent.setup();
     renderGlance();
     const cards = await screen.findByTestId('board-glance-cards');
+    expect(cards).toHaveClass('overflow-x-auto', 'snap-x', 'snap-mandatory');
+    expect(cards.firstElementChild).toHaveClass('w-1/3', 'flex-col');
     expect(screen.queryByRole('navigation', { name: 'Time period' })).not.toBeInTheDocument();
     const scope = screen.getByRole('navigation', { name: 'Board scope' });
     expect(scope.parentElement).toHaveClass('justify-center');
@@ -397,6 +399,7 @@ describe('BoardGlance', () => {
     renderGlance();
     const cards = await screen.findByTestId('board-glance-cards');
     const card = within(cards).getByRole('article');
+    expect(within(card).getByRole('navigation', { name: 'Songless category' })).toHaveClass('overflow-x-auto');
     expect(within(card).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(card).getByRole('link', { name: 'Songless' })).toHaveAttribute(
       'href',
@@ -431,6 +434,46 @@ describe('BoardGlance', () => {
     expect(wordle.match(/Ada \(@ada\)/g)).toHaveLength(1);
     await user.click(within(carousel).getByRole('button', { name: 'Copy Krillion' }));
     expect(writeText.mock.calls.at(-1)[0]).toContain('🦐');
+  });
+
+  test('puts tied leaders on the same glance line', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/board/glance')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            rows: [{
+              ...glancePayload.rows[1],
+              global: {
+                ...glancePayload.rows[1].global,
+                leaders: {
+                  today: [
+                    leader({ user_id: 8, handle: 'bea', display_name: 'Bea', rank: 1, score: 400, score_id: 21 }),
+                    leader({ user_id: 9, handle: 'cam', display_name: 'Cam', rank: 1, score: 400, score_id: 22 }),
+                    leader({ user_id: 7, handle: 'dee', display_name: 'Dee', rank: 3, score: 200, score_id: 23 }),
+                  ],
+                  week: [],
+                  all: [],
+                },
+              },
+            }],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    renderGlance();
+    const carousel = await screen.findByTestId('board-glance-carousel');
+    const card = within(carousel).getByRole('article');
+    expect(within(card).getByText('1.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Bea' })).toHaveAttribute('href', '/post/21');
+    expect(within(card).getByRole('link', { name: 'Cam' })).toHaveAttribute('href', '/post/22');
+    expect(within(card).queryByText('Bea')).not.toBeInTheDocument();
+    expect(within(card).queryByText('Cam')).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /Dee/ })).toBeInTheDocument();
+    expect(within(card).getByText('3.')).toBeInTheDocument();
+    expect(within(card).queryByText('2.')).not.toBeInTheDocument();
   });
 
   test('hides a game the reader turned off', async () => {

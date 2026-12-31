@@ -83,9 +83,12 @@ const parse = (text, options = {}) => {
   if (!Number.isInteger(score) || score < 0 || score > 300) return null;
   if (maximum !== 300) return null;
   const nfl = leagueLine(source, '🏈', 'NFL');
+  const nhl = leagueLine(source, '🏒', 'NHL');
   const nba = leagueLine(source, '🏀', 'NBA');
   const mlb = leagueLine(source, '⚾', 'MLB');
-  if (!nfl || !nba || !mlb) return null;
+  if (nfl && nhl) return null;
+  const first = nfl || nhl;
+  if (!first || !nba || !mlb) return null;
   const puzzleNumber = Number(playedOn.replace(/-/g, ''));
   if (!Number.isInteger(puzzleNumber)) return null;
   return {
@@ -95,7 +98,7 @@ const parse = (text, options = {}) => {
     score,
     guesses: null,
     solved: true,
-    snippet: [nfl, nba, mlb].join('\n'),
+    snippet: [first, nba, mlb].join('\n'),
   };
 };
 

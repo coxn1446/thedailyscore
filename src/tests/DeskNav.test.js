@@ -18,7 +18,7 @@ const Where = () => {
   return <div data-testid="where">{`${location.pathname}${location.search}`}</div>;
 };
 
-const renderNav = (user = null) => {
+const renderNav = (user = null, path = '/board') => {
   const store = configureStore({
     reducer: rootReducer,
     preloadedState: {
@@ -27,7 +27,7 @@ const renderNav = (user = null) => {
   });
   return render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={['/board']}>
+      <MemoryRouter initialEntries={[path]}>
         <Where />
         <DeskNav className="!flex" />
         <MobileTabBar />
@@ -57,5 +57,36 @@ describe('DeskNav', () => {
     await user.click(screen.getAllByRole('link', { name: 'Notifications' })[0]);
     expect(toast.error).not.toHaveBeenCalled();
     expect(screen.getByTestId('where')).toHaveTextContent('/notifications');
+  });
+
+  test('opens Feed from the desktop nav for a guest', async () => {
+    const user = userEvent.setup();
+    renderNav(null);
+    const desktop = screen.getAllByRole('navigation', { name: 'Desks' })[0];
+    expect(desktop).toHaveTextContent('Home');
+    expect(desktop).toHaveTextContent('Board');
+    expect(desktop).toHaveTextContent('Feed');
+    expect(desktop).toHaveTextContent('Notifications');
+    expect(desktop).toHaveTextContent('Profile');
+    await user.click(screen.getByRole('link', { name: 'Feed' }));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByTestId('where')).toHaveTextContent('/feed');
+  });
+
+  test('keeps Feed off the phone tab bar', () => {
+    renderNav(null);
+    const tabs = screen.getByTestId('mobile-tab-bar');
+    expect(tabs).toHaveTextContent('Home');
+    expect(tabs).toHaveTextContent('Board');
+    expect(tabs).toHaveTextContent('Notifications');
+    expect(tabs).toHaveTextContent('Profile');
+    expect(tabs).not.toHaveTextContent('Feed');
+  });
+
+  test('marks the active desktop Feed link with the carmine underline', () => {
+    renderNav(null, '/feed');
+    const feed = screen.getByRole('link', { name: 'Feed' });
+    expect(feed).toHaveClass('border-secondary');
+    expect(feed).toHaveAttribute('aria-current', 'page');
   });
 });
