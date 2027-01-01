@@ -424,4 +424,39 @@ describe('App desks and sign-in', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Handle')).not.toBeInTheDocument();
   });
+
+  test('opens a TikTok news story for a guest on the filled desk', async () => {
+    global.fetch = jest.fn(async (url) => {
+      const path = String(url);
+      if (path.includes('/api/auth/config')) {
+        return { ok: true, json: async () => ({ googleClientId: null, appleClientId: null }) };
+      }
+      if (path === '/api/news/tiktok%3A1' || path === '/api/news/tiktok:1') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            story: {
+              id: 'tiktok:1',
+              kind: 'tiktok',
+              headline: 'Today on the desk',
+              created_at: '2026-12-30T16:00:00.000Z',
+              like_count: 0,
+              liked: false,
+              comment_count: 0,
+              game: null,
+            },
+            comments: [],
+          }),
+        };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: 'Not authenticated' }) };
+    });
+    renderApp('/news/tiktok%3A1');
+    expect(await screen.findByRole('heading', { name: 'Today on the desk' })).toBeInTheDocument();
+    expect(screen.getByTestId('masthead')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Comments' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveClass('overflow-hidden');
+    expect(screen.getByRole('main').firstElementChild).toHaveClass('h-full');
+  });
 });

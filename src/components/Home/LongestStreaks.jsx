@@ -8,6 +8,7 @@ import { portraitInitial } from '../../helpers/portrait';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import Loading from '../Loading/Loading';
 
 const nameOf = (entry) => entry?.display_name || entry?.handle || 'Reader';
 
@@ -96,6 +97,7 @@ const LongestStreaks = ({ scope = 'global', games = null, embedded = false }) =>
       {error ? (
         <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p>
       ) : null}
+      {!payload && !error ? <Loading /> : null}
       {payload && !streaks.length && !error ? (
         <p className="mt-space-sm font-masthead text-headline-md text-primary">No streaks today.</p>
       ) : null}

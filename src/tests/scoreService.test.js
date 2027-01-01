@@ -291,7 +291,7 @@ describe('scoreService', () => {
     expect(climb.game).toMatchObject({ slug: 'noillirk', sort_direction: 'higher', rank_basis: 'score' });
     expect(climb.puzzle_number).toBe(1);
     expect(climb.score).toBe(1922);
-    expect(climb.snippet).toBe('THE LOW CLOUDS\n⬛🟨⬛⬛🟨⬛🟨');
+    expect(climb.snippet).toBe('⬛🟨⬛⬛🟨⬛🟨');
     expect(preview.puzzle_number).toBe(115);
     expect(preview.score).toBe(27.6);
     expect(scores).toHaveLength(0);

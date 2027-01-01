@@ -22,6 +22,8 @@ import {
 import { notifyLoginRequired } from '../helpers/loginRequired';
 import { selectUser } from '../store/auth.reducer';
 import { visitRead, visitWrite } from '../utils/visitCache';
+import { formatPuzzleDay } from '../utils/relativeTime';
+import Loading from '../components/Loading/Loading';
 
 const nameOf = (user) => user?.display_name || user?.handle || 'Reader';
 
@@ -164,6 +166,7 @@ const NewsStory = () => {
     <div className="mx-auto flex h-full min-h-0 w-full flex-col lg:max-w-measure">
       <BackBar fallback="/" sheet action={<MastheadSlot />}>
         {error ? <p role="alert" className="mt-space-lg shrink-0 font-sans text-body-md text-error">{error}</p> : null}
+        {!story && !error ? <Loading /> : null}
         {story ? (
           <div className="mt-space-md flex min-h-0 flex-1 flex-col">
             <article className={`px-space-md py-space-md ${newsStoryPanel(story)}`}>
@@ -171,6 +174,11 @@ const NewsStory = () => {
                 {newsStoryKicker(story)}
               </p>
               <h1 className="mt-space-sm font-masthead text-headline-md text-balance">{story.headline}</h1>
+              {story.kind === 'tiktok' && story.created_at ? (
+                <p className="mt-space-xs font-mono text-caption text-muted">
+                  {formatPuzzleDay(String(story.created_at).slice(0, 10))}
+                </p>
+              ) : null}
             </article>
             {story.kind === 'product_update' ? (
               <div className="mt-space-lg">

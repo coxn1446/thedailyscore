@@ -51,7 +51,7 @@ describe('scoreHelpers', () => {
       formatResult({ game: { rank_basis: 'guesses' }, guesses: null, solved: false, score: null })
     ).toBe('X/6');
     expect(formatResult({ game: { rank_basis: 'score' }, score: 355, guesses: null, solved: true })).toBe('355');
-    expect(formatResult({ game: { slug: 'noillirk', rank_basis: 'score' }, score: 1922, solved: true })).toBe('1922m');
+    expect(formatResult({ game: { slug: 'noillirk', rank_basis: 'score' }, score: 1173, solved: true })).toBe('1173m');
     expect(formatResult({ game: { slug: 'travle', rank_basis: 'score' }, score: 0, solved: true })).toBe('+0');
     expect(formatResult({ game: { slug: 'travle', rank_basis: 'score' }, score: null, solved: false })).toBe('X');
     expect(formatScore(27.6)).toBe('27.6');
@@ -211,9 +211,9 @@ describe('scoreHelpers', () => {
           slug: 'noillirk',
           name: 'Noillirk',
           rank_basis: 'score',
-          score: 1922,
+          score: 1173,
           solved: true,
-          snippet: 'THE LOW CLOUDS\n⬛🟨⬛⬛🟨⬛🟨',
+          snippet: '⬛⬛🟩🟥🟥🟦🟨',
         },
       ],
     })).toBe([
@@ -226,7 +226,7 @@ describe('scoreHelpers', () => {
       'Eraly\n▰▰▰▰▰▰▰▱▱▱ 470/700\n🟨🟩🟧🟩🟨🟩🟩\n470',
       'Fermi\n01 ↓ 2.80×\n02 ↓ 7.53×\n03 ↑ 16,667×\n─────────\n27.6',
       'Hivemind\n⬡⬛🍯🟨🔍\nForager\n434',
-      'Noillirk\nTHE LOW CLOUDS\n⬛🟨⬛⬛🟨⬛🟨\n1922m',
+      'Noillirk\n⬛⬛🟩🟥🟥🟦🟨\n1173m',
       '.https://thedailyscore.site.',
     ].join('\n\n'));
     expect(formatTodayCopy({

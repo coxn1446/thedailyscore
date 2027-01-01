@@ -11,6 +11,7 @@ import {
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import Loading from '../Loading/Loading';
 
 const applyGames = (games, enabled) => {
   const rows = (Array.isArray(games) ? games : []).map(presentUsualRow);
@@ -76,6 +77,14 @@ const YouVsUsual = ({ games = null }) => {
   }, [user?.user_id]);
 
   const rows = applyGames(payload?.games, games);
+  if (!payload && !error) {
+    return (
+      <section aria-label="You vs. your usual" data-testid="you-vs-usual" className="mt-space-lg w-full border border-border-strong bg-background px-space-md py-space-md">
+        <h2 className="border-b-2 border-primary pb-space-xs font-masthead text-headline-md text-primary">You vs. your usual</h2>
+        <Loading />
+      </section>
+    );
+  }
   if (!rows.length && !error) return null;
 
   const deck = usualDeck(rows);

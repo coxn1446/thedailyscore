@@ -226,6 +226,64 @@ describe('hillService', () => {
     expect(kings).toEqual([]);
   });
 
+  test('lists the longest streak first', () => {
+    const kings = hillService.listKings([
+      score({ score_id: 1, played_on: '2026-12-28', score: 300 }),
+      score({ score_id: 2, played_on: today, score: 355 }),
+      score({
+        score_id: 3,
+        slug: 'wordle',
+        game_name: 'Wordle',
+        game_id: 3,
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+        guess_cap: 6,
+        score: null,
+        guesses: 3,
+        played_on: '2026-12-26',
+      }),
+      score({
+        score_id: 4,
+        slug: 'wordle',
+        game_name: 'Wordle',
+        game_id: 3,
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+        guess_cap: 6,
+        score: null,
+        guesses: 3,
+        played_on: '2026-12-27',
+      }),
+      score({
+        score_id: 5,
+        slug: 'wordle',
+        game_name: 'Wordle',
+        game_id: 3,
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+        guess_cap: 6,
+        score: null,
+        guesses: 3,
+        played_on: '2026-12-28',
+      }),
+      score({
+        score_id: 6,
+        slug: 'wordle',
+        game_name: 'Wordle',
+        game_id: 3,
+        rank_basis: 'guesses',
+        sort_direction: 'lower',
+        guess_cap: 6,
+        score: null,
+        guesses: 3,
+        played_on: today,
+      }),
+    ], today, ['krillion', 'wordle']);
+
+    expect(kings.map((row) => row.game.slug)).toEqual(['wordle', 'krillion']);
+    expect(kings.map((row) => row.days)).toEqual([4, 2]);
+  });
+
   test('requires a session for friends scope', async () => {
     await expect(hillService.list(null, { scope: 'friends' })).rejects.toMatchObject({
       status: 401,

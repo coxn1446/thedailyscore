@@ -421,7 +421,7 @@ describe('score parsers', () => {
       guesses: null,
       solved: true,
     });
-    expect(daily.played_on).toBeUndefined();
+    expect(daily.played_on).toBe('2026-12-10');
     expect(daily.snippet).toBe('THE LOW CLOUDS\n⬛🟨🟧⬜🟨⬛⬜');
     expect(daily.snippet).not.toContain('noillirkgame.com');
     expect(daily.snippet).not.toContain('Site edition');
@@ -434,11 +434,10 @@ describe('score parsers', () => {
       'https://noillirkgame.com/noillirk',
       'Site edition 65e5f0aa · Daily 2026-11-19',
     ].join('\n'), { now });
-    expect(perfect).toMatchObject({ slug: 'noillirk', puzzle_number: 54, score: 14000 });
+    expect(perfect).toMatchObject({ slug: 'noillirk', puzzle_number: 54, score: 14000, played_on: '2026-11-19' });
     expect(perfect.snippet).toContain('Perfect climb');
     expect(puzzleDate('noillirk', 1)).toBe('2026-09-27');
-    expect(puzzleDate('noillirk', 54)).toBe('2026-11-19');
-    expect(puzzleDate('noillirk', 75)).toBe('2026-12-10');
+    expect(puzzleDate('noillirk', 97)).toBe('2027-01-01');
     expect(parsePaste([
       'Noillirk - 69m',
       'THE VALLEY',
@@ -451,6 +450,42 @@ describe('score parsers', () => {
     expect(parsePaste('Noillirk - 1,922m\nTHE LOW CLOUDS', { now })).toBeNull();
     expect(parsePaste('Noillirk endless - 1,922m\nTHE LOW CLOUDS', { now })).toBeNull();
     expect(parsePaste('Noillirk daily - 1,922m', { now })).toBeNull();
+  });
+
+  test('reads a Daily Climb share and files the printed altitude', () => {
+    const climb = parsePaste([
+      'Noillirk 🎈 The Daily Climb · No. 97 · 1,173m',
+      '',
+      '⬛⬛🟩🟥🟥🟦🟨',
+      '',
+      "Climb today's prompts: https://playdaily.org/noillirk",
+    ].join('\n'), { now });
+    expect(climb).toMatchObject({
+      slug: 'noillirk',
+      puzzle_number: 97,
+      played_on: '2027-01-01',
+      score: 1173,
+      guesses: null,
+      solved: true,
+    });
+    expect(climb.snippet).toBe('⬛⬛🟩🟥🟥🟦🟨');
+    expect(climb.snippet).not.toContain('playdaily.org');
+
+    const perfect = parsePaste([
+      'Noillirk 🎈 The Daily Climb · No. 54 · 14 km',
+      '🟨🟨🟨🟨🟨🟨🟨',
+      "Climb today's prompts: https://playdaily.org/noillirk",
+    ].join('\n'), { now });
+    expect(perfect).toMatchObject({
+      slug: 'noillirk',
+      puzzle_number: 54,
+      played_on: '2026-11-19',
+      score: 14000,
+    });
+
+    expect(parsePaste('Noillirk 🎈 Classic · 1,173m\n⬛⬛🟩🟥🟥🟦🟨', { now })).toBeNull();
+    expect(parsePaste('Noillirk 🎈 Endless · 1,173m\n⬛⬛🟩🟥🟥🟦🟨', { now })).toBeNull();
+    expect(parsePaste('Crowdict #79 · 1,842/2,500\n🟡🔵🟣', { now })).toBeNull();
   });
 
   test('reads a World Warp share and files it on the upload day', () => {

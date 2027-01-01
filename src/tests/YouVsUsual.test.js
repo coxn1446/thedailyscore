@@ -78,7 +78,7 @@ describe('YouVsUsual', () => {
     renderUsual();
     expect(await screen.findByTestId('you-vs-usual')).toHaveClass('border', 'border-border-strong');
     expect(screen.getByRole('heading', { name: 'You vs. your usual' })).toBeInTheDocument();
-    expect(screen.getByText('Better than usual in all three.')).toBeInTheDocument();
+    expect(await screen.findByText('Better than usual in all three.')).toBeInTheDocument();
     expect(screen.queryByText(/streak/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('you-vs-usual-map-tap')).toHaveTextContent('874');
     expect(screen.getByTestId('you-vs-usual-map-tap')).toHaveTextContent("Your usual is 802. That's 72 better.");
@@ -98,10 +98,10 @@ describe('YouVsUsual', () => {
       json: async () => ({ on: '2026-12-29', games: [] }),
     }));
     renderUsual();
+    expect(screen.getByText('Setting type…')).toBeInTheDocument();
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalled();
+      expect(screen.queryByTestId('you-vs-usual')).not.toBeInTheDocument();
     });
-    expect(screen.queryByTestId('you-vs-usual')).not.toBeInTheDocument();
   });
 
   test('hides a game the reader turned off', async () => {

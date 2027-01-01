@@ -83,6 +83,29 @@ describe('KingHill', () => {
     expect(await screen.findByText('No kings today.')).toBeInTheDocument();
   });
 
+  test('lists the longest streak first', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...payload,
+        kings: [
+          { ...payload.kings[0], days: 2 },
+          { ...payload.kings[1], days: 8 },
+        ],
+      }),
+    }));
+    renderHill('global', [
+      { slug: 'krillion', name: 'Krillion' },
+      { slug: 'wordle', name: 'Wordle' },
+    ]);
+    const rows = await screen.findAllByTestId(/king-hill-/);
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+      'king-hill-wordle',
+      'king-hill-krillion',
+    ]);
+  });
+
   test('asks for friends kings when Home is on Friends', async () => {
     renderHill('friends');
     await waitFor(() => {

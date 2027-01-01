@@ -368,6 +368,39 @@ describe('pushService', () => {
     );
   });
 
+  test('opens a score Top Story on the post and a persistent Top Story on Home', async () => {
+    query.mockImplementation(async (sql, params) => {
+      if (sql === pushQueries.listTokensForUsers) {
+        return { rows: tokens.filter((token) => params[0].map(Number).includes(token.user_id)) };
+      }
+      if (sql === pushQueries.listAlertPrefs) return alertPrefs(params[0]);
+      throw new Error('unexpected sql');
+    });
+    await pushService.notifyTopStory({
+      userIds: [4],
+      headline: 'Ada just broke their all-time Krillion record',
+      scoreId: 11,
+    });
+    expect(deliver).toHaveBeenCalledWith(
+      ['ada-token'],
+      expect.objectContaining({
+        body: 'Ada just broke their all-time Krillion record',
+        data: { type: 'top_story', score_id: '11', path: '/post/11' },
+      })
+    );
+    deliver.mockClear();
+    await pushService.notifyTopStory({
+      userIds: [4],
+      headline: 'Daily Score Update: December 31, 2026',
+    });
+    expect(deliver).toHaveBeenCalledWith(
+      ['ada-token'],
+      expect.objectContaining({
+        data: { type: 'top_story', path: '/' },
+      })
+    );
+  });
+
   test('sends a request reply to Notifications', async () => {
     query.mockImplementation(async (sql, params) => {
       if (sql === pushQueries.listTokensForUsers) {

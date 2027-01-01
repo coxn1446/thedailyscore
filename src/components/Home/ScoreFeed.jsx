@@ -9,6 +9,7 @@ import wordmark from '../../assets/the-daily-score-wordmark.png';
 import { CloseMark, CommentMark, CopyMark, GifMark, LikeMark, MediaMark } from '../Brand/Marks';
 import { inkButtonClass, labelClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import UploadMeter from '../Loading/UploadMeter';
+import Loading from '../Loading/Loading';
 import PhotoViewer from './PhotoViewer';
 import GifPicker from './GifPicker';
 import { sendBeacon } from '../../helpers/beacon';
@@ -1248,6 +1249,7 @@ const ScoreFeed = ({ feedScope = 'everyone' }) => {
       {error ? (
         <p role="alert" className="mt-space-lg font-sans text-body-md text-error">{error}</p>
       ) : null}
+      {!posts && !error ? <Loading /> : null}
       {posts && posts.length === 0 && !error ? (
         <p className="mt-space-xl font-masthead text-headline-md text-primary">No scores yet.</p>
       ) : null}

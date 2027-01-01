@@ -57,7 +57,16 @@ export const fetchNews = ({ scope, tz } = {}) => {
   return request(`/api/news?${params.toString()}`);
 };
 
-const storyPath = (storyKey) => `/api/news/${encodeURIComponent(storyKey)}`;
+const decodedStoryKey = (storyKey) => {
+  const key = String(storyKey || '');
+  try {
+    return decodeURIComponent(key);
+  } catch {
+    return key;
+  }
+};
+
+const storyPath = (storyKey) => `/api/news/${encodeURIComponent(decodedStoryKey(storyKey))}`;
 
 export const fetchNewsStory = (storyKey) => request(storyPath(storyKey));
 
@@ -84,7 +93,7 @@ export const deleteNewsComment = (commentId) =>
 
 export const newsCommentHref = (story) => {
   if (story?.score_id) return `/post/${story.score_id}`;
-  if (story?.id) return `/news/${encodeURIComponent(story.id)}`;
+  if (story?.id) return `/news/${encodeURIComponent(decodedStoryKey(story.id))}`;
   return '/';
 };
 

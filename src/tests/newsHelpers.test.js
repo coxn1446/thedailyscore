@@ -1,4 +1,4 @@
-import { fetchNews, gameNewsPanel, likeNewsStory, newsCommentHref, newsReleaseNotes, newsStoryKicker, newsStoryPanel, saveNewsReleaseNotes } from '../helpers/newsHelpers';
+import { fetchNews, fetchNewsStory, gameNewsPanel, likeNewsStory, newsCommentHref, newsReleaseNotes, newsStoryKicker, newsStoryPanel, saveNewsReleaseNotes } from '../helpers/newsHelpers';
 
 describe('newsHelpers', () => {
   beforeEach(() => {
@@ -63,6 +63,14 @@ describe('newsHelpers', () => {
     expect(global.fetch).toHaveBeenCalledWith(
       '/api/news/tiktok%3A1/like',
       expect.objectContaining({ method: 'POST', credentials: 'include' })
+    );
+  });
+
+  test('loads a story when the route key is still encoded', async () => {
+    await fetchNewsStory('tiktok%3A1');
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/news/tiktok%3A1',
+      expect.objectContaining({ credentials: 'include' })
     );
   });
 });

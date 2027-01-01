@@ -449,6 +449,8 @@ describe('Profile bests', () => {
     expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
     const settings = screen.getByRole('dialog', { name: 'Settings' });
     expect(settings).toHaveClass('max-h-full', 'overflow-hidden');
+    expect(settings.parentElement.className).toContain('safe-area-inset-top');
+    expect(settings.parentElement.className).toContain('safe-area-inset-bottom');
     expect(settings.querySelector('.overflow-y-auto')).toHaveClass('flex-1', 'overflow-y-auto');
     await user.click(screen.getByRole('button', { name: 'Delete Profile' }));
     expect(screen.getByRole('dialog', { name: 'Delete account' })).toHaveTextContent('permanent and cannot be reversed');

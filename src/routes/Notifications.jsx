@@ -15,6 +15,7 @@ import { MastheadSlot } from '../components/Layout/MastheadSlot';
 import { visitRead, visitWrite } from '../utils/visitCache';
 import { useSelector } from 'react-redux';
 import { selectUser } from '../store/auth.reducer';
+import Loading from '../components/Loading/Loading';
 
 const nameOf = (actor) => actor?.display_name || actor?.handle || 'Someone';
 
@@ -133,12 +134,12 @@ const Notifications = () => {
       navigate('/admin');
       return;
     }
-    if (item.kind === 'top_story') {
-      navigate('/');
-      return;
-    }
     if (item.score_id) {
       navigate(`/post/${item.score_id}`);
+      return;
+    }
+    if (item.kind === 'top_story') {
+      navigate('/');
       return;
     }
     if ((item.kind === 'friend_request' || item.kind === 'friend_accept') && item.actor?.handle) {
@@ -160,6 +161,7 @@ const Notifications = () => {
         <MastheadSlot />
       </div>
       {error ? <p role="alert" className="mt-space-md font-sans text-body-md text-error">{error}</p> : null}
+      {!items && !error ? <Loading /> : null}
       {items && !items.length ? (
         <h2 className="mt-space-lg font-masthead text-headline-md text-primary">No notifications.</h2>
       ) : null}

@@ -192,7 +192,7 @@ const GamePicker = ({ onClose, onSaved }) => {
   };
 
   return (
-    <div className={dialogOverlayClass} onClick={onClose}>
+    <div className={`${dialogOverlayClass} pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]`} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

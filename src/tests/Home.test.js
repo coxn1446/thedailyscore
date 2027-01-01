@@ -412,7 +412,7 @@ describe('Home paste desk', () => {
         ['PaintSwirl', 'https://paintswirl.com'],
         ['Eraly', 'https://eraly.io'],
         ['Krillion', 'https://krillion.io'],
-        ['Noillirk', 'https://noillirkgame.com/'],
+        ['Noillirk', 'https://playdaily.org/noillirk'],
         ['Krillion (NYC)', 'https://www.newyorkcillion.com/'],
         ['⛳Closest To The Pin', 'https://closest2thepin.app'],
         ['🏟️Scorillion', 'https://scorillion.io'],

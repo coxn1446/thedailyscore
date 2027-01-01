@@ -473,6 +473,7 @@ const listAnnouncements = async () => {
 
 const maybeNotifyGlobalTop = async (top) => {
   if (!top?.id || !top.headline) return { notified: 0 };
+  if (!TOP_KINDS.includes(top.kind)) return { notified: 0 };
   const claimed = await query(newsTopQueries.claimNotice, [top.id]);
   if (!claimed.rows[0]) return { notified: 0 };
   const authorId = top.user?.user_id ? Number(top.user.user_id) : null;
@@ -489,7 +490,11 @@ const maybeNotifyGlobalTop = async (top) => {
     body: top.headline,
   }).catch(() => null)));
   try {
-    await pushService.notifyTopStory({ userIds: ids, headline: top.headline });
+    await pushService.notifyTopStory({
+      userIds: ids,
+      headline: top.headline,
+      scoreId: top.score_id || null,
+    });
   } catch (err) {
     console.error('Top story push failed:', err.message);
   }

@@ -9,7 +9,7 @@
 // Eraly #1 is 16 October 2026, so #33 is 17 November 2026.
 // Fermi #1 is 27 July 2026, so #115 is 18 November 2026.
 // Hivemind #1 is 27 October 2026, so #24 is 19 November 2026.
-// Noillirk daily #1 is 27 September 2026, so #54 is 19 November 2026.
+// Noillirk daily #1 is 27 September 2026, so #97 is 1 January 2027.
 // MedRare #1 is 28 October 2026, so #28 is 24 November 2026.
 // Krillion (NYC) #1 is 2 December 2026, so #3 is 4 December 2026.
 // Songless #1 is 29 August 2025, so #464 is 5 December 2026.

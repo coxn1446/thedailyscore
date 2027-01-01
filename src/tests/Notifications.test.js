@@ -209,6 +209,70 @@ describe('Notifications', () => {
     expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
   });
 
+  test('opens a score Top Story on the post and a persistent Top Story on Home', async () => {
+    const user = userEvent.setup();
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 20,
+          kind: 'top_story',
+          score_id: 44,
+          body: 'Ada just broke their all-time Krillion record',
+          created_at: new Date().toISOString(),
+          read: true,
+          game: { name: 'Krillion', puzzle_number: 140 },
+        },
+        {
+          notification_id: 21,
+          kind: 'top_story',
+          body: 'Daily Score Update: December 31, 2026',
+          created_at: new Date().toISOString(),
+          read: true,
+        },
+      ],
+    });
+
+    renderNotes(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <Routes>
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/post/:scoreId" element={<h1>Score post</h1>} />
+          <Route path="/" element={<h1>Home desk</h1>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByText('Ada just broke their all-time Krillion record'));
+    expect(await screen.findByRole('heading', { name: 'Score post' })).toBeInTheDocument();
+  });
+
+  test('opens a persistent Top Story on Home', async () => {
+    const user = userEvent.setup();
+    fetchNotifications.mockResolvedValue({
+      notifications: [
+        {
+          notification_id: 21,
+          kind: 'top_story',
+          body: 'Daily Score Update: December 31, 2026',
+          created_at: new Date().toISOString(),
+          read: true,
+        },
+      ],
+    });
+
+    renderNotes(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <Routes>
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/" element={<h1>Home desk</h1>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByText('Daily Score Update: December 31, 2026'));
+    expect(await screen.findByRole('heading', { name: 'Home desk' })).toBeInTheDocument();
+  });
+
   test('accepts a friend request before the server answers', async () => {
     const user = userEvent.setup();
     const { acceptFriend } = require('../helpers/friendHelpers');

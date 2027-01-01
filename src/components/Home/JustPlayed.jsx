@@ -7,6 +7,7 @@ import { FRIENDS_EVENT } from '../../helpers/friendHelpers';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import Loading from '../Loading/Loading';
 
 const JUST_PLAYED_LIMIT = 3;
 
@@ -75,6 +76,7 @@ const JustPlayed = ({ scope = 'global' }) => {
       {error ? (
         <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p>
       ) : null}
+      {!posts && !error ? <Loading /> : null}
       {posts && !posts.length && !error ? (
         <p className="mt-space-sm font-masthead text-headline-md text-primary">No scores yet.</p>
       ) : null}

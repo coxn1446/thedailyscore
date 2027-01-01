@@ -46,7 +46,7 @@ export const GAME_LINKS = [
   { slug: 'eraly', name: 'Eraly', mark: '⏳', href: 'https://eraly.io', logo: eralyLogo, genre: 'history' },
   { slug: 'fermi', name: 'Fermi', mark: '🧮', href: 'https://fermi.gg', logo: fermiLogo, genre: 'logic' },
   { slug: 'paint-swirl', name: 'PaintSwirl', mark: '🎨', href: 'https://paintswirl.com', logo: paintSwirlLogo, genre: 'logic' },
-  { slug: 'noillirk', name: 'Noillirk', mark: '🎈', href: 'https://noillirkgame.com/', logo: noillirkLogo, genre: 'trivia' },
+  { slug: 'noillirk', name: 'Noillirk', mark: '🎈', href: 'https://playdaily.org/noillirk', logo: noillirkLogo, genre: 'trivia' },
   { slug: 'world-warp', name: 'World Warp', mark: '🗺️', href: 'https://geographido.com/world-warp', logo: worldWarpLogo, genre: 'geography' },
   { slug: 'travle', name: 'Travle', mark: '🌍', href: 'https://travle.earth', genre: 'geography' },
   { slug: 'globle', name: 'Globle', mark: '🌎', href: 'https://globle-game.com', logo: globleLogo, genre: 'geography' },

@@ -8,6 +8,7 @@ import { portraitInitial } from '../../helpers/portrait';
 import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import Loading from '../Loading/Loading';
 
 const nameOf = (entry) => entry?.display_name || entry?.handle || 'Reader';
 
@@ -34,11 +35,17 @@ const Portrait = ({ entry }) => {
 
 const applyGames = (kings, games) => {
   if (!Array.isArray(kings)) return [];
-  if (!Array.isArray(games) || !games.length) return kings;
+  if (!Array.isArray(games) || !games.length) {
+    return [...kings].sort((a, b) => Number(b.days) - Number(a.days));
+  }
   const order = new Map(games.map((game, index) => [game.slug, index]));
   return kings
     .filter((row) => order.has(row.game?.slug) && Number(row.days) >= 2)
-    .sort((a, b) => (order.get(a.game.slug) ?? order.size) - (order.get(b.game.slug) ?? order.size));
+    .sort((a, b) => {
+      const days = Number(b.days) - Number(a.days);
+      if (days) return days;
+      return (order.get(a.game.slug) ?? order.size) - (order.get(b.game.slug) ?? order.size);
+    });
 };
 
 const KingHill = ({ scope = 'global', games = null, embedded = false }) => {
@@ -95,6 +102,7 @@ const KingHill = ({ scope = 'global', games = null, embedded = false }) => {
       {error ? (
         <p role="alert" className="mt-space-sm font-sans text-body-md text-error">{error}</p>
       ) : null}
+      {!payload && !error ? <Loading /> : null}
       {payload && !kings.length && !error ? (
         <p className="mt-space-sm font-masthead text-headline-md text-primary">No kings today.</p>
       ) : null}

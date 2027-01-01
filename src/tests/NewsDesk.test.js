@@ -87,7 +87,7 @@ describe('NewsDesk', () => {
     expect(screen.getByRole('link', { name: /Ada just broke their all-time Krillion record/ })).toHaveAttribute('href', '/post/11');
     expect(screen.getAllByRole('button', { name: /Like/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Comment/ }).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('news-top').parentElement.querySelector('button[aria-label^="Like"]')).toHaveClass('text-primary');
+    expect(screen.getByTestId('news-top').parentElement.querySelector('button[aria-label^="Like"]')).toHaveClass('text-secondary');
     expect(screen.getByTestId('news-top').parentElement.querySelector('svg')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /Like/ })[0].querySelector('svg')).toHaveClass('h-6', 'w-6');
   });
@@ -149,6 +149,7 @@ describe('NewsDesk', () => {
             kind: 'tiktok',
             headline: 'Today on the desk',
             href: 'https://www.tiktok.com/@thedailyscore.site/video/1',
+            created_at: '2026-12-30T16:00:00.000Z',
             game: null,
           },
         ],
@@ -169,6 +170,22 @@ describe('NewsDesk', () => {
     const tiktokCard = screen.getByRole('link', { name: /Today on the desk/ });
     expect(tiktokCard.querySelector('svg')).toBeInTheDocument();
     expect(tiktokCard.querySelector('img')).not.toBeInTheDocument();
+    expect(screen.getByText('Dec 30, 2026')).toBeInTheDocument();
+    expect(tiktokCard.parentElement.querySelector('a[aria-label^="Comment"]')).toHaveAttribute(
+      'href',
+      '/news/tiktok%3A1'
+    );
+  });
+
+  test('shows Setting type while news is loading', async () => {
+    let release = () => {};
+    global.fetch = jest.fn(() => new Promise((resolve) => {
+      release = () => resolve({ ok: true, status: 200, json: async () => edition });
+    }));
+    renderNews();
+    expect(screen.getByText('Setting type…')).toBeInTheDocument();
+    release();
+    expect(await screen.findByTestId('news-top')).toBeInTheDocument();
   });
 
   test('opens a Daily Score Update on its story page', async () => {

@@ -21,6 +21,7 @@ import { guestStats } from '../../helpers/guestCache';
 import { clientTimezone } from '../../helpers/identity';
 import { selectUser, setUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import Loading from '../Loading/Loading';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -61,6 +62,7 @@ const ProfileDesk = () => {
   const [friendCount, setFriendCount] = useState(() => (cachedFriends?.friends || []).length);
   const [editOpen, setEditOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
+  const [profileReady, setProfileReady] = useState(() => Boolean(!user?.user_id || cachedProfile));
   const guest = !user?.user_id;
   const displayName = user?.display_name || '';
   const handle = user?.handle || '';
@@ -70,6 +72,7 @@ const ProfileDesk = () => {
     if (guest) {
       setStats(guestStats(span));
       setTrophies([]);
+      setProfileReady(true);
       const refresh = () => {
         setStats(guestStats(span));
         setTrophies([]);
@@ -82,21 +85,29 @@ const ProfileDesk = () => {
     if (cached?.user) {
       setStats(cached.stats || []);
       setTrophies(cached.trophies || []);
+      setProfileReady(true);
+    } else {
+      setProfileReady(false);
     }
     const load = () => {
       fetchProfile(span)
         .then((data) => {
-          if (!data?.user) return;
+          if (!data?.user) {
+            if (!cancelled) setProfileReady(true);
+            return;
+          }
           visitWrite(user.user_id, 'profile', span, data);
           if (cancelled) return;
           dispatch(setUser(data.user));
           setStats(data.stats || []);
           setTrophies(data.trophies || []);
+          setProfileReady(true);
         })
         .catch(() => {
           if (!cancelled) {
             setStats([]);
             setTrophies([]);
+            setProfileReady(true);
           }
         });
     };
@@ -261,7 +272,8 @@ const ProfileDesk = () => {
           </nav>
         </div>
         <ScoreChart span={span} timeZone={user?.timezone || clientTimezone()} />
-        {stats.length ? (
+        {!profileReady ? <Loading /> : null}
+        {profileReady && stats.length ? (
           <div className="mt-space-md overflow-x-auto border border-border">
             <div className="grid grid-cols-4 gap-space-md border-b-2 border-primary px-space-sm py-space-sm">
               <span className="font-sans text-kicker uppercase tracking-kicker text-muted">Game</span>

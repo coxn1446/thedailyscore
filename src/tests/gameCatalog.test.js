@@ -14,7 +14,7 @@ describe('gameCatalog', () => {
       ['eraly', '⏳', 'https://eraly.io'],
       ['fermi', '🧮', 'https://fermi.gg'],
       ['paint-swirl', '🎨', 'https://paintswirl.com'],
-      ['noillirk', '🎈', 'https://noillirkgame.com/'],
+      ['noillirk', '🎈', 'https://playdaily.org/noillirk'],
       ['world-warp', '🗺️', 'https://geographido.com/world-warp'],
       ['travle', '🌍', 'https://travle.earth'],
       ['globle', '🌎', 'https://globle-game.com'],

@@ -371,12 +371,14 @@ const notifyMention = async ({ userId, scoreId, actor, gameName, puzzleNumber })
   );
 };
 
-const notifyTopStory = async ({ userIds, headline }) => sendTo(
+const notifyTopStory = async ({ userIds, headline, scoreId }) => sendTo(
   userIds || [],
   {
     title: 'The Daily Score',
     body: headline || 'A new Top Story is up.',
-    data: { type: 'top_story', path: '/' },
+    data: scoreId
+      ? { type: 'top_story', score_id: String(scoreId), path: `/post/${scoreId}` }
+      : { type: 'top_story', path: '/' },
   }
 );
 

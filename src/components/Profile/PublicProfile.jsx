@@ -17,6 +17,7 @@ import { inkButtonClass, ruleButtonClass } from '../Auth/AuthPageLayout';
 import GameLogo from '../Brand/GameLogo';
 import TrophyCase from './TrophyCase';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import Loading from '../Loading/Loading';
 
 const PERIODS = [
   { id: 'today', label: 'Today' },
@@ -132,7 +133,7 @@ const PublicProfile = ({ handle }) => {
   if (error && !player) {
     return <p role="alert" className="font-sans text-body-md text-error">{error}</p>;
   }
-  if (!player) return null;
+  if (!player) return <Loading />;
   const name = player.user.display_name || player.user.handle;
   const status = player.relation?.status;
   const label = status === 'friends' ? 'Unfriend' : status === 'outgoing' ? 'Cancel request' : status === 'incoming' ? 'Accept' : 'Add Friend';

@@ -77,7 +77,7 @@ export const NotificationsDialog = ({
   ];
 
   return (
-    <div className={dialogOverlayClass} onClick={onClose}>
+    <div className={`${dialogOverlayClass} pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]`} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -139,7 +139,7 @@ export const SettingsDialog = ({
   }, [onClose, lockEscape]);
 
   return (
-    <div className={dialogOverlayClass} onClick={onClose}>
+    <div className={`${dialogOverlayClass} pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]`} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -239,7 +239,7 @@ export const DeleteAccountDialog = ({ pending, onCancel, onConfirm }) => {
   }, [onCancel]);
 
   return (
-    <div className={dialogOverlayClass} onClick={onCancel}>
+    <div className={`${dialogOverlayClass} pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]`} onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"

@@ -12,6 +12,8 @@ import { SCORE_POSTED } from '../../helpers/scoreHelpers';
 import { notifyLoginRequired } from '../../helpers/loginRequired';
 import { selectUser } from '../../store/auth.reducer';
 import { visitRead, visitWrite } from '../../utils/visitCache';
+import { formatPuzzleDay } from '../../utils/relativeTime';
+import Loading from '../Loading/Loading';
 import StreakDesk from './StreakDesk';
 import YouVsUsual from './YouVsUsual';
 import JustPlayed from './JustPlayed';
@@ -56,6 +58,11 @@ const StoryLink = ({ story, className, testId, children }) => {
 };
 
 const HOUR_MS = 60 * 60 * 1000;
+
+const tiktokDay = (story) => {
+  if (story?.kind !== 'tiktok' || !story.created_at) return '';
+  return formatPuzzleDay(String(story.created_at).slice(0, 10));
+};
 
 const isBreaking = (createdAt) => {
   const filed = new Date(createdAt).getTime();
@@ -116,7 +123,7 @@ const StoryActions = ({ story, viewerId, onChange }) => {
         aria-pressed={liked}
         data-track="Like news"
         onClick={toggleLike}
-        className="inline-flex items-center gap-space-xs font-mono text-body-md text-primary"
+        className="inline-flex items-center gap-space-xs font-mono text-body-md text-secondary"
       >
         <LikeMark filled={liked} className="h-6 w-6" />
         {likeCount}
@@ -179,6 +186,9 @@ const RegularStory = ({ story, viewerId, onChange, stacked = false }) => (
         <StoryMark story={story} className={story.game?.slug ? 'h-6 w-6' : 'h-6 w-auto'} />
       </div>
       <p className="mt-space-sm line-clamp-3 font-masthead text-headline-md text-balance">{story.headline}</p>
+      {tiktokDay(story) ? (
+        <p className="mt-space-xs font-mono text-caption text-muted">{tiktokDay(story)}</p>
+      ) : null}
     </StoryLink>
     <StoryActions story={story} viewerId={viewerId} onChange={onChange} />
   </div>
@@ -274,6 +284,7 @@ const useNewsEdition = (scope) => {
 
 const NewsStatus = ({ edition, error, stories }) => (
   <>
+    {!edition && !error ? <Loading /> : null}
     {error ? (
       <p role="alert" className="font-sans text-body-md text-error">{error}</p>
     ) : null}

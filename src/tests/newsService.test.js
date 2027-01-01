@@ -531,6 +531,20 @@ describe('newsService', () => {
     ]);
   });
 
+  test('notifies only a Top Story kind', async () => {
+    query.mockClear();
+    query.mockImplementation(async (sql) => {
+      if (sql === newsTopQueries.claimNotice) return { rows: [{ story_id: '1:week_best' }] };
+      throw new Error(`unexpected sql: ${String(sql).slice(0, 48)}`);
+    });
+    await expect(newsService.maybeNotifyGlobalTop({
+      id: '1:week_best',
+      kind: 'week_best',
+      headline: 'Ada just submitted their best Eraly for the week',
+    })).resolves.toEqual({ notified: 0 });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   test('requires a session for friends scope', async () => {
     await expect(newsService.list(null, { scope: 'friends' })).rejects.toMatchObject({
       status: 401,

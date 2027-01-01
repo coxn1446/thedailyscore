@@ -37,7 +37,8 @@ const ContentArea = ({ children }) => {
     || pathname === '/board'
     || pathname === '/profile'
     || pathname.startsWith('/profile/')
-    || pathname.startsWith('/post/');
+    || pathname.startsWith('/post/')
+    || pathname.startsWith('/news/');
   const showChrome = !needsHandle(user) && (isAuthenticated || desk);
 
   if (isLoading) {
@@ -63,6 +64,7 @@ const ContentArea = ({ children }) => {
     || pathname === '/board'
     || pathname === '/messages'
     || pathname.startsWith('/post/')
+    || pathname.startsWith('/news/')
     || (pathname.startsWith('/groups') && !pathname.endsWith('/governance'));
 
   return (

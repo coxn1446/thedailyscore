@@ -275,7 +275,8 @@ const listKings = (rows, today, order = []) => {
     if (!streak || streak.days < 2) continue;
     kings.push(presentKing(game, streak));
   }
-  return sortWith(kings, order, (row) => row.game.slug);
+  const ranked = sortWith(kings, order, (row) => row.game.slug);
+  return ranked.sort((a, b) => Number(b.days) - Number(a.days));
 };
 
 const list = async (viewer, queryParams = {}) => {

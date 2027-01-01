@@ -18,6 +18,7 @@ const story = {
   id: 'tiktok:1',
   kind: 'tiktok',
   headline: 'Today on the desk',
+  created_at: '2026-12-30T16:00:00.000Z',
   like_count: 0,
   liked: false,
   comment_count: 0,
@@ -75,6 +76,7 @@ describe('NewsStory', () => {
 
     renderStory();
     expect(await screen.findByRole('heading', { name: 'Today on the desk' })).toBeInTheDocument();
+    expect(screen.getByText('Dec 30, 2026')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Comments' })).toBeInTheDocument();
     await user.type(screen.getByLabelText('Comment'), 'sharp');
     await user.click(screen.getByRole('button', { name: 'Post' }));
@@ -258,6 +260,103 @@ describe('NewsStory', () => {
         ],
       },
     ]);
+  });
+
+  test('shows Setting type while a persistent story loads', async () => {
+    let release = () => {};
+    global.fetch.mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          story: {
+            id: 'update:1',
+            kind: 'product_update',
+            headline: 'Daily Score Update: December 31, 2026',
+            body: 'Ship CineNerdle',
+            like_count: 0,
+            liked: false,
+            comment_count: 0,
+            game: null,
+          },
+          comments: [],
+        }),
+      });
+    }));
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: {
+        auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/news/update%3A1']}>
+          <Routes>
+            <Route path="/news/:storyKey" element={<NewsStory />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(screen.getByText('Setting type…')).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('heading', { name: 'Daily Score Update: December 31, 2026' })).toBeInTheDocument();
+  });
+
+  test('shows Setting type while a new-game story loads', async () => {
+    let release = () => {};
+    global.fetch.mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          story: {
+            id: 'game:cinenerdle',
+            kind: 'new_game',
+            headline: 'CineNerdle is on The Daily Score',
+            like_count: 0,
+            liked: false,
+            comment_count: 0,
+            game: { slug: 'cinenerdle', name: 'CineNerdle' },
+          },
+          comments: [],
+        }),
+      });
+    }));
+    const store = configureStore({
+      reducer: rootReducer,
+      preloadedState: {
+        auth: { user: { user_id: 4, handle: 'ada' }, isAuthenticated: true, isLoading: false },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/news/game%3Acinenerdle']}>
+          <Routes>
+            <Route path="/news/:storyKey" element={<NewsStory />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(screen.getByText('Setting type…')).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('heading', { name: 'CineNerdle is on The Daily Score' })).toBeInTheDocument();
+  });
+
+  test('shows Setting type while a TikTok story loads', async () => {
+    let release = () => {};
+    global.fetch.mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ story, comments: [] }),
+      });
+    }));
+    renderStory();
+    expect(screen.getByText('Setting type…')).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('heading', { name: 'Today on the desk' })).toBeInTheDocument();
+    expect(screen.getByText('Dec 30, 2026')).toBeInTheDocument();
   });
 
   test('shows a missing story', async () => {

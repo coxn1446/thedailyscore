@@ -209,7 +209,7 @@ const BackBar = ({
           <div className={sticky ? 'sticky top-0 z-10 shrink-0 border-b border-border bg-background px-margin pt-safe-top' : 'shrink-0 border-b-2 border-primary'}>
             {bar}
           </div>
-          {children}
+          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
         </div>
       );
     }
@@ -236,7 +236,7 @@ const BackBar = ({
         }`}
       >
         <div className="shrink-0 border-b-2 border-primary">{bar}</div>
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
       </div>
     </div>
   );
